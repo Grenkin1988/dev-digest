@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import intent from "../../../../../../../../messages/en/intent.json";
 import runCost from "../../../../../../../../messages/en/runCost.json";
+import brief from "../../../../../../../../messages/en/brief.json";
 import { OverviewTab } from "./OverviewTab";
 
 afterEach(() => {
@@ -19,7 +20,7 @@ function renderOverview(
   vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <NextIntlClientProvider locale="en" messages={{ runCost, intent }}>
+      <NextIntlClientProvider locale="en" messages={{ runCost, intent, brief }}>
         <OverviewTab pr={{ id: "pr-1", head_sha: "abc1234", ...pr }} />
       </NextIntlClientProvider>
     </QueryClientProvider>,
@@ -46,6 +47,18 @@ describe("OverviewTab — review cost", () => {
     expect(latest).toHaveTextContent("Latest round");
     expect(within(latest).getByTestId("run-cost")).toHaveTextContent("$0.02");
     expect(within(latest).getByTestId("run-cost")).toHaveTextContent("3K→500");
+  });
+
+  it("hosts both cost rows in the PR Brief area, above the Intent card", () => {
+    renderOverview({ body: null, cost_usd: null, tokens_in: null, tokens_out: null });
+    expect(screen.getByText("PR Brief")).toBeInTheDocument();
+    const brief = screen.getByTestId("pr-brief");
+    expect(within(brief).getByTestId("overview-cost")).toBeInTheDocument();
+    expect(within(brief).getByTestId("overview-cost-latest-round")).toBeInTheDocument();
+    expect(
+      brief.compareDocumentPosition(screen.getByTestId("intent-card")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("renders dashes, never $0, before any run has usage data", () => {

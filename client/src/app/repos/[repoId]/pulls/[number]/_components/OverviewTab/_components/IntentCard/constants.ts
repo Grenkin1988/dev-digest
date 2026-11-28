@@ -7,5 +7,13 @@ export const CONFIDENCE_TONE = {
   low: { color: "var(--crit)", bg: "var(--crit-bg)" },
 } as const satisfies Record<IntentConfidence, { color: string; bg: string }>;
 
+export type ScopeTone = "in" | "out";
+
+/** In-scope reads as "accepted" (green title and bullets); out-of-scope is muted throughout. */
+export const SCOPE_TONE = {
+  in: { title: "var(--ok)", bullet: "var(--ok)", text: "var(--text-secondary)" },
+  out: { title: "var(--text-muted)", bullet: "var(--text-muted)", text: "var(--text-muted)" },
+} as const satisfies Record<ScopeTone, { title: string; bullet: string; text: string }>;
+
 /** Length of the short SHA shown in the stale hint. */
 export const SHORT_SHA_LENGTH = 7;

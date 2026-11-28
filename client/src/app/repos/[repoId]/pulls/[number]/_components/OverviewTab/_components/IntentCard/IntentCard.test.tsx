@@ -99,6 +99,15 @@ describe("IntentCard", () => {
     expect(screen.getByText("HIGH confidence")).toBeInTheDocument();
     expect(screen.getByText("comments route rate limit")).toBeInTheDocument();
     expect(screen.getByText("auth changes")).toBeInTheDocument();
+    // Each list sits in its own toned column (green in-scope, muted out-of-scope).
+    expect(screen.getByText("comments route rate limit").closest("[data-tone]")).toHaveAttribute(
+      "data-tone",
+      "in",
+    );
+    expect(screen.getByText("auth changes").closest("[data-tone]")).toHaveAttribute(
+      "data-tone",
+      "out",
+    );
     expect(screen.getByText(/issue #42/)).toBeInTheDocument();
     expect(screen.getByText(/12 files/)).toBeInTheDocument();
     expect(screen.getByText("model: deepseek-v4-flash")).toBeInTheDocument();

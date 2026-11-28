@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Badge, Button, Icon } from "@devdigest/ui";
 import type { PrIntentRecord } from "@devdigest/shared";
 import { useDeriveIntent, usePrIntent } from "@/lib/hooks/intent";
-import { CONFIDENCE_TONE } from "./constants";
+import { CONFIDENCE_TONE, SCOPE_TONE, type ScopeTone } from "./constants";
 import { deriveViewState, shortSha } from "./helpers";
 import { s } from "./styles";
 
@@ -35,7 +35,10 @@ export function IntentCard({ prId, headSha }: IntentCardProps) {
   return (
     <section style={s.card} aria-live="polite" data-testid="intent-card" data-state={view}>
       <div style={s.header}>
-        <span style={s.title}>{t("title")}</span>
+        <span style={s.title}>
+          <Icon.Target size={14} />
+          {t("title")}
+        </span>
         {view === "stale" && (
           <Badge color="var(--warn)" bg="var(--warn-bg)">
             {t("stale")}
@@ -90,14 +93,34 @@ function Notice({ text }: { text: string }) {
   );
 }
 
-function ScopeList({ title, items, empty }: { title: string; items: string[]; empty: string }) {
+function ScopeList({
+  title,
+  items,
+  empty,
+  tone,
+}: {
+  title: string;
+  items: string[];
+  empty: string;
+  tone: ScopeTone;
+}) {
+  const colors = SCOPE_TONE[tone];
+  const TitleIcon = tone === "in" ? Icon.Check : Icon.X;
   return (
-    <div>
-      <div style={s.colTitle}>{title}</div>
+    <div style={s.column} data-tone={tone}>
+      <div style={{ ...s.colTitle, color: colors.title }}>
+        <TitleIcon size={13} />
+        {title}
+      </div>
       {items.length > 0 ? (
         <ul style={s.list}>
           {items.map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item} style={{ ...s.listItem, color: colors.text }}>
+              <span aria-hidden style={{ ...s.bullet, color: colors.bullet }}>
+                ·
+              </span>
+              <span>{item}</span>
+            </li>
           ))}
         </ul>
       ) : (
@@ -130,8 +153,13 @@ function IntentBody({
       {!stale && intent.confidence === "low" && <Notice text={t("lowConfidenceHint")} />}
       <p style={s.summary}>“{intent.intent}”</p>
       <div style={s.columns}>
-        <ScopeList title={t("inScope")} items={intent.in_scope} empty={t("noItems")} />
-        <ScopeList title={t("outOfScope")} items={intent.out_of_scope} empty={t("noItems")} />
+        <ScopeList tone="in" title={t("inScope")} items={intent.in_scope} empty={t("noItems")} />
+        <ScopeList
+          tone="out"
+          title={t("outOfScope")}
+          items={intent.out_of_scope}
+          empty={t("noItems")}
+        />
       </div>
       {missing.length > 0 && (
         <div>
