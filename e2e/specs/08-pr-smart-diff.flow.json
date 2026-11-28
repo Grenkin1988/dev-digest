@@ -1,0 +1,17 @@
+{
+  "name": "PR detail Files changed tab opens in Smart order and can switch to Original order",
+  "description": "From PR #482, open the Files changed tab and confirm the reviewer-ordered (smart) diff renders with the seeded file src/config.ts under a role group, then switch to Original order and confirm the file is still visible. Read-only seeded data (no model call). Assumes a freshly-seeded DB (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["find", "text", "Add rate limiting to public API endpoints", "click"], "label": "open the PR row" },
+    { "cmd": ["wait", "--url", "/pulls/482"], "label": "navigate to the PR detail route" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail data settles" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Files changed"], "label": "switch to the Files changed tab" },
+    { "cmd": ["wait", "--url", "tab=diff"], "label": "diff tab is active in the URL" },
+    { "cmd": ["wait", "--text", "Core logic"], "label": "smart order is the default: the core role group renders (the section header is CSS-uppercased, so it is not matched by text)" },
+    { "cmd": ["wait", "--text", "src/config.ts"], "label": "the seeded file renders under its group" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Original order"], "label": "switch to Original order" },
+    { "cmd": ["wait", "--text", "src/config.ts"], "label": "the file is still visible in the flat list" }
+  ]
+}

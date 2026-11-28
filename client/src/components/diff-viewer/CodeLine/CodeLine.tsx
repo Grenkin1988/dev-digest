@@ -4,22 +4,34 @@
 
 import React from "react";
 import { useTranslations } from "next-intl";
+import { SEV } from "@devdigest/ui";
+import type { FindingRecord } from "@devdigest/shared";
+import { FindingCard } from "@/components/finding-card";
 import { commentTargetFor, type CommentThread, type DiffCommentApi, cs } from "../comments";
 import { type Line } from "../helpers";
-import { s, lineRowFor, lineSignFor } from "../styles";
+import { topSeverity, type DiffFindingApi } from "../smart-diff";
+import { s, lineRowFor, lineSignFor, findingBarFor } from "../styles";
+import { LineFindingLabel } from "../FindingMarks";
 import { CommentThreadView } from "../CommentThreadView";
 import { InlineComposer } from "../InlineComposer";
+
+const NO_FINDINGS: FindingRecord[] = [];
 
 export function CodeLine({
   ln,
   path,
   threads,
   commenting,
+  lineFindings = NO_FINDINGS,
+  findings,
 }: {
   ln: Line;
   path: string;
   threads: CommentThread[];
   commenting?: DiffCommentApi;
+  /** Review findings anchored to this line. */
+  lineFindings?: FindingRecord[];
+  findings?: DiffFindingApi;
 }) {
   const t = useTranslations("shell.diffViewer");
   const [hover, setHover] = React.useState(false);
@@ -36,10 +48,13 @@ export function CodeLine({
   const sign = ln.kind === "add" ? "+" : ln.kind === "del" ? "−" : "";
   const target = commenting?.canComment ? commentTargetFor(ln) : null;
   const showAdd = hover && !!target && !composing;
+  const topSev = topSeverity(lineFindings);
+  // The bar spans the line and the finding cards under it.
+  const wrapStyle = topSev ? { ...cs.rowWrap, ...findingBarFor(SEV[topSev].c) } : cs.rowWrap;
 
   return (
     <div
-      style={cs.rowWrap}
+      style={wrapStyle}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
@@ -64,6 +79,7 @@ export function CodeLine({
         <span className="mono" style={s.lineText}>
           {ln.text || " "}
         </span>
+        {topSev && <LineFindingLabel severity={topSev} />}
       </div>
 
       {commenting &&
@@ -71,6 +87,22 @@ export function CodeLine({
         threads.map((th) => (
           <CommentThreadView key={th.rootId} thread={th} commenting={commenting} path={path} />
         ))}
+
+      {findings && findings.show && lineFindings.length > 0 && (
+        <div style={cs.thread}>
+          {lineFindings.map((f) => (
+            <FindingCard
+              key={f.id}
+              f={f}
+              defaultExpanded
+              pending={findings.pendingId === f.id}
+              onAction={(action) => findings.onAction(f, action)}
+              repoFullName={findings.repoFullName}
+              headSha={findings.headSha}
+            />
+          ))}
+        </div>
+      )}
 
       {commenting && composing && target && (
         <InlineComposer

@@ -43,6 +43,11 @@ export const intentKeys = {
   forPr: (prId: Id) => ["pr-intent", prId] as const,
 };
 
+export const smartDiffKeys = {
+  /** Role-grouped files of a PR (Files changed tab). */
+  forPr: (prId: Id) => ["smart-diff", prId] as const,
+};
+
 export const agentKeys = {
   all: ["agents"] as const,
   detail: (id: Id) => ["agent", id] as const,

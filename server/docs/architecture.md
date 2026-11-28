@@ -10,11 +10,12 @@ adapters are listed in [`../README.md`](../README.md).
 | Path | Holds |
 |------|-------|
 | `src/server.ts` → `src/app.ts` | Boot; `buildApp` wires plugins, the error handler and modules |
-| `src/modules/<name>/routes.ts` | One Fastify plugin per feature (`settings`, `repos`, `pulls`, `polling`, `workspace`, `agents`, `skills`, `reviews`, `repoIntel`) |
+| `src/modules/<name>/routes.ts` | One Fastify plugin per feature (`settings`, `repos`, `pulls`, `polling`, `workspace`, `agents`, `skills`, `reviews`, `repoIntel`, `smartDiff`) |
 | `src/modules/index.ts` | Static module registry; `app.ts:188` registers each entry |
 | `src/modules/reviews/` | Review runs: `service.ts` (API-facing), `run-executor.ts` (background execution), `deps.ts` (their injected deps), `repository/*.repo.ts` (SQL), `cost.ts` (pure cost math) |
 | `src/modules/intent/` | PR intent: `routes.ts` (`GET /pulls/:id/intent`, `POST /pulls/:id/intent/derive`), `service.ts` (`get`, `derive`, `forReview`, per-PR single-flight), `repository.ts` (owns `pr_intent`), `helpers.ts` (pure caps, reference extraction, confidence, log lines), `constants.ts`, `deps.ts`, `ports.ts` (module-local port `RepoFileAtRef`) |
 | `src/modules/pulls/` | PR import + reads: `service.ts` (sync gate, detail TTL, comments), `repository.ts` (SQL, batched upsert, transactional detail replace), `helpers.ts` (DTO mapping, severity rollup) |
+| `src/modules/smart-diff/` | Role-grouped changed files: `routes.ts` (`GET /pulls/:id/smart-diff`, no LLM), `service.ts` (`get`), `helpers.ts` (pure `classifyFile`, `buildSmartDiff`, `latestActiveFindings`), `constants.ts` (`ROLE_RULES` in evaluation order, `SMART_DIFF_ROLE_ORDER` in display order), `deps.ts` (structural `SmartDiffDeps`) |
 | `src/modules/repo-intel/` | Repo-intel facade `service.ts` over `indexer.ts`, `blast.ts`, `queries.ts`, `repo-map-reader.ts`; `disabled.ts` is the Null Object used when `REPO_INTEL_ENABLED` is off |
 | `src/platform/` | Cross-cutting infrastructure: DI `container.ts`, `config.ts`, `price-book.ts`, `sse.ts`, `jobs.ts`, `run-logger.ts` |
 | `src/adapters/` | Implementations behind the container (github, git, llm, secrets, embedder, …); `mocks.ts` for tests. `git/file-at-ref.ts` implements `RepoFileAtRef` |

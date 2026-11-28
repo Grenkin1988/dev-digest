@@ -5,6 +5,7 @@ import { Icon, Avatar, Badge, Button, Tabs } from "@devdigest/ui";
 import { RunReviewDropdown } from "../RunReviewDropdown";
 import type { PrDetail } from "@/lib/types";
 import { s } from "./styles";
+import { useStickyOffsetVar } from "./useStickyOffsetVar";
 
 /** GitHub merge state → colour token (open PRs fall back to warn). */
 const STATUS_COLOR: Record<string, string> = { merged: "var(--ok)", closed: "var(--stale)" };
@@ -33,9 +34,10 @@ export function PrDetailHeader({
 }: PrDetailHeaderProps) {
   const t = useTranslations("prReview.header");
   const statusColor = STATUS_COLOR[pr.status] ?? "var(--warn)";
+  const rootRef = useStickyOffsetVar();
 
   return (
-    <div style={s.root}>
+    <div ref={rootRef} style={s.root}>
       <div style={s.titleRow}>
         <div style={s.titleCol}>
           <h1 style={s.h1}>

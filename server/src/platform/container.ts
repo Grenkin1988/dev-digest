@@ -33,6 +33,7 @@ import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import { IntentRepository } from '../modules/intent/repository.js';
 import { IntentService } from '../modules/intent/service.js';
 import type { RepoFileAtRef } from '../modules/intent/ports.js';
+import { SmartDiffService } from '../modules/smart-diff/service.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
 import type { RepoIntel } from '../modules/repo-intel/types.js';
 import { RepoIntelService } from '../modules/repo-intel/service.js';
@@ -77,6 +78,8 @@ export interface ContainerOverrides {
   repoIntel?: RepoIntel;
   /** Intent service — route tests inject one built over in-memory deps (no DB). */
   intentService?: IntentService;
+  /** Smart-diff service — route tests inject one built over in-memory deps (no DB). */
+  smartDiffService?: SmartDiffService;
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
@@ -117,6 +120,7 @@ export class Container {
   private _skillsService?: SkillsService;
   private _conventionsService?: ConventionsService;
   private _intentService?: IntentService;
+  private _smartDiffService?: SmartDiffService;
   private _reviewService?: ReviewService;
   private _pullsService?: PullsService;
   private _settingsService?: SettingsService;
@@ -204,6 +208,14 @@ export class Container {
         info: (obj, msg) => this.log.info?.(obj, msg),
         warn: (obj, msg) => this.log.warn(obj, msg),
       },
+    }));
+  }
+
+  get smartDiffService(): SmartDiffService {
+    if (this.overrides.smartDiffService) return this.overrides.smartDiffService;
+    return (this._smartDiffService ??= new SmartDiffService({
+      pullFiles: async (ws, id) => (await this.pullsService.detail(ws, id)).files,
+      reviewsForPull: (ws, id) => this.reviewService.reviewsForPull(ws, id),
     }));
   }
 

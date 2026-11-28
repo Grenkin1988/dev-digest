@@ -1,31 +1,59 @@
 /* DiffViewer — basic GitHub-style unified diff viewer. Renders real PrFile.patch
-   (unified-diff text from the F1 API) as a list of collapsible FileCards.
+   (unified-diff text from the F1 API) as collapsible FileCards: a flat list, or
+   (when `groups` is given) role groups in the server's order.
    Optional inline comments (Files changed tab): hover a line → "+" → comment,
-   posted live to GitHub; existing GitHub review comments render inline. */
+   posted live to GitHub; existing GitHub review comments render inline.
+   Optional review findings: dot on the file, bar + label on the line, card under it. */
 "use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
+import type { SmartDiffGroup } from "@devdigest/shared";
 import type { PrFile } from "@/lib/types";
 import { type DiffCommentApi } from "../comments";
+import { groupFilesByRole, type DiffFindingApi } from "../smart-diff";
 import { s } from "../styles";
 import { FileCard } from "../FileCard";
+import { FileGroup } from "../FileGroup";
 
 export function DiffViewer({
   files,
   commenting,
+  groups,
+  findings,
 }: {
   files: PrFile[];
   commenting?: DiffCommentApi;
+  groups?: SmartDiffGroup[];
+  findings?: DiffFindingApi;
 }) {
   const t = useTranslations("shell");
+  const grouped = React.useMemo(
+    () => (groups && files ? groupFilesByRole(files, groups) : null),
+    [files, groups],
+  );
   if (!files || files.length === 0) {
     return <div style={s.empty}>{t("diffViewer.noChangedFiles")}</div>;
   }
+  if (grouped) {
+    return (
+      <div style={s.list}>
+        {grouped.map((g) => (
+          <FileGroup
+            key={g.role}
+            role={g.role}
+            files={g.files}
+            commenting={commenting}
+            findings={findings}
+          />
+        ))}
+      </div>
+    );
+  }
   return (
     <div style={s.list}>
-      {files.map((f, i) => (
-        <FileCard key={i} file={f} commenting={commenting} />
+      {files.map((f) => (
+        <FileCard key={f.path} file={f} commenting={commenting} findings={findings} />
       ))}
     </div>
   );

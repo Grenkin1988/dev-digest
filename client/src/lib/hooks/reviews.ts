@@ -6,7 +6,7 @@ import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, API_BASE } from "../api";
 import { notify } from "../toast";
-import { intentKeys, pullKeys, reviewKeys } from "./keys";
+import { intentKeys, pullKeys, reviewKeys, smartDiffKeys } from "./keys";
 import type {
   FindingActionKind,
   PrReviewComment,
@@ -78,6 +78,8 @@ export function useInvalidateAfterRun(prId: string | null | undefined) {
           reviewKeys.forPr(prId),
           // A run auto-derives the intent when it is absent.
           intentKeys.forPr(prId),
+          // finding_lines of the smart diff follow the latest reviews.
+          smartDiffKeys.forPr(prId),
           pullKeys.detail(prId),
           // The detail screen reads the PR by number; its cache must refresh too
           // or the Overview cost stays stale after a run.
@@ -191,7 +193,11 @@ export function useFindingAction() {
         reply ? { reply } : undefined,
       ),
     onSuccess: (_d, { prId }) => {
-      if (prId) qc.invalidateQueries({ queryKey: reviewKeys.forPr(prId) });
+      if (prId) {
+        qc.invalidateQueries({ queryKey: reviewKeys.forPr(prId) });
+        // Dismissing changes the smart diff's finding_lines.
+        qc.invalidateQueries({ queryKey: smartDiffKeys.forPr(prId) });
+      }
       // The PR list's severity counters come from the server now (they skip
       // dismissed findings), so refresh the list rows too.
       qc.invalidateQueries({ queryKey: pullKeys.lists });

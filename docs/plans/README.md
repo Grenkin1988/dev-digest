@@ -25,3 +25,4 @@ Status values: `draft` · `approved` · `done` · `partial` · `blocked` · `sup
 |------|--------|------|---------|
 | [2026-11-27-review-and-docs-subagents](2026-11-27-review-and-docs-subagents.md) | done | 2026-11-27 | Add test-writer, architecture-reviewer, plan-verifier and doc-writer subagents, a read-only Bash hook, and update the agents README |
 | [2026-11-27-intent-layer](2026-11-27-intent-layer.md) | done | 2026-11-27 | Intent Layer: flash-model PR intent classifier (author or changes-only mode), pr_intent persistence + stale/re-derive, scope-aware review filter keeping one serious signal, Overview Intent card |
+| [2026-11-28-smart-diff](2026-11-28-smart-diff.md) | done | 2026-11-28 | Smart Diff: pure path classifier + GET /pulls/:id/smart-diff, role-grouped Files changed tab with Smart/Original toggle, inline findings (dot, line bar + label, FindingCard), SmartDiffRole widened in both vendor/shared copies |
