@@ -66,8 +66,9 @@ export function DiffTab({ prId, files, canComment, repoFullName, headSha }: Diff
   };
 
   // While loading, or if the grouping failed, fall back to the flat list.
-  // What is rendered decides the title and the toggle: while smart-diff loads or after it fails,
-  // the flat list is shown, so the order in effect is "original".
+  // The title follows what is rendered (`groups`, below). The toggle keeps the user's choice
+  // while the grouping is still loading (it is about to apply), but falls back to "original"
+  // once the grouping has failed, because the flat list is then all there is.
   const effectiveOrder: DiffOrder = smartDiff.isError ? "original" : order;
   const groups = effectiveOrder === "smart" ? smartDiff.data?.groups : undefined;
 

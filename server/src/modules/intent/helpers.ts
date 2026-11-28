@@ -153,9 +153,10 @@ export function extractReferences(
   const addIssue = (owner: string, name: string, n: number) => {
     if (!Number.isSafeInteger(n) || n <= 0 || (n === selfNumber && sameRepo(owner, name, repo))) return;
     // The PR body is author-controlled and issues are fetched with the reviewer's token, then sent
-    // to the LLM: never follow a ref outside the PR's own owner (confused deputy). The contract has
-    // no dedicated reason, so it is recorded as a not-allowlisted path.
-    if (owner.toLowerCase() !== repo.owner.toLowerCase()) {
+    // to the LLM: never follow a ref outside the PR's own repo, not even a sibling repo of the same
+    // owner the author may not be able to see (confused deputy). The contract has no dedicated
+    // reason, so it is recorded as a not-allowlisted path.
+    if (!sameRepo(owner, name, repo)) {
       addMissing(`${owner}/${name}#${n}`, 'path_not_allowlisted');
       return;
     }

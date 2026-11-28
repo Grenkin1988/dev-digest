@@ -73,12 +73,18 @@ describe('isEffectivelyEmptyBody', () => {
 
 describe('extractReferences', () => {
   it('orders closing keywords first, then owner/repo#N, then bare #N; de-duplicates', () => {
-    const r = extractReferences('t', 'See #7 and acme/other#5. Fixes #12. Also #12 again.', repo);
+    const r = extractReferences('t', 'See #7 and acme/widgets#5. Fixes #12. Also #12 again.', repo);
     expect(r.issues).toEqual([
       { owner: 'acme', name: 'widgets', number: 12 },
-      { owner: 'acme', name: 'other', number: 5 },
+      { owner: 'acme', name: 'widgets', number: 5 },
       { owner: 'acme', name: 'widgets', number: 7 },
     ]);
+  });
+
+  it('never fetches issues from a sibling repo of the same owner', () => {
+    const r = extractReferences('t', 'Closes acme/other-private#5 and #7', repo);
+    expect(r.issues).toEqual([{ owner: 'acme', name: 'widgets', number: 7 }]);
+    expect(r.missing).toEqual([{ ref: 'acme/other-private#5', reason: 'path_not_allowlisted' }]);
   });
 
   it('never fetches issues from another owner (author-controlled body, reviewer token)', () => {
