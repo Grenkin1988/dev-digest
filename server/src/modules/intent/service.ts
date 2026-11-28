@@ -277,9 +277,8 @@ export class IntentService {
       res = await classifyIntent({ llm, model: choice.model, prompt, sessionId: `intent:${pull.id}` });
     } catch (err) {
       if (err instanceof AppError) throw err;
-      throw new ExternalServiceError(
-        `Intent model call failed: ${err instanceof Error ? err.message : 'unknown error'}`,
-      );
+      // Provider/schema errors can quote model output: surface only the capped summary.
+      throw new ExternalServiceError(`Intent model call failed: ${safeErrorSummary(err)}`);
     }
 
     const confidence = computeConfidence({

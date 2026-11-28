@@ -81,6 +81,20 @@ describe('extractReferences', () => {
     ]);
   });
 
+  it('never fetches issues from another owner (author-controlled body, reviewer token)', () => {
+    const r = extractReferences(
+      't',
+      'Fixes evil/private#3, see evil/private#4 and https://github.com/evil/private/issues/5. Also #8',
+      repo,
+    );
+    expect(r.issues).toEqual([{ owner: 'acme', name: 'widgets', number: 8 }]);
+    expect(r.missing).toEqual([
+      { ref: 'evil/private#3', reason: 'path_not_allowlisted' },
+      { ref: 'evil/private#4', reason: 'path_not_allowlisted' },
+      { ref: 'evil/private#5', reason: 'path_not_allowlisted' },
+    ]);
+  });
+
   it('caps issues at 3', () => {
     const r = extractReferences('t', 'Closes #1. Also #2 #3 #4 #5', repo);
     expect(r.issues.map((i) => i.number)).toEqual([1, 2, 3]);

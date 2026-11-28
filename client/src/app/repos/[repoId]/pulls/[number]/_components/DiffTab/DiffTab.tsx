@@ -33,7 +33,8 @@ export function DiffTab({ prId, files, canComment, repoFullName, headSha }: Diff
   const [order, setOrder] = React.useState<DiffOrder>("smart");
 
   const findings = React.useMemo(() => activeLatestFindings(reviews ?? []), [reviews]);
-  const reviewRan = latestReviewPerAgent(reviews ?? []).length > 0;
+  // Only claim "not run yet" once reviews have loaded, or it flashes on PRs that have reviews.
+  const reviewNotRun = reviews !== undefined && latestReviewPerAgent(reviews).length === 0;
   const toggleCount = (comments?.length ?? 0) + findings.length;
   const totals = diffTotals(files);
 
@@ -65,7 +66,10 @@ export function DiffTab({ prId, files, canComment, repoFullName, headSha }: Diff
   };
 
   // While loading, or if the grouping failed, fall back to the flat list.
-  const groups = order === "smart" ? smartDiff.data?.groups : undefined;
+  // What is rendered decides the title and the toggle: while smart-diff loads or after it fails,
+  // the flat list is shown, so the order in effect is "original".
+  const effectiveOrder: DiffOrder = smartDiff.isError ? "original" : order;
+  const groups = effectiveOrder === "smart" ? smartDiff.data?.groups : undefined;
 
   return (
     <section>
@@ -73,8 +77,8 @@ export function DiffTab({ prId, files, canComment, repoFullName, headSha }: Diff
         icon="Code"
         right={
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            {!reviewRan && <span>{t("reviewNotRun")}</span>}
-            <OrderToggle value={order} onChange={setOrder} disabled={smartDiff.isError} />
+            {reviewNotRun && <span>{t("reviewNotRun")}</span>}
+            <OrderToggle value={effectiveOrder} onChange={setOrder} disabled={smartDiff.isError} />
             {toggleCount > 0 && (
               <Button
                 kind="ghost"
@@ -88,7 +92,7 @@ export function DiffTab({ prId, files, canComment, repoFullName, headSha }: Diff
           </div>
         }
       >
-        {t(order === "smart" ? "reviewerOrdered" : "filesChanged")} · {t("summary", totals)}
+        {t(groups ? "reviewerOrdered" : "filesChanged")} · {t("summary", totals)}
       </SectionLabel>
       <DiffViewer files={files} commenting={commenting} groups={groups} findings={findingApi} />
     </section>
