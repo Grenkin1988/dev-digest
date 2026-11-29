@@ -163,6 +163,15 @@ export const cs = {
     flexDirection: "column",
     gap: 8,
   } satisfies CSSProperties,
+  /** Diff-level variant: findings on files the diff doesn't show (no gutter indent). */
+  orphanWrap: {
+    borderTop: "1px solid var(--border)",
+    marginTop: 4,
+    paddingTop: 10,
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+  } satisfies CSSProperties,
   outdatedTitle: {
     fontSize: 11,
     fontWeight: 700,

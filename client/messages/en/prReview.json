@@ -73,6 +73,7 @@
     "lineWarning": "warning",
     "lineSuggestion": "suggestion",
     "notOnDiffLine": "{count, plural, one {# finding} other {# findings}} not on a diff line",
+    "notInDiff": "{count, plural, one {# finding} other {# findings}} on files not shown in this diff",
     "reviewNotRun": "Review not run yet",
     "showComments": "Show comments & findings ({count})",
     "hideComments": "Hide comments & findings ({count})",

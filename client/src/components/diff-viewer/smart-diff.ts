@@ -52,6 +52,16 @@ export function findingsForFile(findings: FindingRecord[], path: string): Findin
   return findings.filter((f) => f.file === path);
 }
 
+/**
+ * Findings whose file is not among the diff's files (e.g. the file list GitHub
+ * returned is shorter than the reviewer's git diff). Rendered after the diff so
+ * they are never silently dropped.
+ */
+export function findingsOutsideFiles(findings: FindingRecord[], files: PrFile[]): FindingRecord[] {
+  const paths = new Set(files.map((f) => f.path));
+  return findings.filter((f) => !paths.has(f.file));
+}
+
 /** Findings indexed by file path. */
 export function findingsByPath(findings: FindingRecord[]): Map<string, FindingRecord[]> {
   const map = new Map<string, FindingRecord[]>();

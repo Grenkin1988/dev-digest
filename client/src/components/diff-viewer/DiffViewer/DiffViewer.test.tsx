@@ -121,6 +121,36 @@ describe("DiffViewer grouped by role", () => {
     expect(screen.queryByText("blocker")).not.toBeInTheDocument();
   });
 
+  it("lists a finding on a file missing from the diff after the groups, with Accept wired", () => {
+    const onAction = vi.fn();
+    renderViewer(
+      <DiffViewer
+        files={FILES}
+        groups={GROUPS}
+        findings={api(
+          [finding({ id: "gone", file: "server/src/vendor/shared/contracts/brief.ts", title: "Off the list" })],
+          { onAction },
+        )}
+      />,
+    );
+    const block = screen.getByText("1 finding on files not shown in this diff").parentElement!;
+    expect(within(block).getByText("Off the list")).toBeInTheDocument();
+    expect(within(block).getByText(/server\/src\/vendor\/shared\/contracts\/brief\.ts/)).toBeInTheDocument();
+    fireEvent.click(within(block).getByRole("button", { name: /Accept/ }));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ id: "gone" }), "accept");
+  });
+
+  it("hides the missing-file block when show is false", () => {
+    renderViewer(
+      <DiffViewer
+        files={FILES}
+        groups={GROUPS}
+        findings={api([finding({ id: "gone", file: "nowhere.ts", title: "Off the list" })], { show: false })}
+      />,
+    );
+    expect(screen.queryByText("Off the list")).not.toBeInTheDocument();
+  });
+
   it("keeps the file dot distinct from the comment counter", () => {
     renderViewer(
       <DiffViewer
@@ -179,5 +209,13 @@ describe("DiffViewer flat (no groups)", () => {
     renderViewer(<DiffViewer files={FILES} />);
     expect(screen.getByText("src/config.ts")).toBeInTheDocument();
     expect(screen.queryByText("Core logic")).not.toBeInTheDocument();
+  });
+
+  it("still lists findings on files missing from the diff", () => {
+    renderViewer(
+      <DiffViewer files={FILES} findings={api([finding({ id: "gone", file: "nowhere.ts", title: "Off the list" })])} />,
+    );
+    expect(screen.getByText("1 finding on files not shown in this diff")).toBeInTheDocument();
+    expect(screen.getByText("Off the list")).toBeInTheDocument();
   });
 });

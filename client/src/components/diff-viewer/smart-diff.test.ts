@@ -3,6 +3,7 @@ import type { FindingRecord, PrFile, SmartDiffGroup } from "@devdigest/shared";
 import {
   diffTotals,
   findingsByPath,
+  findingsOutsideFiles,
   groupFilesByRole,
   groupFindingFileCount,
   partitionFindings,
@@ -80,5 +81,14 @@ describe("diffTotals", () => {
   it("sums files, additions and deletions", () => {
     expect(diffTotals([file("a", 3, 1), file("b", 4, 2)])).toEqual({ files: 2, additions: 7, deletions: 3 });
     expect(diffTotals([])).toEqual({ files: 0, additions: 0, deletions: 0 });
+  });
+});
+
+describe("findingsOutsideFiles", () => {
+  it("returns only findings whose file is not in the diff", () => {
+    const inDiff = finding({ id: "a", file: "src/a.ts" });
+    const missing = finding({ id: "b", file: "src/missing.ts" });
+    expect(findingsOutsideFiles([inDiff, missing], [file("src/a.ts")])).toEqual([missing]);
+    expect(findingsOutsideFiles([inDiff], [])).toEqual([inDiff]);
   });
 });
