@@ -1,6 +1,6 @@
 import type { ReviewDeps, ReviewIntentResolution } from './deps.js';
 import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
-import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
+import { reviewPullRequest, countBlockers, StructuredOutputError } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import type { RepoRow } from '../../db/rows.js';
 import type { AgentRow } from '../../db/rows.js';
@@ -323,12 +323,17 @@ export class ReviewRunExecutor {
       const status = cancelled ? 'cancelled' : 'failed';
       const msg = cancelled ? 'Cancelled by user' : (err as Error).message;
       runLog.error(cancelled ? 'Run cancelled by user' : `Run failed: ${msg}`);
+      // A structured-output failure still spent tokens on every attempt: record them,
+      // and show the end of the last output (truncated JSON vs. prose at a glance).
+      const spent = err instanceof StructuredOutputError ? err : null;
+      if (spent?.rawTail) runLog.info(`last model output (tail): ${spent.rawTail}`);
       await this.repo
         .completeAgentRun(runId, {
           status,
           durationMs: Date.now() - start,
-          tokensIn: 0,
-          tokensOut: 0,
+          tokensIn: spent?.tokensIn ?? 0,
+          tokensOut: spent?.tokensOut ?? 0,
+          ...(spent ? { costUsd: spent.costUsd } : {}),
           findingsCount: 0,
           grounding: '0/0 passed',
           error: msg,

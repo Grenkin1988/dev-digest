@@ -47,6 +47,55 @@ export function extractJson(text: string): string {
   return trimmed.slice(start);
 }
 
+/**
+ * Thrown when every attempt's output failed the schema. Carries WHY (the last
+ * attempt's Zod issues, its finish_reason, the tail of its raw output) and what
+ * the failed attempts cost, so a failed run is diagnosable and its spend recorded.
+ */
+export class StructuredOutputError extends Error {
+  readonly schemaName: string;
+  readonly attempts: number;
+  /** Last attempt's validation issues (one `- path: message` per line). */
+  readonly issues: string;
+  /** Last attempt's finish_reason (`length` = output truncated). */
+  readonly finishReason: string | null;
+  readonly tokensIn: number;
+  readonly tokensOut: number;
+  readonly costUsd: number | null;
+  /** Last ~300 chars of the last attempt's raw output. */
+  readonly rawTail: string;
+
+  constructor(
+    provider: string,
+    d: {
+      schemaName: string;
+      attempts: number;
+      issues: string;
+      finishReason: string | null;
+      tokensIn: number;
+      tokensOut: number;
+      costUsd: number | null;
+      raw: string;
+    },
+  ) {
+    const issues = d.issues.replace(/\s*\n\s*/g, '; ').replace(/^-\s*/, '');
+    const shown = issues.length > 400 ? `${issues.slice(0, 400)}…` : issues;
+    super(
+      `${provider} structured output failed schema validation for ${d.schemaName} after ` +
+        `${d.attempts} attempt(s) (finish_reason=${d.finishReason ?? 'unknown'}): ${shown}`,
+    );
+    this.name = 'StructuredOutputError';
+    this.schemaName = d.schemaName;
+    this.attempts = d.attempts;
+    this.issues = d.issues;
+    this.finishReason = d.finishReason;
+    this.tokensIn = d.tokensIn;
+    this.tokensOut = d.tokensOut;
+    this.costUsd = d.costUsd;
+    this.rawTail = d.raw.length > 300 ? `…${d.raw.slice(-300)}` : d.raw;
+  }
+}
+
 export type ParseResult<T> =
   | { ok: true; data: T }
   | { ok: false; error: string; repromptMessage: string };

@@ -7,7 +7,8 @@ import { seed } from '../src/db/seed.js';
 import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
 import * as t from '../src/db/schema.js';
 import { eq } from 'drizzle-orm';
-import type { Review } from '@devdigest/shared';
+import type { Review, StructuredRequest, StructuredResult } from '@devdigest/shared';
+import { StructuredOutputError } from '@devdigest/reviewer-core';
 
 const hasDocker = await dockerAvailable();
 const d = hasDocker ? describe : describe.skip;
@@ -311,6 +312,62 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     ).json();
     // seed has 2 enabled agents; we may have created more above in this PR's ws.
     expect(body.runs.length).toBeGreaterThanOrEqual(2);
+    await app.close();
+  });
+
+  it('a structured-output failure keeps its cause, tokens and cost on the failed run', async () => {
+    // An LLM whose every attempt failed the schema (what OpenRouterProvider throws).
+    class FailingLLM extends MockLLMProvider {
+      override async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+        throw new StructuredOutputError('OpenRouter', {
+          schemaName: req.schemaName,
+          attempts: 3,
+          issues: '- findings.0.category: Invalid enum value',
+          finishReason: 'stop',
+          tokensIn: 900,
+          tokensOut: 30,
+          costUsd: 0.02,
+          raw: '{"findings":[{"category":"contract"}]}',
+        });
+      }
+    }
+    const app = await buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: {
+        embedder: new MockEmbedder(),
+        git: new MockGitClient({ diff: DIFF }),
+        llm: { openai: new FailingLLM('openai') },
+      },
+    });
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Contract', provider: 'openai', model: 'gpt-4.1', system_prompt: 'c' },
+      })
+    ).json();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/pulls/${pr.id}/review`,
+      payload: { agentId: agent.id },
+    });
+    const runId = res.json().runs[0].run_id;
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+
+    const [run] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.id, runId));
+    expect(run!.status).toBe('failed');
+    expect(run!.error).toContain('findings.0.category: Invalid enum value');
+    expect(run!.error).toContain('after 3 attempt(s)');
+    expect(run!.tokensIn).toBe(900);
+    expect(run!.tokensOut).toBe(30);
+    expect(run!.costUsd).toBeCloseTo(0.02);
+
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+    const msgs = (trace.log as { msg: string }[]).map((l) => l.msg);
+    expect(msgs.some((m) => m.includes('last model output (tail)') && m.includes('"contract"'))).toBe(true);
     await app.close();
   });
 });
