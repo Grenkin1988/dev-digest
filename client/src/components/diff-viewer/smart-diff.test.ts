@@ -3,12 +3,15 @@ import type { FindingRecord, PrFile, SmartDiffGroup } from "@devdigest/shared";
 import {
   diffTotals,
   findingsByPath,
+  findingsOnLine,
   findingsOutsideFiles,
   groupFilesByRole,
   groupFindingFileCount,
   partitionFindings,
   topSeverity,
 } from "./smart-diff";
+import { keysForLine } from "./comments";
+import { parsePatch } from "./helpers";
 
 const file = (path: string, additions = 1, deletions = 0): PrFile => ({ path, additions, deletions, patch: "" });
 
@@ -90,5 +93,31 @@ describe("findingsOutsideFiles", () => {
     const missing = finding({ id: "b", file: "src/missing.ts" });
     expect(findingsOutsideFiles([inDiff, missing], [file("src/a.ts")])).toEqual([missing]);
     expect(findingsOutsideFiles([inDiff], [])).toEqual([inDiff]);
+  });
+});
+
+describe("findings next to deleted lines (the FileCard path: parsePatch → keysForLine → partition)", () => {
+  // Old lines 11-12 deleted; the new side only has line 10.
+  const lines = parsePatch("@@ -10,3 +10,1 @@\n a\n-x\n-y");
+  const keys = new Set(lines.flatMap(keysForLine));
+  const shownOn = (matched: Map<string, FindingRecord[]>) =>
+    lines.flatMap((ln) => findingsOnLine(ln, matched));
+
+  it("a deleted line only yields a LEFT key, so it cannot anchor a (RIGHT-side) finding", () => {
+    const del = lines.find((ln) => ln.kind === "del")!;
+    expect(keysForLine(del)).toEqual(["LEFT:11"]);
+  });
+
+  it("a finding whose line number exists only on the deleted side goes to the unanchored block", () => {
+    const f = finding({ id: "gone", start_line: 12 });
+    const { matched, unanchored } = partitionFindings([f], keys);
+    expect(unanchored).toEqual([f]);
+    expect(shownOn(matched)).toEqual([]);
+  });
+
+  it("every matched finding is rendered on some line (nothing is silently dropped)", () => {
+    const fs = [finding({ id: "ctx", start_line: 10 }), finding({ id: "del", start_line: 11 })];
+    const { matched, unanchored } = partitionFindings(fs, keys);
+    expect([...shownOn(matched), ...unanchored].map((f) => f.id).sort()).toEqual(["ctx", "del"]);
   });
 });

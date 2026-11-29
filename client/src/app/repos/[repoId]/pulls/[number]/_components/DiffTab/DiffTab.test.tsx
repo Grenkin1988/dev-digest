@@ -113,6 +113,24 @@ describe("DiffTab", () => {
     expect(screen.getByText(/Reviewer-ordered diff/)).toBeInTheDocument();
   });
 
+  it("falls back to the flat original order when the smart-diff grouping fails", () => {
+    h.useSmartDiff.mockReturnValue({ data: undefined, isError: true });
+    setup([REVIEW]);
+    // Title follows what is rendered: the flat list, not the reviewer-ordered groups.
+    expect(screen.getByText(/Files changed/)).toBeInTheDocument();
+    expect(screen.queryByText(/Reviewer-ordered diff/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Core logic/ })).not.toBeInTheDocument();
+    // The toggle shows "Original order" and won't offer "Smart order".
+    expect(screen.getByRole("button", { name: "Original order" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Smart order" })).toBeDisabled();
+    // Both files are listed (docs included, which smart order would collapse) and the
+    // finding still sits on its line in the flat list.
+    expect(screen.getByText("src/config.ts")).toBeInTheDocument();
+    expect(screen.getByText("docs/guide.md")).toBeInTheDocument();
+    expect(screen.getByText("Untrusted window header")).toBeInTheDocument();
+    expect(screen.getByText("blocker")).toBeInTheDocument();
+  });
+
   it("says the review has not run when there are no reviews", () => {
     setup([]);
     expect(screen.getByText("Review not run yet")).toBeInTheDocument();
