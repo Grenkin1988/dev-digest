@@ -95,9 +95,17 @@ export class ReviewRunExecutor {
 
     let diff: UnifiedDiff;
     try {
-      diff = await runLog.step('Loading PR diff', () => loadDiff(this.deps, this.repo, workspaceId, pull, repo), {
-        kind: 'tool',
-      });
+      const loaded = await runLog.step(
+        'Loading PR diff',
+        () => loadDiff(this.deps, this.repo, workspaceId, pull, repo),
+        { kind: 'tool' },
+      );
+      diff = loaded.diff;
+      runLog.info(
+        loaded.source === 'git'
+          ? `Diff source: git (origin/${pull.base}...${pull.headSha.slice(0, 7)})${loaded.note ? ` — ${loaded.note}` : ''}`
+          : `Diff source: GitHub PR patches (git unavailable${loaded.note ? `: ${loaded.note}` : ''})`,
+      );
     } catch (err) {
       runLog.error(`Failed to load PR diff: ${(err as Error).message}`);
       await failAll(`Failed to load PR diff: ${(err as Error).message}`);
