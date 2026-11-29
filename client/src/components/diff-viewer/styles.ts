@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Line } from "./helpers";
+import { STICKY_OFFSET_VAR } from "./constants";
 
 /** Co-located styles for the DiffViewer (extracted from inline styles). */
 export const s = {
@@ -29,6 +30,64 @@ export const s = {
     whiteSpace: "nowrap",
   } satisfies CSSProperties,
   fileStat: { fontSize: 12 } satisfies CSSProperties,
+  groupWrap: { display: "flex", flexDirection: "column", gap: 8 } satisfies CSSProperties,
+  groupList: { display: "flex", flexDirection: "column", gap: 10 } satisfies CSSProperties,
+  groupHeader: {
+    position: "sticky",
+    top: `var(${STICKY_OFFSET_VAR}, 0px)`,
+    zIndex: 2,
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    width: "100%",
+    padding: "8px 12px",
+    border: "1px solid var(--border)",
+    borderRadius: 7,
+    background: "var(--bg-surface)",
+    color: "var(--text-primary)",
+    font: "inherit",
+    textAlign: "left",
+    cursor: "pointer",
+  } satisfies CSSProperties,
+  groupLabel: { fontSize: 13, fontWeight: 600 } satisfies CSSProperties,
+  groupDesc: {
+    fontSize: 12,
+    color: "var(--text-muted)",
+    flex: 1,
+    minWidth: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
+  } satisfies CSSProperties,
+  groupCount: { fontSize: 12, color: "var(--text-muted)", flexShrink: 0 } satisfies CSSProperties,
+  groupFindingCount: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 4,
+    fontSize: 12,
+    color: "var(--text-secondary)",
+    flexShrink: 0,
+  } satisfies CSSProperties,
+  fileHeaderBtn: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    width: "100%",
+    padding: "10px 12px",
+    border: "none",
+    background: "transparent",
+    color: "inherit",
+    font: "inherit",
+    textAlign: "left",
+    cursor: "pointer",
+  } satisfies CSSProperties,
+  commentCount: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 4,
+    fontSize: 12,
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
   addText: { color: "var(--code-add-text)" } satisfies CSSProperties,
   delText: { color: "var(--code-del-text)" } satisfies CSSProperties,
   fileBody: {
@@ -89,4 +148,19 @@ export function lineSignFor(kind: Line["kind"]): CSSProperties {
     color: kind === "add" ? "var(--code-add-text)" : kind === "del" ? "var(--code-del-text)" : "var(--text-muted)",
     flexShrink: 0,
   };
+}
+
+/** Small coloured dot (group header, file "has findings" marker). */
+export function dotFor(color: string, size = 8): CSSProperties {
+  return { width: size, height: size, borderRadius: "50%", background: color, flexShrink: 0, display: "inline-block" };
+}
+
+/** Left bar on a line carrying findings: inset shadow, so no layout shift and no border shorthand mixing. */
+export function findingBarFor(color: string): CSSProperties {
+  return { boxShadow: `inset 3px 0 0 ${color}` };
+}
+
+/** Right-aligned severity label on a line carrying findings. */
+export function lineLabelFor(color: string): CSSProperties {
+  return { marginLeft: "auto", paddingRight: 12, fontSize: 11, fontWeight: 600, color, flexShrink: 0 };
 }

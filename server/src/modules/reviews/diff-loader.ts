@@ -1,32 +1,56 @@
 import type { GitClient } from '@devdigest/shared';
 import type { UnifiedDiff } from '@devdigest/shared';
 import { parseUnifiedDiff } from '../../adapters/git/diff-parser.js';
+import { withTimeout } from '../../platform/resilience.js';
 import type { RepoRow } from '../../db/rows.js';
 import type { ReviewRepository, PullRow } from './repository.js';
 
+/** Upper bound for refreshing the clone before a review (best-effort). */
+const FETCH_TIMEOUT_MS = 30_000;
+
+export interface LoadedDiff {
+  diff: UnifiedDiff;
+  /** `git` = real `git diff` on the clone; `pr_files` = rebuilt from GitHub's patches. */
+  source: 'git' | 'pr_files';
+  /** Why git was not used, or why the fetch failed (for the run log). */
+  note?: string;
+}
+
 /**
- * Load the unified diff for a PR. Prefers a real `git diff base...head`; falls
- * back to assembling a synthetic unified diff from the persisted pr_files
- * patches (so the reviewer works even before a clone completes / in tests).
+ * Load the unified diff for a PR.
+ *
+ * Prefers `git diff origin/<base>...<head sha>` on the clone, after a
+ * best-effort fetch of the PR head and the base branch. The base is the
+ * REMOTE-tracking ref on purpose: the clone's local `<base>` branch stays where
+ * it was at clone time (fetch never moves it), so diffing against it pulls every
+ * commit merged since then into the "PR".
+ * Falls back to the persisted pr_files patches (GitHub's view of the PR) when
+ * git can't produce the diff, e.g. no clone yet, offline, or in tests.
  */
 export async function loadDiff(
   deps: { git: GitClient },
   repo: ReviewRepository,
-  workspaceId: string,
+  _workspaceId: string,
   pull: PullRow,
   repoRow: RepoRow,
-): Promise<UnifiedDiff> {
+): Promise<LoadedDiff> {
+  const ref = { owner: repoRow.owner, name: repoRow.name };
+  let fetchNote: string | undefined;
   try {
-    const diff = await deps.git.diff(
-      { owner: repoRow.owner, name: repoRow.name },
-      pull.base,
-      pull.headSha,
-    );
-    if (diff.files.length > 0) return diff;
-  } catch {
-    /* fall through to pr_files reconstruction */
+    await withTimeout(deps.git.fetchPullHead(ref, pull.number), FETCH_TIMEOUT_MS);
+  } catch (err) {
+    fetchNote = `fetching PR head failed: ${(err as Error).message}`;
   }
-  return diffFromPrFiles(repo, pull.id);
+  try {
+    const diff = await deps.git.diff(ref, `origin/${pull.base}`, pull.headSha);
+    if (diff.files.length > 0) return { diff, source: 'git', ...(fetchNote ? { note: fetchNote } : {}) };
+    fetchNote = fetchNote ?? 'git diff was empty';
+  } catch (err) {
+    fetchNote = [fetchNote, `git diff failed: ${(err as Error).message.split('\n')[0]}`]
+      .filter(Boolean)
+      .join('; ');
+  }
+  return { diff: await diffFromPrFiles(repo, pull.id), source: 'pr_files', note: fetchNote };
 }
 
 /** Reconstruct a UnifiedDiff from persisted pr_files patches. */

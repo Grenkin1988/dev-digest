@@ -7,7 +7,7 @@ import type {
   StructuredRequest,
   StructuredResult,
 } from '@devdigest/shared';
-import { toJsonSchema, parseWithRepair } from './structured.js';
+import { toJsonSchema, parseWithRepair, StructuredOutputError } from './structured.js';
 
 /**
  * The single OpenAI-compatible structured provider, owned by the engine because
@@ -64,6 +64,8 @@ export class OpenRouterProvider implements LLMProvider {
     let tokensOut = 0;
     let costFromApi: number | null = null;
     let lastRaw = '';
+    let lastIssues = '';
+    let lastFinishReason: string | null = null;
 
     for (let attempt = 1; attempt <= maxRetries + 1; attempt++) {
       const res = await this.client.chat.completions.create({
@@ -81,6 +83,11 @@ export class OpenRouterProvider implements LLMProvider {
         // OpenRouter usage accounting — ask it to return the REAL generation
         // cost (USD) in `usage.cost`, instead of estimating from a price book.
         ...(this.id === 'openrouter' ? { usage: { include: true } } : {}),
+        // OpenRouter provider routing — only send to endpoints that support every
+        // request parameter (here: strict `response_format: json_schema`). Without it
+        // a provider that ignores the schema can be picked, and the output only
+        // passes after repair retries (each one re-sends the whole prompt) or never.
+        ...(this.id === 'openrouter' ? { provider: { require_parameters: true } } : {}),
       });
 
       // OpenRouter can return HTTP 200 with no `choices` (an upstream provider
@@ -91,6 +98,7 @@ export class OpenRouterProvider implements LLMProvider {
         throw new Error(`OpenRouter returned no choices for ${req.schemaName}${errMsg ? `: ${errMsg}` : ''}`);
       }
       lastRaw = choice.message?.content ?? '';
+      lastFinishReason = choice.finish_reason ?? null;
       tokensIn += res.usage?.prompt_tokens ?? 0;
       tokensOut += res.usage?.completion_tokens ?? 0;
       // `usage.cost` is an OpenRouter extension (USD), absent from the OpenAI SDK type.
@@ -109,10 +117,20 @@ export class OpenRouterProvider implements LLMProvider {
           attempts: attempt,
         };
       }
+      lastIssues = parsed.error;
       messages.push({ role: 'assistant', content: lastRaw });
       messages.push({ role: 'user', content: parsed.repromptMessage });
     }
-    throw new Error(`OpenRouter structured output failed schema validation for ${req.schemaName}`);
+    throw new StructuredOutputError('OpenRouter', {
+      schemaName: req.schemaName,
+      attempts: maxRetries + 1,
+      issues: lastIssues,
+      finishReason: lastFinishReason,
+      tokensIn,
+      tokensOut,
+      costUsd: costFromApi ?? this.estimateCost?.(req.model, tokensIn, tokensOut) ?? null,
+      raw: lastRaw,
+    });
   }
 
   /**

@@ -1,6 +1,6 @@
-import type { ReviewDeps } from './deps.js';
+import type { ReviewDeps, ReviewIntentResolution } from './deps.js';
 import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
-import { reviewPullRequest, countBlockers } from '@devdigest/reviewer-core';
+import { reviewPullRequest, countBlockers, StructuredOutputError } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
 import type { RepoRow } from '../../db/rows.js';
 import type { AgentRow } from '../../db/rows.js';
@@ -95,15 +95,35 @@ export class ReviewRunExecutor {
 
     let diff: UnifiedDiff;
     try {
-      diff = await runLog.step('Loading PR diff', () => loadDiff(this.deps, this.repo, workspaceId, pull, repo), {
-        kind: 'tool',
-      });
+      const loaded = await runLog.step(
+        'Loading PR diff',
+        () => loadDiff(this.deps, this.repo, workspaceId, pull, repo),
+        { kind: 'tool' },
+      );
+      diff = loaded.diff;
+      runLog.info(
+        loaded.source === 'git'
+          ? `Diff source: git (origin/${pull.base}...${pull.headSha.slice(0, 7)})${loaded.note ? ` — ${loaded.note}` : ''}`
+          : `Diff source: GitHub PR patches (git unavailable${loaded.note ? `: ${loaded.note}` : ''})`,
+      );
     } catch (err) {
       runLog.error(`Failed to load PR diff: ${(err as Error).message}`);
       await failAll(`Failed to load PR diff: ${(err as Error).message}`);
       return;
     }
     runLog.info(`Diff ready — ${diff.files.length} changed file(s); starting ${jobs.length} agent run(s)`);
+
+    // Shared pre-work: the PR's intent (reused, or derived once when absent).
+    // Best-effort — the resolver never rejects, and a failure is only a log line.
+    const intent = await runLog.step(
+      'Resolving PR intent',
+      async () => {
+        const res = await this.deps.intent(workspaceId, pull.id);
+        if (res) runLog.info(res.logLine);
+        return res;
+      },
+      { kind: 'tool' },
+    );
 
     for (const { agent, runId } of jobs) {
       const agentStart = Date.now();
@@ -112,7 +132,7 @@ export class ReviewRunExecutor {
         `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
       );
       try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog);
+        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent);
         logger?.info(
           {
             runId,
@@ -144,6 +164,7 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     runId: string,
     parentLog: RunLogger,
+    intent?: ReviewIntentResolution,
   ): Promise<RunOutcome> {
     const start = Date.now();
     // Narrow the fanned-out pre-work logger to THIS run; the shared diff/intent
@@ -211,6 +232,8 @@ export class ReviewRunExecutor {
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
+        // Derived PR intent (unverified claims + scope tagging). Omitted when none.
+        ...(intent?.intent ? { intent: intent.intent } : {}),
         task,
         sessionId: `${repo.owner}/${repo.name}#${pull.number}:${agent.name}`,
         onEvent: (e) => runLog.event(e.kind, e.msg, e.data),
@@ -219,6 +242,10 @@ export class ReviewRunExecutor {
         },
       });
       const { tokensIn, tokensOut, costUsd, grounding } = outcome;
+      // The engine logs the `scope filter:` line when the filter ran; say why when it did not.
+      if (!outcome.scopeFilter?.applied) {
+        runLog.info(`scope filter: off (${intent?.intent ? (intent.filterOffReason ?? 'disabled') : 'no intent'})`);
+      }
 
       const keptFindings = outcome.review.findings;
 
@@ -304,12 +331,17 @@ export class ReviewRunExecutor {
       const status = cancelled ? 'cancelled' : 'failed';
       const msg = cancelled ? 'Cancelled by user' : (err as Error).message;
       runLog.error(cancelled ? 'Run cancelled by user' : `Run failed: ${msg}`);
+      // A structured-output failure still spent tokens on every attempt: record them,
+      // and show the end of the last output (truncated JSON vs. prose at a glance).
+      const spent = err instanceof StructuredOutputError ? err : null;
+      if (spent?.rawTail) runLog.info(`last model output (tail): ${spent.rawTail}`);
       await this.repo
         .completeAgentRun(runId, {
           status,
           durationMs: Date.now() - start,
-          tokensIn: 0,
-          tokensOut: 0,
+          tokensIn: spent?.tokensIn ?? 0,
+          tokensOut: spent?.tokensOut ?? 0,
+          ...(spent ? { costUsd: spent.costUsd } : {}),
           findingsCount: 0,
           grounding: '0/0 passed',
           error: msg,

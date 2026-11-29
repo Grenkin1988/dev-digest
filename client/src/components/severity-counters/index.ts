@@ -6,6 +6,7 @@ export {
   topFindings,
   findingLocation,
   latestReviewPerAgent,
+  activeLatestFindings,
   type CounterSeverity,
   type SeverityCounts,
 } from "./helpers";

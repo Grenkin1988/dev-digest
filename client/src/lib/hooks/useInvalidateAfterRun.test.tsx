@@ -24,6 +24,7 @@ describe("useInvalidateAfterRun", () => {
         ["pr-active-runs", "pr1"],
         ["pr-runs", "pr1"],
         ["reviews", "pr1"],
+        ["smart-diff", "pr1"],
         ["pull", "pr1"],
         ["pull-by-number"],
         ["pulls"],

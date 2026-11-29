@@ -12,3 +12,4 @@ The executable flows are `NN-name.flow.json` files in this folder (run by `../ru
 | `05-pr-diff.flow.json` | PR diff view |
 | `06-onboarding.flow.json` | Onboarding |
 | `07-settings.flow.json` | Settings |
+| `08-pr-smart-diff.flow.json` | PR Files changed: Smart order default, role group, switch to Original order |

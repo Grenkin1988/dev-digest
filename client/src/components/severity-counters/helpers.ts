@@ -50,6 +50,13 @@ export function latestReviewPerAgent(reviews: ReviewRecord[]): ReviewRecord[] {
   return [...byAgent.values()];
 }
 
+/** Non-dismissed findings of each agent's newest review: the single home of the counting rule. */
+export function activeLatestFindings(reviews: ReviewRecord[]): FindingRecord[] {
+  return latestReviewPerAgent(reviews)
+    .flatMap((r) => r.findings)
+    .filter(isActive);
+}
+
 /** "file:12" or "file:12–18" — where a finding points. */
 export function findingLocation(f: Pick<FindingRecord, "file" | "start_line" | "end_line">): string {
   return f.end_line && f.end_line !== f.start_line

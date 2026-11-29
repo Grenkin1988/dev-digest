@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { FindingRecord, ReviewRecord } from "@devdigest/shared";
-import { countBySeverity, latestReviewPerAgent, topFindings } from "./helpers";
+import { activeLatestFindings, countBySeverity, latestReviewPerAgent, topFindings } from "./helpers";
 
 function finding(over: Partial<FindingRecord> & Pick<FindingRecord, "id" | "severity">): FindingRecord {
   return {
@@ -92,5 +92,30 @@ describe("latestReviewPerAgent", () => {
       review({ id: "b", agent_id: null, agent_name: "X", created_at: "2026-11-21T10:00:00Z" }),
     ]);
     expect(out.map((r) => r.id)).toEqual(["b"]);
+  });
+});
+
+describe("activeLatestFindings", () => {
+  it("returns non-dismissed findings of each agent's newest review only", () => {
+    const out = activeLatestFindings([
+      review({
+        id: "old",
+        agent_id: "sec",
+        created_at: "2026-11-19T10:00:00Z",
+        findings: [finding({ id: "stale", severity: "WARNING" })],
+      }),
+      review({
+        id: "new",
+        agent_id: "sec",
+        created_at: "2026-11-20T10:00:00Z",
+        findings: [
+          finding({ id: "keep", severity: "CRITICAL" }),
+          finding({ id: "dismissed", severity: "CRITICAL", dismissed_at: "2026-11-20T11:00:00Z" }),
+          finding({ id: "accepted", severity: "WARNING", accepted_at: "2026-11-20T11:00:00Z" }),
+        ],
+      }),
+      review({ id: "sum", agent_id: "sum", kind: "summary", findings: [finding({ id: "s", severity: "WARNING" })] }),
+    ]);
+    expect(out.map((f) => f.id).sort()).toEqual(["accepted", "keep"]);
   });
 });

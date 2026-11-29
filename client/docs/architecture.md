@@ -36,6 +36,7 @@ flowchart LR
   - `pullKeys.list(repoId)` = `["pulls", repoId]`: the list (`usePulls`, `src/lib/hooks/core.ts:103`). Rows carry the server's `severity_counts`.
   - `pullKeys.detail(prId)` = `["pull", prId]`: the detail, including the total and latest-round cost (`usePullDetail`, `core.ts:116`). `usePullByNumber` (`core.ts:130`) loads the detail by the route's PR number in one request and seeds this key.
   - `reviewKeys.forPr(prId)` = `["reviews", prId]`: reviews with findings.
+  - `smartDiffKeys.forPr(prId)` = `["smart-diff", prId]`: role-grouped files of the Files changed tab (`useSmartDiff`, `src/lib/hooks/smart-diff.ts`). Invalidated by `useInvalidateAfterRun(prId).all` and by `useFindingAction`.
 - When a run settles, `useInvalidateAfterRun(prId).all` (`src/lib/hooks/reviews.ts:68`) refreshes in-flight runs, run history, reviews, the PR detail (Overview cost) and every PR list (severity counters).
 - Route files are thin. Each `page.tsx` reads params and renders a `_components/<Name>View`. `error.tsx`, `not-found.tsx`, `global-error.tsx` and per-segment `loading.tsx` live under `src/app/`.
 
@@ -44,6 +45,7 @@ flowchart LR
 - `SeverityCounters` (`src/components/severity-counters/SeverityCounters.tsx:41`):
   - one component for the run card (acts as a filter; click again to clear), the Timeline, and the PR list (shows a findings preview on hover)
   - presentational: it takes `counts` (precomputed, e.g. the PR list's `severity_counts`) or derives them from `findings`, and never fetches itself; the PR list's `PRRow` loads the findings for the popover lazily on first hover
+- `FindingCard` (`src/components/finding-card/`): one review finding with Accept/Dismiss; used by the Findings tab list and, via `DiffViewer`, under the anchored line of the Files changed tab
 - `ConfirmDialog` / `useConfirm()` (`src/components/confirm-dialog/`): the replacement for `window.confirm`, with focus trap, Escape and focus restore
 - `RunCostBadge` (`src/components/run-cost-badge/RunCostBadge.tsx:38`):
   - variants `compact` (PR list), `inline` (timeline) and `detailed` (Overview)
