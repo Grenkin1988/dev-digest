@@ -15,6 +15,6 @@
     ]
   },
   "env": {
-    "ENABLE_TOOLS_SEARCH": "true"
+    "ENABLE_TOOL_SEARCH": "true"
   }
 }
