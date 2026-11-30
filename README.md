@@ -15,6 +15,7 @@ aliases, not published modules):
 | `client/`        | `@devdigest/web`            | Next.js 15 web app (the studio)                       | 3000 |
 | `reviewer-core/` | `@devdigest/reviewer-core`  | Pure review engine: diff → prompt → LLM → findings    | —    |
 | `e2e/`           | `@devdigest/e2e`            | Deterministic browser e2e (agent-browser)             | —    |
+| `mcp-server/`    | `@devdigest/mcp-server`     | Local MCP server (stdio) for Claude Code: agents, reviews, findings, conventions | — |
 | `server/src/vendor/shared` | `@devdigest/shared` | Zod contracts shared across every package             | —    |
 
 `repo-intel` (the codebase indexer that powers the **Indexed** badge and feeds
@@ -137,6 +138,17 @@ cd ../client && pnpm install && pnpm dev               # web on :3000
 `server/`: `dev` · `build` · `db:migrate` · `db:seed` · `db:generate` · `test` · `typecheck`
 (unit/integration split: `pnpm exec vitest run --exclude '**/*.it.test.ts'` / `pnpm exec vitest run .it.test`)
 `client/`: `dev` · `build` · `start` · `test` · `typecheck`
+`mcp-server/`: `start` · `mcp:inspect` · `test` · `typecheck` · `lint`
+
+## Use from Claude Code (devdigest-mcp)
+
+Run `cd mcp-server && pnpm install` once and start the stack (`./scripts/dev.sh`, which does not
+start the MCP server itself). The root `.mcp.json` registers the `devdigest` MCP server. Approve it
+when Claude Code asks, then check `/mcp`. To try it outside Claude Code, run `pnpm mcp:inspect` in
+`mcp-server/`.
+
+Tools: `list_agents`, `run_agent_on_pr`, `get_findings`, `get_conventions`, `get_blast_radius`
+(stub). Details: [`mcp-server/README.md`](mcp-server/README.md).
 
 ## Testing & CI
 
@@ -149,6 +161,7 @@ path filter — full strategy in **[`TESTING.md`](TESTING.md)**.
 | server unit (hermetic) | `server-unit.yml` | no |
 | server integration (real Postgres) | `server-integration.yml` | yes |
 | reviewer-core (engine) | `reviewer-core.yml` | no |
+| mcp-server (MCP tools, in-memory) | `mcp-server.yml` | no |
 | web e2e (agent-browser, real stack) | `e2e-web.yml` | yes |
 
 Server tests split by filename: `*.it.test.ts` are DB-backed (testcontainers

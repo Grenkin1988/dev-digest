@@ -7,6 +7,7 @@ Local-first AI PR reviewer. Course starter: Part-0 works end to end; each lesson
 - `server/` — Fastify + Zod contracts, Drizzle ORM on Postgres + pgvector (Docker); API on :3001.
 - `reviewer-core/` — pure TS review engine, consumed by the server as source via a path alias.
 - `e2e/` — deterministic JSON browser flows on seeded data.
+- `mcp-server/` — devdigest-mcp: local stdio MCP server for Claude Code, a thin HTTP client to the API (registered in the root `.mcp.json`; not started by `dev.sh`).
 - Tooling: Node ≥ 22, pnpm ≥ 10, Vitest everywhere, Docker for Postgres.
 
 ## Commands
@@ -18,10 +19,11 @@ Run each from inside its package (each has its own lockfile). Full detail is in 
 | Postgres only | `docker compose up -d` |
 | Migrate / seed DB (NOT run on boot) | `cd server && pnpm db:migrate && pnpm db:seed` |
 | Dev servers | `cd server && pnpm dev` · `cd client && pnpm dev` |
-| Tests | `pnpm test` in `server/`, `client/`, `reviewer-core/` |
+| Tests | `pnpm test` in `server/`, `client/`, `reviewer-core/`, `mcp-server/` |
+| MCP server (stdio; Claude Code starts it via `.mcp.json`) | `cd mcp-server && pnpm start` · Inspector: `pnpm mcp:inspect` |
 | One test file | `pnpm exec vitest run <path>` |
 | Typecheck | `pnpm typecheck` in any package |
-| Lint (layer boundaries) | `pnpm lint` in `server/`, `client/` |
+| Lint (layer boundaries) | `pnpm lint` in `server/`, `client/`, `mcp-server/` |
 | E2E (hermetic, own ports + DB) | `cd e2e && pnpm e2e:hermetic` |
 
 ## Before answering
@@ -54,7 +56,7 @@ user asks about FIRST — these are curated and may already answer it — then r
 
 ## Use when
 - Stack, commands, architecture, how to run → read `README.md`
-- Working inside a package → read that package's AGENTS.md: `server/AGENTS.md`, `client/AGENTS.md`, `reviewer-core/AGENTS.md`, `e2e/AGENTS.md`
+- Working inside a package → read that package's AGENTS.md: `server/AGENTS.md`, `client/AGENTS.md`, `reviewer-core/AGENTS.md`, `e2e/AGENTS.md`, `mcp-server/AGENTS.md`
 - Writing or changing tests → read `TESTING.md`
 - Repo indexing → read `server/src/modules/repo-intel/README.md`
 - Agent prompt templates → read `docs/agent-prompts/`

@@ -1,0 +1,47 @@
+/** Static values shared by every ring. No I/O, no env (that lives in config.ts). */
+
+export const SERVER_NAME = 'devdigest';
+export const SERVER_VERSION = '0.1.0';
+
+/**
+ * Server instructions — loaded into every Claude Code session at startup (tool
+ * definitions are deferred), so keep this short. Test limit: 600 chars.
+ */
+export const INSTRUCTIONS =
+  'DevDigest is a local AI pull-request reviewer; its API must be running (./scripts/dev.sh). ' +
+  'Call list_agents for valid agent names. Use get_findings to read an existing review (free); ' +
+  'use run_agent_on_pr only to start a new review, which calls a paid LLM. ' +
+  'repo is "owner/name"; pr is the PR number or its GitHub URL.';
+
+export const SEVERITIES = ['CRITICAL', 'WARNING', 'SUGGESTION'] as const;
+export type Severity = (typeof SEVERITIES)[number];
+
+/** Lower index = more severe. */
+export const SEVERITY_ORDER: Readonly<Record<Severity, number>> = { CRITICAL: 0, WARNING: 1, SUGGESTION: 2 };
+
+export const CONVENTION_STATUSES = ['accepted', 'pending', 'rejected', 'all'] as const;
+export type ConventionStatusFilter = (typeof CONVENTION_STATUSES)[number];
+
+export const RESPONSE_FORMATS = ['concise', 'detailed'] as const;
+export type ResponseFormat = (typeof RESPONSE_FORMATS)[number];
+
+export const LIMITS = {
+  findingsDefault: 20,
+  findingsMax: 30,
+  /** Detailed findings are ~4x larger; 20 keeps the worst case under the 24k-char budget. */
+  findingsDetailedMax: 20,
+  titleMax: 120,
+  conventionsDefault: 30,
+  conventionsMax: 50,
+  summaryMax: 400,
+  rationaleMax: 400,
+  suggestionMax: 200,
+  /** Names listed inside an error message ("available: …"). */
+  namesInError: 15,
+} as const;
+
+/** Per-request HTTP timeout against the local API. */
+export const REQUEST_TIMEOUT_MS = 15_000;
+
+/** Web UI, named in error hints. */
+export const WEB_UI_URL = 'http://localhost:3000';

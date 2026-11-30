@@ -1,0 +1,142 @@
+/**
+ * Structural domain types. The HTTP adapter (api/schemas.ts) parses API JSON into
+ * values assignable to these; inner code never sees raw JSON.
+ * Source contracts are cited next to each wire schema in api/schemas.ts.
+ */
+import type { Severity } from '../constants.js';
+
+export interface RepoRef {
+  id: string;
+  full_name: string;
+}
+
+export interface AgentInfo {
+  id: string;
+  name: string;
+  model: string;
+  enabled: boolean;
+}
+
+export interface PullRef {
+  id: string;
+  number: number;
+  title: string;
+}
+
+/** One row of a PR's run history. `status`: running | done | failed | cancelled (free text server-side). */
+export interface RunInfo {
+  run_id: string;
+  agent_id: string | null;
+  agent_name: string | null;
+  status: string | null;
+  error: string | null;
+  duration_ms: number | null;
+  cost_usd: number | null;
+}
+
+export interface ActiveRun {
+  run_id: string;
+  agent_id: string | null;
+  agent_name: string | null;
+}
+
+export interface StartedRun {
+  run_id: string;
+  agent_id: string;
+  agent_name: string;
+}
+
+export interface ReviewFinding {
+  id: string;
+  severity: Severity;
+  category: string;
+  title: string;
+  file: string;
+  start_line: number;
+  end_line: number;
+  rationale: string;
+  suggestion?: string | null;
+  confidence: number;
+  kind?: string | null;
+  accepted_at: string | null;
+  dismissed_at: string | null;
+}
+
+export interface ReviewRecord {
+  id: string;
+  agent_id: string | null;
+  run_id: string | null;
+  agent_name?: string | null;
+  kind: string;
+  verdict: string | null;
+  summary: string | null;
+  score: number | null;
+  created_at: string;
+  findings: ReviewFinding[];
+}
+
+export interface ConventionRecord {
+  rule: string;
+  status: string;
+  category: string | null;
+  evidence_path: string;
+  confidence: number;
+}
+
+export interface ConventionList {
+  conventions: ConventionRecord[];
+  last_scan_at: string | null;
+}
+
+// ---- Tool outputs (mirrored 1:1 by the outputSchemas in tools/shared.ts) ----
+
+export interface FindingOut {
+  severity: Severity;
+  file: string;
+  lines: string | null;
+  title: string;
+  id?: string;
+  category?: string;
+  kind?: string;
+  confidence?: number;
+  rationale?: string;
+  suggestion?: string | null;
+  accepted?: boolean;
+}
+
+export type SeverityCounts = Record<Severity, number>;
+
+export interface ReviewResult {
+  repo: string;
+  pr: number;
+  agent: string | null;
+  run_id: string | null;
+  reviewed_at: string;
+  verdict: string;
+  score: number | null;
+  summary: string;
+  counts: SeverityCounts;
+  total: number;
+  returned: number;
+  truncated: boolean;
+  findings: FindingOut[];
+  hint?: string;
+}
+
+export interface ConventionOut {
+  rule: string;
+  category: string;
+  evidence_path: string | null;
+  confidence: number;
+}
+
+export interface ConventionsResult {
+  repo: string;
+  status: string;
+  last_scan_at: string | null;
+  total: number;
+  returned: number;
+  truncated: boolean;
+  conventions: ConventionOut[];
+  hint?: string;
+}

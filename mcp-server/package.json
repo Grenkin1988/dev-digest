@@ -1,0 +1,29 @@
+{
+  "name": "@devdigest/mcp-server",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "devdigest-mcp — local stdio MCP server for Claude Code. Thin HTTP client to the DevDigest API on :3001: list_agents, run_agent_on_pr, get_findings, get_conventions, get_blast_radius (stub).",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "mcp:inspect": "npx -y @modelcontextprotocol/inspector -e DEVDIGEST_API_URL=http://127.0.0.1:3001 node node_modules/tsx/dist/cli.mjs src/index.ts",    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "eslint": "^9.39.5",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "^2.1.9"
+  }
+}

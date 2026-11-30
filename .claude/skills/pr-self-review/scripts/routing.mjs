@@ -147,6 +147,13 @@ export const ROUTES = [
     skills: ["typescript-expert"],
   },
 
+  // ---------------- mcp-server (devdigest-mcp) ----------------
+  {
+    id: "mcp",
+    globs: ["mcp-server/**/*.ts"],
+    skills: ["typescript-expert"],
+  },
+
   // ---------------- Security (by path) ----------------
   {
     id: "security-path",
@@ -163,6 +170,9 @@ export const ROUTES = [
       "client/src/app/api/**",
       "client/src/middleware.ts",
       "client/next.config.*",
+      "mcp-server/src/config.ts",
+      "mcp-server/src/api/**",
+      ".mcp.json",
       ".github/workflows/**",
       "**/docker-compose.yml",
       "**/.env*",
@@ -180,7 +190,7 @@ const CODE_FILE = /\.(m?[jt]sx?|cjs)$/;
 
 export function packageOf(path) {
   const top = path.split("/")[0];
-  return ["client", "server", "reviewer-core", "e2e"].includes(top) ? top : "root";
+  return ["client", "server", "reviewer-core", "e2e", "mcp-server"].includes(top) ? top : "root";
 }
 
 /** Coarse role of the file, used for the report and for the reviewer prompt. */
@@ -198,6 +208,7 @@ export function bucketOf(path) {
   if (path.startsWith("server/src/")) return "server-other";
   if (path.startsWith("reviewer-core/src/")) return "core";
   if (path.startsWith("e2e/")) return "e2e";
+  if (path.startsWith("mcp-server/src/")) return "mcp";
   return "config";
 }
 
