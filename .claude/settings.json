@@ -13,5 +13,8 @@
         ]
       }
     ]
+  },
+  "env": {
+    "ENABLE_TOOLS_SEARCH": "true"
   }
 }
