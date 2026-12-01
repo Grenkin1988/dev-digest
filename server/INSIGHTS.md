@@ -46,6 +46,14 @@ Every entry belongs under one of the 7 sections below. Written by the
   - `indexer-pipeline`'s `writeFileAt` found the parent directory with `lastIndexOf('/')`, which never matches the backslashes `join()` emits. The fixture dirs were never created, hence ENOENT.
 
   They now use `resolve()`, `\r\n` normalisation and `dirname()`. The whole suite passes on Windows, so any red test is a real regression. Evidence: `server/test/git-adapter-safety.test.ts:47` (resolve), `server/test/indexer-pipeline.test.ts:143` (dirname).
+- **2026-12-01** — On Windows the repo-intel import graph was always empty, so no reference ever got a `decl_file` and blast radius showed 0 callers for every PR, while the index status still said `full`.
+  - **Cause.** The depgraph adapter's `toRel` returned `path.relative()`, which uses backslashes. The walker's file set is POSIX, so `fileSet.has(from)` never matched and every edge was dropped. `toRel` now converts to `/`.
+  - **Why nothing flagged it.** The adapter swallows any cruise error and returns `[]`. An empty edge list isn't treated as `graph_failed`, and every pipeline test stubs `buildEdges: async () => []`.
+  - **Symptom to check.** `select count(*) from file_edges where repo_id=…` = 0 on a TS repo.
+  - **After the fix.** Run a FULL reindex: `POST /repos/:id/resync` is a no-op while HEAD is unchanged (`sha_unchanged`). Force it by setting `repo_index_state.indexer_version = 0` and then resyncing. The dev-digest clone went from 0 to 854 edges and from 0 to 1,468 resolved references.
+  - **Testing the adapter.** dependency-cruiser prefixes cwd to an absolute path on another drive (`D:\…\server\C:\Users\…`), so a temp repo under `os.tmpdir()` fails when the server lives on `D:`. The real-adapter test creates its temp repo under `server/test/`.
+
+  Evidence: `server/src/adapters/depgraph/index.ts:113` (toRel), `server/src/adapters/depgraph/index.ts:100` (silent catch), `server/src/modules/repo-intel/pipeline/incremental.ts:97` (sha_unchanged), `server/test/depgraph-adapter.test.ts:16` (same-drive temp repo).
 
 ## Session Notes
 
