@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Executes an approved DevDigest Development Plan (a docs/plans/*.md path) in client/, server/ and reviewer-core/. Writes production code (not new tests: new tests are owned by test-writer), loads and applies every project skill that governs the touched files, runs the existing test/typecheck/lint of touched packages, verifies only its own changes and records insights with engineering-insights. Not a reviewer: architecture and security review are done by separate agents. Give it the plan file path.
+description: "Executes an approved DevDigest Development Plan (a docs/plans/*.md path) in client/, server/ and reviewer-core/. Writes production code (not new tests: new tests are owned by test-writer), loads and applies every project skill that governs the touched files, runs the existing test/typecheck/lint of touched packages, verifies only its own changes and records insights with engineering-insights. Not a reviewer: architecture and security review are done by separate agents. Give it the plan file path."
 tools: Read, Grep, Glob, Edit, Write, Bash, Skill
 disallowedTools: Agent, WebSearch, WebFetch, NotebookEdit
 skills:
