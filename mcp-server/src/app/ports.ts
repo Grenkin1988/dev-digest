@@ -5,6 +5,7 @@
 import type {
   ActiveRun,
   AgentInfo,
+  BlastRecord,
   ConventionList,
   PullRef,
   RepoRef,
@@ -22,6 +23,7 @@ export interface ApiPort {
   activeRuns(prId: string, signal?: AbortSignal): Promise<ActiveRun[]>;
   listReviews(prId: string, signal?: AbortSignal): Promise<ReviewRecord[]>;
   listConventions(repoId: string, signal?: AbortSignal): Promise<ConventionList>;
+  getBlast(prId: string, signal?: AbortSignal): Promise<BlastRecord>;
 }
 
 /** Resolves after `ms`, or rejects when `signal` aborts. */

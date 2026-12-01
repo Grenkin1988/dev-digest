@@ -29,7 +29,7 @@ cd mcp-server && pnpm install      # once
 | `run_agent_on_pr` | `repo`, `pr`, `agent` | Starts a review, waits up to ~2 min, returns verdict + findings | **paid LLM call**, 10 starts/min; on timeout returns `status: "running"` + `run_id` (the run continues) |
 | `get_findings` | `repo`, `pr`, `agent?`, `run_id?`, `severity?`, `limit?`, `response_format?` | Verdict + findings of the latest finished review (or a given run/agent) | read-only; `severity` = this level and above; concise by default |
 | `get_conventions` | `repo`, `status?`, `limit?` | Repo coding conventions (accepted by default) | read-only |
-| `get_blast_radius` | `repo`, `pr` | **Not implemented yet** (M4 homework) | always `isError` |
+| `get_blast_radius` | `repo`, `pr` | Impact map of a PR from the prebuilt repo-intel index: changed symbols, callers as `file:line`, and the endpoints and crons they reach. Same data as the web Overview card (`GET /pulls/:id/blast`) | read-only, free (no LLM); lists are clamped (`truncated`), `stats` cover the whole PR; `degraded: true` + `reason` when the index is missing or partial (resync in the web UI) |
 
 `repo` is `owner/name`; `pr` is a number, `"#482"` or a GitHub PR URL; `agent` is a name or id
 from `list_agents`. Every error is returned as `isError: true` with the next step to take.

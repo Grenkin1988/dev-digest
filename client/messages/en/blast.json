@@ -1,4 +1,5 @@
 {
+  "title": "Blast radius",
   "stat": {
     "symbols": "symbols",
     "callers": "callers",
@@ -11,6 +12,27 @@
   },
   "callerCount": "{count} callers",
   "noDownstream": "{count} changed symbol(s), no downstream callers found.",
+  "otherEndpoints": "Other affected endpoints",
+  "degraded": {
+    "title": "Limited data",
+    "reason": {
+      "flag_off": "Repo intelligence is turned off (REPO_INTEL_ENABLED=false).",
+      "index_failed": "The repo index failed to build, so callers are unknown.",
+      "index_partial": "Index is partial; some callers may be missing.",
+      "repo_too_large": "The repo is too large to index fully; some callers may be missing.",
+      "no_data": "No index data for this repo yet."
+    },
+    "resync": "Resync",
+    "resyncing": "Resyncing…"
+  },
+  "loading": "Loading blast radius…",
+  "loadError": "Could not load the blast radius.",
+  "retry": "Retry",
+  "toggle": {
+    "expand": "Expand callers of {symbol}",
+    "collapse": "Collapse callers of {symbol}"
+  },
+  "callerLinkTitle": "Open {file}:{line} at the indexed commit",
   "graph": {
     "empty": "No downstream callers to graph.",
     "ariaLabel": "Blast radius graph"

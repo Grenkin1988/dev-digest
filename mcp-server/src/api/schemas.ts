@@ -101,3 +101,36 @@ export const ConventionListWire = z
 export const ApiErrorWire = z.object({
   error: z.object({ code: z.string(), message: z.string() }).passthrough(),
 });
+
+/**
+ * server/src/modules/blast/schemas.ts (BlastRadiusResponse) = server/src/vendor/shared/contracts/brief.ts:87
+ * (BlastRadius) + degraded metadata. Route: GET /pulls/:id/blast.
+ */
+export const BlastWire = z
+  .object({
+    changed_symbols: z.array(z.object({ name: z.string(), file: z.string(), kind: z.string() }).passthrough()),
+    downstream: z.array(
+      z
+        .object({
+          symbol: z.string(),
+          callers: z.array(z.object({ name: z.string(), file: z.string(), line: z.number().int() }).passthrough()),
+          endpoints_affected: z.array(z.string()),
+          crons_affected: z.array(z.string()),
+        })
+        .passthrough(),
+    ),
+    summary: z.string(),
+    degraded: z.boolean(),
+    reason: z.string().nullable(),
+    indexed_sha: z.string().nullable(),
+    stats: z
+      .object({
+        symbols: z.number().int(),
+        callers: z.number().int(),
+        endpoints: z.number().int(),
+        crons: z.number().int(),
+      })
+      .passthrough(),
+    other_endpoints: z.array(z.string()),
+  })
+  .passthrough();

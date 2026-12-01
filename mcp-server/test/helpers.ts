@@ -3,6 +3,7 @@ import type { ApiPort, ToolDeps } from '../src/app/ports.js';
 import type {
   ActiveRun,
   AgentInfo,
+  BlastRecord,
   ConventionList,
   PullRef,
   RepoRef,
@@ -104,6 +105,19 @@ export function fakeApi(over: Partial<ApiPort> = {}): FakeApi {
     listConventions: rec(
       'listConventions',
       async (): Promise<ConventionList> => ({ conventions: [], last_scan_at: null }),
+    ),
+    getBlast: rec(
+      'getBlast',
+      async (): Promise<BlastRecord> => ({
+        changed_symbols: [],
+        downstream: [],
+        summary: '0 changed symbols, no downstream callers found.',
+        degraded: false,
+        reason: null,
+        indexed_sha: null,
+        stats: { symbols: 0, callers: 0, endpoints: 0, crons: 0 },
+        other_endpoints: [],
+      }),
     ),
   };
   // Overrides still get recorded.

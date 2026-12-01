@@ -73,8 +73,6 @@ export const messages = {
     `DevDigest API refused the request (${code}). Use DEVDIGEST_API_URL=http://127.0.0.1:3001.`,
   invalidResponse: (detail: string) =>
     `DevDigest API returned an unexpected response (${detail}). The API and devdigest-mcp may be out of sync; update mcp-server/src/api/schemas.ts.`,
-  blastNotImplemented: () =>
-    'get_blast_radius is not implemented yet (planned for M4 homework). Use get_findings for this PR instead.',
 } as const;
 
 /** Generic mapping for API failures that need no tool-specific context. */

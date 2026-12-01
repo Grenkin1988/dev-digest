@@ -301,15 +301,55 @@ describe('getConventions', () => {
   });
 });
 
+
+
+
 describe('getBlastRadius', () => {
-  it('always fails with the stub text and makes no API calls', async () => {
+  it('resolves the PR like get_findings and reads getBlast(pull.id) once', async () => {
     const api = fakeApi();
-    expect(await rejects(getBlastRadius(deps(api), base))).toBe(
-      'get_blast_radius is not implemented yet (planned for M4 homework). Use get_findings for this PR instead.',
-    );
-    expect(api.calls).toEqual([]);
+    const out = await getBlastRadius(deps(api), base);
+    expect(api.calls).toEqual(['listRepos', 'pullByNumber', 'getBlast']);
+    expect(out).toMatchObject({ repo: 'acme/payments-api', pr: 482, degraded: false });
+  });
+
+  it('passes the resolved PR id to the API', async () => {
+    const seen: string[] = [];
+    const api = fakeApi({
+      getBlast: async (prId) => {
+        seen.push(prId);
+        return fakeApi().getBlast(prId);
+      },
+    });
+    await getBlastRadius(deps(api), base);
+    expect(seen).toEqual(['pr-1']);
+  });
+
+  it('an unknown PR is the prNotFound message and never reads the blast', async () => {
+    const api = fakeApi({
+      pullByNumber: async () => {
+        throw new ApiFailure('http', 'Pull request not found', 'http://x', 404);
+      },
+    });
+    expect(await rejects(getBlastRadius(deps(api), base))).toContain('PR #482 not found in acme/payments-api');
+    expect(api.calls).not.toContain('getBlast');
+  });
+
+  it('a degraded index names resync in the hint', async () => {
+    const api = fakeApi({
+      getBlast: async () => ({
+        changed_symbols: [],
+        downstream: [],
+        summary: 's',
+        degraded: true,
+        reason: 'no_data',
+        indexed_sha: null,
+        stats: { symbols: 0, callers: 0, endpoints: 0, crons: 0 },
+        other_endpoints: [],
+      }),
+    });
+    const out = await getBlastRadius(deps(api), base);
+    expect(out.degraded).toBe(true);
+    expect(out.hint).toMatch(/resync/i);
+    expect(out.hint).toContain('no_data');
   });
 });
-
-
-

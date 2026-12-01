@@ -11,6 +11,9 @@ import {
   type Severity,
 } from '../constants.js';
 import type {
+  BlastRecord,
+  BlastResult,
+  BlastSymbolOut,
   ConventionList,
   ConventionOut,
   ConventionsResult,
@@ -206,4 +209,71 @@ export function buildConventionsResult(
     conventions,
     ...(hint ? { hint } : {}),
   };
+}
+
+const BLAST_RESYNC_HINT = (reason: string): string =>
+  `Index is ${reason}; resync the repo in the web UI (Repo → Context) or run POST /repos/:id/resync, then retry.`;
+
+/**
+ * Compact blast radius for the model: keeps the server order (rank desc), clamps
+ * symbols / callers / endpoints, and keeps `stats` from the server so the totals
+ * match the web card. `truncated` says a list was trimmed.
+ */
+export function buildBlastResult(record: BlastRecord, ctx: { repo: string; pr: number }): BlastResult {
+  const meta = new Map(record.changed_symbols.map((s) => [s.name, s]));
+  let truncated = false;
+  const clamp = <T>(items: readonly T[], max: number): T[] => {
+    if (items.length > max) truncated = true;
+    return items.slice(0, max);
+  };
+
+  const cut = (s: string, max: number): string => {
+    if (s.length <= max) return s;
+    truncated = true;
+    return `${s.slice(0, max - 1)}…`;
+  };
+  const tags = (items: readonly string[]): string[] =>
+    clamp(items, LIMITS.blastEndpointsMax).map((t) => cut(t, LIMITS.blastTagMax));
+
+  const symbols: BlastSymbolOut[] = clamp(record.downstream, LIMITS.blastSymbolsMax).map((d) => ({
+    name: d.symbol,
+    file: meta.get(d.symbol)?.file ?? null,
+    kind: meta.get(d.symbol)?.kind ?? null,
+    callers_total: d.callers.length,
+    callers: clamp(d.callers, LIMITS.blastCallersPerSymbolMax).map((c) =>
+      cut(`${c.file}:${c.line} (${c.name})`, LIMITS.blastCallerEntryMax),
+    ),
+    endpoints: tags(d.endpoints_affected),
+    crons: tags(d.crons_affected),
+  }));
+  const otherEndpoints = tags(record.other_endpoints);
+
+  const build = (): BlastResult => {
+    const hints: string[] = [];
+    if (record.degraded) hints.push(BLAST_RESYNC_HINT(record.reason ?? 'unavailable'));
+    if (truncated) hints.push('Lists were trimmed; stats cover the whole PR. Open the PR Overview in the web UI for the full map.');
+    return {
+      repo: ctx.repo,
+      pr: ctx.pr,
+      degraded: record.degraded,
+      reason: record.reason,
+      indexed_sha: record.indexed_sha,
+      summary: record.summary,
+      stats: record.stats,
+      symbols,
+      other_endpoints: otherEndpoints,
+      truncated,
+      ...(hints.length ? { hint: hints.join(' ') } : {}),
+    };
+  };
+
+  // Hard size cap: the counts above don't bound long entries, so drop trailing
+  // (lowest-ranked) symbols until the whole result fits. One symbol always stays.
+  let result = build();
+  while (JSON.stringify(result).length > LIMITS.blastCharsMax && symbols.length > 1) {
+    symbols.pop();
+    truncated = true;
+    result = build();
+  }
+  return result;
 }

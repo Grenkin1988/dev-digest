@@ -6,10 +6,11 @@
  */
 import { LIMITS, type ConventionStatusFilter, type ResponseFormat, type Severity } from '../constants.js';
 import { ApiFailure, messages, ToolError } from '../domain/errors.js';
-import { buildConventionsResult, buildReviewResult, pickReview } from '../domain/format.js';
+import { buildBlastResult, buildConventionsResult, buildReviewResult, pickReview } from '../domain/format.js';
 import { checkPrRepo, matchAgent, matchRepo, parsePr, parseRepo, type ParsedRepo } from '../domain/resolve.js';
 import type {
   AgentInfo,
+  BlastResult,
   ConventionsResult,
   PullRef,
   RepoRef,
@@ -205,14 +206,20 @@ export async function getConventions(deps: ToolDeps, args: GetConventionsArgs, s
   return buildConventionsResult(repo.full_name, list, args.status ?? 'accepted', args.limit ?? LIMITS.conventionsDefault);
 }
 
-// ---- get_blast_radius (stub) ------------------------------------------------
+// ---- get_blast_radius ---------------------------------------------------------
 
 export interface GetBlastRadiusArgs {
   repo: string;
   pr: number | string;
 }
 
-/** Stub until the M4 homework: always fails with a pointer to get_findings. No API calls. */
-export async function getBlastRadius(_deps: ToolDeps, _args: GetBlastRadiusArgs): Promise<never> {
-  throw new ToolError(messages.blastNotImplemented());
+/** Same map as the web Overview card: resolve the PR, read GET /pulls/:id/blast, compact it. */
+export async function getBlastRadius(
+  deps: ToolDeps,
+  args: GetBlastRadiusArgs,
+  signal?: AbortSignal,
+): Promise<BlastResult> {
+  const { repo, pull } = await resolvePr(deps, args.repo, args.pr, signal);
+  const record = await deps.api.getBlast(pull.id, signal);
+  return buildBlastResult(record, { repo: repo.full_name, pr: pull.number });
 }

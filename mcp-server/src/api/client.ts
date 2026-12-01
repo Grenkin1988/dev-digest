@@ -13,6 +13,7 @@ import { ApiFailure } from '../domain/errors.js';
 import type {
   ActiveRun,
   AgentInfo,
+  BlastRecord,
   ConventionList,
   PullRef,
   RepoRef,
@@ -24,6 +25,7 @@ import {
   ActiveRunWire,
   AgentWire,
   ApiErrorWire,
+  BlastWire,
   ConventionListWire,
   PullWire,
   RepoWire,
@@ -74,6 +76,10 @@ export class DevDigestApi {
 
   listConventions(repoId: string, signal?: AbortSignal): Promise<ConventionList> {
     return this.request('GET', `/repos/${seg(repoId)}/conventions`, ConventionListWire, undefined, signal);
+  }
+
+  getBlast(prId: string, signal?: AbortSignal): Promise<BlastRecord> {
+    return this.request('GET', `/pulls/${seg(prId)}/blast`, BlastWire, undefined, signal);
   }
 
   private async request<S extends z.ZodTypeAny>(

@@ -415,6 +415,7 @@ Rule: **every `outputSchema` is one top-level object** (`type: "object"`, as the
 - **Design rules:**
   - Search: "impact / blast radius / dependents / callers", with NOT IMPLEMENTED visible before the call.
   - Error: names the working alternative.
+- **Superseded 2026-12-01** by `docs/plans/2026-12-01-blast-radius.md`: `get_blast_radius` is now a real tool. It has the title `Get pull request blast radius`, an `outputSchema`, and it calls `GET /pulls/:id/blast`. The stub text and `messages.blastNotImplemented` are gone.
 
 ### Why these descriptions help tool search
 Claude Code finds deferred tools by name and description. Its exact ranking is not documented, so descriptions:

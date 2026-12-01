@@ -116,4 +116,31 @@ describe('DevDigestApi', () => {
     expect(f.message).toContain('GET /repos');
     expect(f.message).toContain('full_name');
   });
+
+  describe('getBlast', () => {
+    const wire = {
+      changed_symbols: [{ name: 'a', file: 'a.ts', kind: 'function', extra: 1 }],
+      downstream: [],
+      summary: 's',
+      degraded: false,
+      reason: null,
+      indexed_sha: 'abc',
+      stats: { symbols: 1, callers: 0, endpoints: 0, crons: 0 },
+      other_endpoints: [],
+    };
+
+    it('GETs /pulls/:id/blast with the id encoded and returns the parsed body', async () => {
+      const { api, fetchFn } = mk(async () => json(wire));
+      await expect(api.getBlast('p 1/x')).resolves.toMatchObject({ summary: 's', indexed_sha: 'abc' });
+      expect(fetchFn.mock.calls[0]?.[0]).toBe(`${BASE}/pulls/p%201%2Fx/blast`);
+      expect(fetchFn.mock.calls[0]?.[1]?.method).toBe('GET');
+    });
+
+    it('a body missing required fields is an invalid_response naming the path', async () => {
+      const { api } = mk(async () => json({ summary: 's' }));
+      const f = await failure(api.getBlast('p1'));
+      expect(f.kind).toBe('invalid_response');
+      expect(f.message).toContain('GET /pulls/p1/blast');
+    });
+  });
 });

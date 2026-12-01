@@ -90,9 +90,6 @@ describe('messages next steps', () => {
     expect(messages.prNotFound(3, 'a/b')).toBe(
       'PR #3 not found in a/b (not on GitHub or not synced yet). Check the number, or open the repo in the web UI to sync pull requests.',
     );
-    expect(messages.blastNotImplemented()).toBe(
-      'get_blast_radius is not implemented yet (planned for M4 homework). Use get_findings for this PR instead.',
-    );
   });
 
   it('ToolError is an Error with its name', () => {

@@ -10,7 +10,7 @@ import { GET_CONVENTIONS_DESCRIPTION } from '../src/tools/get-conventions.js';
 import { GET_FINDINGS_DESCRIPTION } from '../src/tools/get-findings.js';
 import { LIST_AGENTS_DESCRIPTION } from '../src/tools/list-agents.js';
 import { RUN_AGENT_ON_PR_DESCRIPTION } from '../src/tools/run-agent-on-pr.js';
-import { ReviewResult } from '../src/tools/shared.js';
+import { BlastOutput, ReviewResult } from '../src/tools/shared.js';
 import { AGENT_SEC, deps, fakeApi, finding, review, RUN_ID } from './helpers.js';
 import type { ApiPort } from '../src/app/ports.js';
 
@@ -65,7 +65,7 @@ describe('tools/list', () => {
       annotations: { readOnlyHint: true, openWorldHint: false },
     });
     expect(by.get_blast_radius).toMatchObject({
-      title: 'Get pull request blast radius (not implemented)',
+      title: 'Get pull request blast radius',
       description: GET_BLAST_RADIUS_DESCRIPTION,
       annotations: { readOnlyHint: true, openWorldHint: false },
     });
@@ -80,15 +80,14 @@ describe('tools/list', () => {
     }
   });
 
-  it('every outputSchema is a top-level object; the stub has none', async () => {
+  it('every outputSchema is a top-level object', async () => {
     const { client } = await connect();
     const { tools } = await client.listTools();
-    for (const t of tools.filter((x) => x.name !== 'get_blast_radius')) {
+    for (const t of tools) {
       expect(t.outputSchema?.type, t.name).toBe('object');
       expect(t.outputSchema).not.toHaveProperty('anyOf');
     }
-    expect(tools.find((t) => t.name === 'get_blast_radius')?.outputSchema).toBeUndefined();
-    expect(tools.filter((t) => t.outputSchema)).toHaveLength(4);
+    expect(tools.filter((t) => t.outputSchema)).toHaveLength(5);
   });
 
   it('never sets alwaysLoad', async () => {
@@ -169,13 +168,45 @@ describe('callTool', () => {
     expect((res.structuredContent as { hint?: string }).hint).toContain('Conventions tab');
   });
 
-  it('get_blast_radius returns isError with the stub text', async () => {
+  it('get_blast_radius returns structuredContent matching the schema', async () => {
     const { client } = await connect();
     const res = await client.callTool({ name: 'get_blast_radius', arguments: { repo: 'acme/payments-api', pr: 482 } });
-    expect(res.isError).toBe(true);
-    expect(text(res)).toBe(
-      'get_blast_radius is not implemented yet (planned for M4 homework). Use get_findings for this PR instead.',
-    );
+    expect(res.isError).toBeFalsy();
+    expect(z.object(BlastOutput).safeParse(res.structuredContent).success).toBe(true);
+    expect(res.structuredContent).toMatchObject({ repo: 'acme/payments-api', pr: 482, degraded: false });
+    expect(text(res)).toBe(JSON.stringify(res.structuredContent));
+  });
+
+  it('get_blast_radius passes a degraded, populated map through the protocol with a resync hint', async () => {
+    const { client } = await connect({
+      getBlast: async () => ({
+        changed_symbols: [{ name: 'getContext', file: 'src/ctx.ts', kind: 'function' }],
+        downstream: [
+          {
+            symbol: 'getContext',
+            callers: [{ name: 'routes', file: 'src/routes.ts', line: 12 }],
+            endpoints_affected: ['GET /agents'],
+            crons_affected: [],
+          },
+        ],
+        summary: '1 changed symbol reaches 1 caller, 1 endpoint and 0 crons.',
+        degraded: true,
+        reason: 'index_partial',
+        indexed_sha: 'abc',
+        stats: { symbols: 1, callers: 1, endpoints: 1, crons: 0 },
+        other_endpoints: [],
+      }),
+    });
+    const res = await client.callTool({ name: 'get_blast_radius', arguments: { repo: 'acme/payments-api', pr: 482 } });
+    expect(res.isError).toBeFalsy();
+    expect(z.object(BlastOutput).safeParse(res.structuredContent).success).toBe(true);
+    expect(res.structuredContent).toMatchObject({
+      degraded: true,
+      reason: 'index_partial',
+      symbols: [{ name: 'getContext', callers: ['src/routes.ts:12 (routes)'], endpoints: ['GET /agents'] }],
+    });
+    expect((res.structuredContent as { hint?: string }).hint).toMatch(/resync/i);
+    expect(text(res)).toBe(JSON.stringify(res.structuredContent));
   });
 
   it('an unreachable API becomes isError with the dev.sh hint (handler never throws)', async () => {

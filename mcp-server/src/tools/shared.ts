@@ -62,6 +62,35 @@ export const ReviewResult = {
   hint: z.string().optional(),
 };
 
+export const BlastOutput = {
+  repo: z.string(),
+  pr: z.number().int(),
+  degraded: z.boolean(),
+  reason: z.string().nullable(),
+  indexed_sha: z.string().nullable(),
+  summary: z.string(),
+  stats: z.object({
+    symbols: z.number().int(),
+    callers: z.number().int(),
+    endpoints: z.number().int(),
+    crons: z.number().int(),
+  }),
+  symbols: z.array(
+    z.object({
+      name: z.string(),
+      file: z.string().nullable(),
+      kind: z.string().nullable(),
+      callers_total: z.number().int(),
+      callers: z.array(z.string()),
+      endpoints: z.array(z.string()),
+      crons: z.array(z.string()),
+    }),
+  ),
+  other_endpoints: z.array(z.string()),
+  truncated: z.boolean(),
+  hint: z.string().optional(),
+};
+
 // ---- envelopes ----------------------------------------------------------------
 
 /** Success: structuredContent plus the same JSON as a text block (MCP 2025-11-25 SHOULD). */

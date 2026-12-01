@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   activeFindings,
+  buildBlastResult,
   buildConventionsResult,
   buildReviewResult,
   filterMinSeverity,
@@ -8,7 +9,8 @@ import {
   sortFindings,
   truncate,
 } from '../src/domain/format.js';
-import type { ReviewFinding } from '../src/domain/types.js';
+import { LIMITS } from '../src/constants.js';
+import type { BlastRecord, ReviewFinding } from '../src/domain/types.js';
 import { finding, review } from './helpers.js';
 
 const ctx = { repo: 'acme/payments-api', pr: 482 };
@@ -254,5 +256,150 @@ describe('buildConventionsResult', () => {
     expect(out.returned).toBe(1);
     expect(out.truncated).toBe(true);
     expect(out.hint).toBe('2 more. Raise limit (max 50).');
+  });
+});
+
+describe('buildBlastResult', () => {
+  const record = (over: Partial<BlastRecord> = {}): BlastRecord => ({
+    changed_symbols: [{ name: 'getContext', file: 'src/ctx.ts', kind: 'function' }],
+    downstream: [
+      {
+        symbol: 'getContext',
+        callers: [{ name: 'routes', file: 'src/routes.ts', line: 12 }],
+        endpoints_affected: ['GET /agents'],
+        crons_affected: ['job:x'],
+      },
+    ],
+    summary: '1 changed symbol reaches 1 caller, 1 endpoint and 1 cron.',
+    degraded: false,
+    reason: null,
+    indexed_sha: 'abc',
+    stats: { symbols: 1, callers: 1, endpoints: 1, crons: 1 },
+    other_endpoints: [],
+    ...over,
+  });
+
+  it('compacts callers to "path:line (name)" and keeps server stats and order', () => {
+    const out = buildBlastResult(record(), ctx);
+    expect(out).toMatchObject({
+      repo: ctx.repo,
+      pr: ctx.pr,
+      degraded: false,
+      stats: { symbols: 1, callers: 1, endpoints: 1, crons: 1 },
+      truncated: false,
+    });
+    expect(out.symbols).toEqual([
+      {
+        name: 'getContext',
+        file: 'src/ctx.ts',
+        kind: 'function',
+        callers_total: 1,
+        callers: ['src/routes.ts:12 (routes)'],
+        endpoints: ['GET /agents'],
+        crons: ['job:x'],
+      },
+    ]);
+    expect(out.hint).toBeUndefined();
+  });
+
+  it('file and kind are null for a symbol that is not in changed_symbols', () => {
+    const out = buildBlastResult(record({ changed_symbols: [] }), ctx);
+    expect(out.symbols[0]).toMatchObject({ name: 'getContext', file: null, kind: null });
+  });
+
+  it('clamps symbols, callers, endpoints, crons and other_endpoints, sets truncated and a hint', () => {
+    const many = (n: number, f: (i: number) => string) => Array.from({ length: n }, (_, i) => f(i));
+    const out = buildBlastResult(
+      record({
+        downstream: many(LIMITS.blastSymbolsMax + 3, (i) => `sym${i}`).map((symbol) => ({
+          symbol,
+          callers: many(LIMITS.blastCallersPerSymbolMax + 4, (i) => `c${i}`).map((name, i) => ({
+            name,
+            file: `src/${name}.ts`,
+            line: i + 1,
+          })),
+          endpoints_affected: many(LIMITS.blastEndpointsMax + 2, (i) => `GET /e${i}`),
+          crons_affected: many(LIMITS.blastEndpointsMax + 2, (i) => `job:${i}`),
+        })),
+        other_endpoints: many(LIMITS.blastEndpointsMax + 2, (i) => `GET /o${i}`),
+      }),
+      ctx,
+    );
+    expect(out.truncated).toBe(true);
+    expect(out.symbols).toHaveLength(LIMITS.blastSymbolsMax);
+    const first = out.symbols[0]!;
+    expect(first.callers).toHaveLength(LIMITS.blastCallersPerSymbolMax);
+    expect(first.callers_total).toBe(LIMITS.blastCallersPerSymbolMax + 4);
+    expect(first.endpoints).toHaveLength(LIMITS.blastEndpointsMax);
+    expect(first.crons).toHaveLength(LIMITS.blastEndpointsMax);
+    expect(out.other_endpoints).toHaveLength(LIMITS.blastEndpointsMax);
+    // server order kept
+    expect(out.symbols.map((s) => s.name)).toEqual(
+      many(LIMITS.blastSymbolsMax, (i) => `sym${i}`),
+    );
+    expect(out.hint).toContain('trimmed');
+  });
+
+  it('degraded results carry a resync hint naming the reason', () => {
+    const out = buildBlastResult(record({ degraded: true, reason: 'index_partial' }), ctx);
+    expect(out).toMatchObject({ degraded: true, reason: 'index_partial', truncated: false });
+    expect(out.hint).toContain('index_partial');
+    expect(out.hint).toContain('resync');
+  });
+
+  it('50 symbols x 20 long-path callers stays within 8,000 chars', () => {
+    const longPath = (s: number, c: number) =>
+      `packages/very/deep/nested/module/structure/feature-${s}/components/internal/handlers/caller-file-number-${c}.ts`;
+    const out = buildBlastResult(
+      record({
+        changed_symbols: [],
+        downstream: Array.from({ length: 50 }, (_, s) => ({
+          symbol: `changedSymbolWithALongName${s}`,
+          callers: Array.from({ length: 20 }, (_, c) => ({
+            name: `callerFunctionName${c}`,
+            file: longPath(s, c),
+            line: c + 1,
+          })),
+          endpoints_affected: [],
+          crons_affected: [],
+        })),
+        stats: { symbols: 50, callers: 1000, endpoints: 600, crons: 0 },
+      }),
+      ctx,
+    );
+    expect(out.truncated).toBe(true);
+    expect(size(out)).toBeLessThanOrEqual(8000);
+  });
+
+  it('worst case with full endpoint/cron lists and oversized entries stays within blastCharsMax', () => {
+    const longPath = (s: number, c: number) =>
+      `packages/very/deep/nested/module/structure/feature-${s}/components/internal/handlers/caller-file-number-${c}.ts`;
+    const out = buildBlastResult(
+      record({
+        changed_symbols: [],
+        downstream: Array.from({ length: 50 }, (_, s) => ({
+          symbol: `changedSymbolWithALongName${s}`,
+          callers: Array.from({ length: 20 }, (_, c) => ({
+            name: `callerFunctionName${c}`.repeat(c === 0 ? 20 : 1), // one oversized entry
+            file: longPath(s, c),
+            line: c + 1,
+          })),
+          endpoints_affected: Array.from({ length: 12 }, (_, e) => `GET /api/v1/some/long/resource/path/${s}/${e}`),
+          crons_affected: Array.from({ length: 12 }, (_, e) => `job:${'x'.repeat(200)}-${e}`),
+        })),
+        other_endpoints: Array.from({ length: 12 }, (_, e) => `POST /api/v1/unattributed/endpoint/${e}`),
+        stats: { symbols: 50, callers: 1000, endpoints: 600, crons: 600 },
+      }),
+      ctx,
+    );
+    expect(size(out)).toBeLessThanOrEqual(LIMITS.blastCharsMax);
+    expect(out.truncated).toBe(true);
+    expect(out.symbols.length).toBeGreaterThanOrEqual(1);
+    expect(out.stats).toEqual({ symbols: 50, callers: 1000, endpoints: 600, crons: 600 });
+    for (const sym of out.symbols) {
+      for (const c of sym.callers) expect(c.length).toBeLessThanOrEqual(LIMITS.blastCallerEntryMax);
+      for (const t of [...sym.endpoints, ...sym.crons]) expect(t.length).toBeLessThanOrEqual(LIMITS.blastTagMax);
+    }
+    expect(out.symbols[0]!.crons[0]!.endsWith('…')).toBe(true);
   });
 });

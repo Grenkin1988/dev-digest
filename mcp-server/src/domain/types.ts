@@ -140,3 +140,47 @@ export interface ConventionsResult {
   conventions: ConventionOut[];
   hint?: string;
 }
+
+/** Blast radius as the API returns it (server `BlastRadiusResponse`), parsed by api/schemas.ts. */
+export interface BlastRecord {
+  changed_symbols: { name: string; file: string; kind: string }[];
+  downstream: {
+    symbol: string;
+    callers: { name: string; file: string; line: number }[];
+    endpoints_affected: string[];
+    crons_affected: string[];
+  }[];
+  summary: string;
+  degraded: boolean;
+  reason: string | null;
+  indexed_sha: string | null;
+  stats: { symbols: number; callers: number; endpoints: number; crons: number };
+  other_endpoints: string[];
+}
+
+export interface BlastSymbolOut {
+  name: string;
+  file: string | null;
+  kind: string | null;
+  /** Callers of this symbol before clamping. */
+  callers_total: number;
+  /** "path:line (callerName)", server order (rank desc). */
+  callers: string[];
+  endpoints: string[];
+  crons: string[];
+}
+
+export interface BlastResult {
+  repo: string;
+  pr: number;
+  degraded: boolean;
+  reason: string | null;
+  indexed_sha: string | null;
+  summary: string;
+  /** Totals for the whole PR, the same numbers the web card shows. */
+  stats: { symbols: number; callers: number; endpoints: number; crons: number };
+  symbols: BlastSymbolOut[];
+  other_endpoints: string[];
+  truncated: boolean;
+  hint?: string;
+}

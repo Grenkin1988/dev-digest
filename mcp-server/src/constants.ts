@@ -36,6 +36,23 @@ export const LIMITS = {
   summaryMax: 400,
   rationaleMax: 400,
   suggestionMax: 200,
+  /**
+   * get_blast_radius response-size budgets (item counts are the size lever, see
+   * INSIGHTS). The stats always cover the whole PR; these only trim the lists.
+   * The counts alone don't bound the size: 8 symbols x (6 callers + 4 endpoints
+   * + 4 crons) of long entries measured ~10k. `blastCharsMax` is the hard cap:
+   * buildBlastResult drops trailing symbols until the result fits.
+   */
+  blastSymbolsMax: 8,
+  blastCallersPerSymbolMax: 6,
+  /** Endpoints / crons listed per symbol, and the unattributed endpoints. */
+  blastEndpointsMax: 4,
+  /** Max chars of one caller entry ("path:line (name)"); longer ones end in "…". */
+  blastCallerEntryMax: 160,
+  /** Max chars of one endpoint / cron entry; longer ones end in "…". */
+  blastTagMax: 80,
+  /** Hard cap on the JSON length of the whole get_blast_radius result. */
+  blastCharsMax: 8000,
   /** Names listed inside an error message ("available: …"). */
   namesInError: 15,
 } as const;

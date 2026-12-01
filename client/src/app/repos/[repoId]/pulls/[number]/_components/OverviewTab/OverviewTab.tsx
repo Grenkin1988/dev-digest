@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Icon, SectionLabel } from "@devdigest/ui";
 import type { PrDetail } from "@devdigest/shared";
 import { RunCostBadge } from "@/components/run-cost-badge";
+import { BlastRadiusCard } from "./_components/BlastRadiusCard";
 import { IntentCard } from "./_components/IntentCard";
 import { s } from "./styles";
 
@@ -21,9 +22,12 @@ interface OverviewTabProps {
     | "latest_round_tokens_in"
     | "latest_round_tokens_out"
   >;
+  repoId: string;
+  /** `owner/repo` for GitHub deep-links; null when unknown. */
+  repoFullName: string | null;
 }
 
-export function OverviewTab({ pr }: OverviewTabProps) {
+export function OverviewTab({ pr, repoId, repoFullName }: OverviewTabProps) {
   const t = useTranslations("runCost");
   const tBrief = useTranslations("brief");
   return (
@@ -59,9 +63,15 @@ export function OverviewTab({ pr }: OverviewTabProps) {
           </div>
         </div>
       </section>
-      {/* Brief row: the Intent card first; the right slot is reserved for the Blast radius card. */}
+      {/* Brief row: the Intent card first, the Blast radius card in the right slot. */}
       <div style={s.briefRow}>
         <IntentCard prId={pr.id} headSha={pr.head_sha} />
+        <BlastRadiusCard
+          prId={pr.id}
+          headSha={pr.head_sha}
+          repoId={repoId}
+          repoFullName={repoFullName}
+        />
       </div>
       {pr.body && (
         <section>
