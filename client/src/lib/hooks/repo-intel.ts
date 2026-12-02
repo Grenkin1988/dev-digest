@@ -8,7 +8,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import { repoKeys } from "./keys";
+import { blastKeys, repoKeys } from "./keys";
 
 /** Subset of the server's IndexState the badge + completion-poll need (kept
     local — not in @devdigest/shared, since repo-intel types live server-side). */
@@ -45,6 +45,7 @@ export function useResyncRepoIntel(repoId: string | null | undefined) {
     mutationFn: () => api.post<{ status: string }>(`/repos/${repoId}/resync`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: repoKeys.intelState(repoId) });
+      qc.invalidateQueries({ queryKey: blastKeys.all });
     },
   });
 }

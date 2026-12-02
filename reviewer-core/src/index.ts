@@ -28,18 +28,38 @@ export {
   extractJson,
   parseWithRepair,
   StructuredOutputError,
+  reasoningTokensOf,
   type JsonSchema,
   type ParseResult,
+  type OpenRouterReasoning,
+  type OpenRouterStructuredRequest,
+  type StructuredResultWithReasoning,
 } from './llm/structured.js';
 
 // Map-reduce helpers (reduce partials, slice a file's diff).
 export { reduceReviews, sliceDiff } from './review/reduce.js';
+
+// Map-reduce batching: chunk planner + bounded-parallel limiter.
+export {
+  planMapChunks,
+  MAP_CHUNK_MAX_LINES,
+  MAP_CHUNK_MAX_FILES,
+  MAP_LABEL_MAX_PATHS,
+  type MapChunk,
+  type PlanMapChunksOptions,
+} from './review/chunks.js';
+export { mapBounded, MAP_CONCURRENCY, type BoundedResult } from './review/concurrency.js';
 
 // The engine entry point: given (diff + resolved agent inputs + LLM) → grounded Review.
 export {
   reviewPullRequest,
   DEFAULT_MAP_THRESHOLD_LINES,
   DEFAULT_REVIEW_MAX_RETRIES,
+  REVIEW_TRUNCATION_HINT,
+  REVIEW_MAX_OUTPUT_TOKENS,
+  REASONING_RUNAWAY_RATIO,
+  REVIEW_REASONING_OFF,
+  reviewReasoningRunawayHint,
   type ReviewInput,
   type ReviewOutcome,
   type ReviewEvent,
@@ -57,7 +77,11 @@ export {
 
 // The single OpenAI-compatible structured provider (OpenRouter), shared by the
 // CI runner and the server's openrouter path. Owns session grouping + guards.
-export { OpenRouterProvider, type OpenRouterProviderOptions } from './llm/openrouter.js';
+export {
+  OpenRouterProvider,
+  OPENROUTER_STRUCTURED_REASONING,
+  type OpenRouterProviderOptions,
+} from './llm/openrouter.js';
 
 // Intent Layer: quarantined classifier + scope tagging/filter.
 export { buildIntentPrompt } from './intent/prompt.js';

@@ -368,6 +368,75 @@ d('A2 reviews + agents (Testcontainers pg)', () => {
     const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
     const msgs = (trace.log as { msg: string }[]).map((l) => l.msg);
     expect(msgs.some((m) => m.includes('last model output (tail)') && m.includes('"contract"'))).toBe(true);
+    // The mock reports no reasoning tokens, so no reasoning line.
+    expect(msgs.some((m) => m.startsWith('reasoning tokens:'))).toBe(false);
     await app.close();
+  });
+
+  /** Review with a provider that reports hidden-reasoning output tokens (what OpenRouter does). */
+  async function runWith(llm: MockLLMProvider) {
+    const app = await buildApp({
+      config: config(),
+      db: pg.handle.db,
+      overrides: {
+        embedder: new MockEmbedder(),
+        git: new MockGitClient({ diff: DIFF }),
+        llm: { openai: llm },
+      },
+    });
+    const { pr } = await setupRepoAndPr(pg.handle.db, workspaceId);
+    const agent = (
+      await app.inject({
+        method: 'POST',
+        url: '/agents',
+        payload: { name: 'Reasoner', provider: 'openai', model: 'gpt-4.1', system_prompt: 'r' },
+      })
+    ).json();
+    const res = await app.inject({
+      method: 'POST',
+      url: `/pulls/${pr.id}/review`,
+      payload: { agentId: agent.id },
+    });
+    const runId = res.json().runs[0].run_id as string;
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 1 });
+    const [run] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.id, runId));
+    const trace = (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+    const msgs = (trace.log as { msg: string }[]).map((l) => l.msg);
+    await app.close();
+    return { run: run!, msgs };
+  }
+
+  it('logs "reasoning tokens: N of M output" on a successful run when the provider reports them', async () => {
+    class ReasoningLLM extends MockLLMProvider {
+      override async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+        const r = await super.completeStructured(req);
+        return { ...r, reasoningTokens: 17 } as StructuredResult<T>;
+      }
+    }
+    const { run, msgs } = await runWith(new ReasoningLLM('openai', { structured: REVIEW_FIXTURE }));
+    expect(run.status).toBe('done');
+    expect(msgs).toContain(`reasoning tokens: 17 of ${run.tokensOut} output`);
+  });
+
+  it('logs "reasoning tokens: N of M output" on a failed run carrying a StructuredOutputError', async () => {
+    class RunawayLLM extends MockLLMProvider {
+      override async completeStructured<T>(req: StructuredRequest<T>): Promise<StructuredResult<T>> {
+        throw new StructuredOutputError('OpenRouter', {
+          schemaName: req.schemaName,
+          attempts: 1,
+          issues: '- Output was not valid JSON',
+          finishReason: 'length',
+          tokensIn: 500,
+          tokensOut: 40,
+          costUsd: 0.01,
+          reasoningTokens: 38,
+          raw: '',
+        });
+      }
+    }
+    const { run, msgs } = await runWith(new RunawayLLM('openai'));
+    expect(run.status).toBe('failed');
+    // 38/40 is a reasoning runaway, so the engine retries once; both attempts (2 x 38 of 2 x 40) are folded.
+    expect(msgs).toContain('reasoning tokens: 76 of 80 output');
   });
 });

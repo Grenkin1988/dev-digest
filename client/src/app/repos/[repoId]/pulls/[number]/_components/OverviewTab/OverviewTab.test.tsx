@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import intent from "../../../../../../../../messages/en/intent.json";
 import runCost from "../../../../../../../../messages/en/runCost.json";
 import brief from "../../../../../../../../messages/en/brief.json";
+import blast from "../../../../../../../../messages/en/blast.json";
 import { OverviewTab } from "./OverviewTab";
 
 afterEach(() => {
@@ -20,8 +21,12 @@ function renderOverview(
   vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <NextIntlClientProvider locale="en" messages={{ runCost, intent, brief }}>
-        <OverviewTab pr={{ id: "pr-1", head_sha: "abc1234", ...pr }} />
+      <NextIntlClientProvider locale="en" messages={{ runCost, intent, brief, blast }}>
+        <OverviewTab
+          pr={{ id: "pr-1", head_sha: "abc1234", ...pr }}
+          repoId="repo-1"
+          repoFullName="acme/payments-api"
+        />
       </NextIntlClientProvider>
     </QueryClientProvider>,
   );

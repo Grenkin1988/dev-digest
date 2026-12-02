@@ -192,9 +192,18 @@ export class BlastRadius {
       for (const e of f.endpoints) endpoints.add(e);
     }
 
+    // Cap per changed symbol (callers are already rank-sorted), not overall.
+    const perSymbol = new Map<string, number>();
+    const cappedCallers = callers.filter((c) => {
+      const n = perSymbol.get(c.viaSymbol) ?? 0;
+      if (n >= MAX_CALLERS_PER_SYMBOL) return false;
+      perSymbol.set(c.viaSymbol, n + 1);
+      return true;
+    });
+
     return {
       changedSymbols,
-      callers: callers.slice(0, MAX_CALLERS_PER_SYMBOL),
+      callers: cappedCallers,
       impactedEndpoints: [...endpoints],
       factsByFile,
       degraded: false,

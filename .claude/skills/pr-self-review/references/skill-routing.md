@@ -34,10 +34,20 @@ the source routes and get their own.
 | `reviewer-core/src/**/types.ts`, `*schema*`/`*contract*` | zod |
 | `e2e/**/*.ts` | typescript-expert |
 
+## mcp-server
+
+| Files | Skills |
+|---|---|
+| `mcp-server/**/*.ts` (incl. tests) | typescript-expert |
+
+Lint (incl. the ring rules in `mcp-server/eslint.config.mjs`) and typecheck run for `mcp-server`
+like for `server`.
+
 ## Security
 
 - **By path:** routes, `adapters/{auth,secrets,github,git}`, `platform/{config,contained-read,local-only}.ts`,
-  `client/src/app/api/**`, `client/src/middleware.ts`, `client/next.config.*`, `.github/workflows/**`,
+  `client/src/app/api/**`, `client/src/middleware.ts`, `client/next.config.*`,
+  `mcp-server/src/config.ts`, `mcp-server/src/api/**`, `.mcp.json`, `.github/workflows/**`,
   `docker-compose.yml`, `.env*`.
 - **By content:** any other non-test code file whose *added* lines match `SECURITY_CONTENT_RE`
   (secrets/tokens/auth, `process.env`, `exec`/`spawn`, `eval`, `innerHTML`, raw SQL, file paths, CORS, redirects).

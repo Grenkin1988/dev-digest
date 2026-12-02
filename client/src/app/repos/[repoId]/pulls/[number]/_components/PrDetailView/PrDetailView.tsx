@@ -89,7 +89,7 @@ export function PrDetailView({ repoId, number }: { repoId: string; number: strin
       />
 
       <div style={s.body}>
-        {tab === "overview" && <OverviewTab pr={pr} />}
+        {tab === "overview" && <OverviewTab pr={pr} repoId={repoId} repoFullName={repoFullName} />}
 
         {tab === "findings" && (
           <FindingsTab

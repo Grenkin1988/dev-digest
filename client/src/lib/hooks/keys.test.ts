@@ -1,7 +1,7 @@
 /* The key VALUES are a contract between screens (one screen reads a key,
    another invalidates it). Pin them so a refactor cannot silently split a cache. */
 import { describe, it, expect } from "vitest";
-import { agentKeys, conventionKeys, intentKeys, pullKeys, repoKeys, reviewKeys, settingsKeys, skillKeys, smartDiffKeys } from "./keys";
+import { agentKeys, blastKeys, conventionKeys, intentKeys, pullKeys, repoKeys, reviewKeys, settingsKeys, skillKeys, smartDiffKeys } from "./keys";
 
 describe("query keys", () => {
   it("keep the values other screens and tests depend on", () => {
@@ -21,6 +21,8 @@ describe("query keys", () => {
     expect(settingsKeys.secretsStatus).toEqual(["secrets-status"]);
     expect(intentKeys.forPr("p1")).toEqual(["pr-intent", "p1"]);
     expect(smartDiffKeys.forPr("p1")).toEqual(["smart-diff", "p1"]);
+    expect(blastKeys.forPr("p1")).toEqual(["blast", "p1"]);
+    expect(blastKeys.all).toEqual(["blast"]);
   });
 
   it("prefix keys are prefixes of their per-item keys (so invalidation reaches them)", () => {

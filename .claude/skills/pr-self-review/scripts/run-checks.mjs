@@ -24,6 +24,10 @@ const CHECKS = {
   ],
   "reviewer-core": [{ kind: "typecheck", cmd: "pnpm typecheck" }],
   e2e: [{ kind: "typecheck", cmd: "node node_modules/typescript/bin/tsc --noEmit -p tsconfig.json" }],
+  "mcp-server": [
+    { kind: "lint", cmd: "pnpm exec eslint src --format json" },
+    { kind: "typecheck", cmd: "pnpm typecheck" },
+  ],
 };
 
 const root = repoRoot();

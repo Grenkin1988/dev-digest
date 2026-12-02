@@ -48,6 +48,13 @@ export const smartDiffKeys = {
   forPr: (prId: Id) => ["smart-diff", prId] as const,
 };
 
+export const blastKeys = {
+  /** Prefix of every PR's blast radius (a resync invalidates all of them). */
+  all: ["blast"] as const,
+  /** Blast radius of a PR (Overview → Blast radius card). */
+  forPr: (prId: Id) => ["blast", prId] as const,
+};
+
 export const agentKeys = {
   all: ["agents"] as const,
   detail: (id: Id) => ["agent", id] as const,
