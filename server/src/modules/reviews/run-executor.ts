@@ -10,7 +10,7 @@ import { taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
 import { estimateTokens, formatSkillBlock } from '../skills/helpers.js';
 
-/** Thrown by a run when the user cancels it mid-flight (between map files). */
+/** Thrown by a run when the user cancels it mid-flight (between map chunks). */
 export class RunCancelledError extends Error {
   constructor() {
     super('Run cancelled');
@@ -242,6 +242,10 @@ export class ReviewRunExecutor {
         },
       });
       const { tokensIn, tokensOut, costUsd, grounding } = outcome;
+      // Only when the provider reported it (OpenRouter), so other providers add no line.
+      if (outcome.reasoningTokens != null) {
+        runLog.info(`reasoning tokens: ${outcome.reasoningTokens} of ${tokensOut} output`);
+      }
       // The engine logs the `scope filter:` line when the filter ran; say why when it did not.
       if (!outcome.scopeFilter?.applied) {
         runLog.info(`scope filter: off (${intent?.intent ? (intent.filterOffReason ?? 'disabled') : 'no intent'})`);
@@ -335,6 +339,9 @@ export class ReviewRunExecutor {
       // and show the end of the last output (truncated JSON vs. prose at a glance).
       const spent = err instanceof StructuredOutputError ? err : null;
       if (spent?.rawTail) runLog.info(`last model output (tail): ${spent.rawTail}`);
+      if (spent?.reasoningTokens != null) {
+        runLog.info(`reasoning tokens: ${spent.reasoningTokens} of ${spent.tokensOut} output`);
+      }
       await this.repo
         .completeAgentRun(runId, {
           status,

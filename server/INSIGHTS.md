@@ -55,6 +55,13 @@ Every entry belongs under one of the 7 sections below. Written by the
 
   Evidence: `server/src/adapters/depgraph/index.ts:113` (toRel), `server/src/adapters/depgraph/index.ts:100` (silent catch), `server/src/modules/repo-intel/pipeline/incremental.ts:97` (sha_unchanged), `server/test/depgraph-adapter.test.ts:16` (same-drive temp repo).
 
+- **2026-12-02** — `reviews.it.test.ts` "finding actions: accept, dismiss" sometimes fails during a full `pnpm test` run, though it passes alone (~4.7 s); it failed twice on 2026-12-02. It fails with `Cannot read properties of undefined (reading 'findings')` after ~10 s.
+  - The cause is not the vitest timeout (that is 120 s). `waitForPrRuns` has a 10 s default deadline and **returns the unfinished runs silently** when it expires instead of throwing. Under full-suite load the background review isn't done yet, so the test reads `reviews[0]` of an empty list.
+  - Rerunning the file alone confirms it's this flake.
+  - Real fix, not done yet: make the helper throw a clear "runs not finished after N ms" error, and/or raise the deadline.
+
+  Evidence: `server/test/helpers/runs.ts:31` (silent return on timeout), `server/test/helpers/runs.ts:19` (10 s default), `server/test/reviews.it.test.ts:261` (waitForPrRuns call).
+
 ## Session Notes
 
 ## Open Questions

@@ -28,6 +28,24 @@ in the diff is dropped, so the engine can't hallucinate locations. The score is
 recomputed deterministically from the **surviving** findings, not trusted from the
 model. `review/run.ts` orchestrates the run (single-pass by default).
 
+For a large multi-file diff, `auto` / `map-reduce` batches files into chunks of up
+to 800 changed lines (`review/chunks.ts`) and reviews up to 3 chunks at once
+(`review/concurrency.ts`). Partials are reduced in chunk order and grounded once.
+One failed chunk fails the run, keeping the spend. A structured reply cut off by
+the model's output limit (`finish_reason=length`) is not re-sent: it fails after
+one call with a hint to use `auto` / `map-reduce` or lower the chunk budget.
+
+Runaway guard: each review call to an OpenRouter provider carries
+`max_tokens: REVIEW_MAX_OUTPUT_TOKENS` (32,768; override with `ReviewInput.maxOutputTokens`,
+which reaches any provider) and `reasoning: { effort: 'medium', exclude: true }`
+(`OPENROUTER_STRUCTURED_REASONING`; constructor option `reasoning`, `null` = send nothing).
+The provider reads `usage.completion_tokens_details.reasoning_tokens` and returns it as
+`reasoningTokens` (also on `StructuredOutputError` and `ReviewOutcome`; `null` = not
+reported). A chunk cut off with >= 90% of its output as reasoning gets one retry with
+`reasoning: { effort: 'none', exclude: true }`; if it still fails, the hint says to pin or
+switch the model instead of shrinking chunks. If OpenRouter answers 404/503 because no
+endpoint supports `reasoning`, the provider re-sends once without it and remembers the model.
+
 The engine also accepts optional prompt slots the **later milestones** start
 feeding it — `skills` (M2), `memory` (M7), `specs` (M5), `callers` — plus a
 `reduce()`/map-reduce path and a `toReview()` CI payload helper used from M6.

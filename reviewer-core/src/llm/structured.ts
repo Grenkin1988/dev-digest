@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { zodResponseFormat } from 'openai/helpers/zod';
+import type { StructuredRequest, StructuredResult } from '@devdigest/shared';
 
 /**
  * structured-output helpers shared by both LLM providers.
@@ -48,6 +49,56 @@ export function extractJson(text: string): string {
 }
 
 /**
+ * OpenRouter `reasoning` request field. `effort` and `max_tokens` are mutually
+ * exclusive on the API ("one of the following, not both"), so the type forbids both.
+ */
+export type OpenRouterReasoning = (
+  | {
+      effort?: 'max' | 'xhigh' | 'high' | 'medium' | 'low' | 'minimal' | 'none';
+      max_tokens?: never;
+    }
+  | { max_tokens: number; effort?: never }
+) & {
+  /** Do not return the reasoning text (it is still generated and billed as output). */
+  exclude?: boolean;
+  enabled?: boolean;
+};
+
+/**
+ * reviewer-core-local extension of the shared `StructuredRequest` (which lives in
+ * do-not-touch `vendor/shared`): a per-call reasoning override only OpenRouter honours.
+ */
+export interface OpenRouterStructuredRequest<T> extends StructuredRequest<T> {
+  reasoning?: OpenRouterReasoning;
+}
+
+/** Shared `StructuredResult` plus the provider-reported hidden-reasoning output tokens. */
+export type StructuredResultWithReasoning<T> = StructuredResult<T> & {
+  reasoningTokens: number | null;
+};
+
+/**
+ * Reads the optional `reasoningTokens` of a provider result structurally.
+ * `null` when absent (other providers, mocks) or not a finite number.
+ */
+export function reasoningTokensOf(res: StructuredResult<unknown>): number | null {
+  if ('reasoningTokens' in res) {
+    const v = res.reasoningTokens;
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+  }
+  return null;
+}
+
+/** Diagnostic sum: null only when every part is null (one silent model must not hide a runaway). */
+export function sumReasoning(
+  a: number | null | undefined,
+  b: number | null | undefined,
+): number | null {
+  if (a == null && b == null) return null;
+  return (a ?? 0) + (b ?? 0);
+}
+
+/**
  * Thrown when every attempt's output failed the schema. Carries WHY (the last
  * attempt's Zod issues, its finish_reason, the tail of its raw output) and what
  * the failed attempts cost, so a failed run is diagnosable and its spend recorded.
@@ -62,8 +113,17 @@ export class StructuredOutputError extends Error {
   readonly tokensIn: number;
   readonly tokensOut: number;
   readonly costUsd: number | null;
+  /**
+   * Output tokens the provider reported as hidden reasoning, summed over attempts.
+   * `null` = the provider did not report it. Diagnostic only (already part of `tokensOut`).
+   */
+  readonly reasoningTokens: number | null;
   /** Last ~300 chars of the last attempt's raw output. */
   readonly rawTail: string;
+  /** Provider name used in the message (e.g. 'OpenRouter'). */
+  readonly provider: string;
+  /** Caller-supplied advice appended to the message (e.g. which strategy to use). */
+  readonly hint: string | undefined;
 
   constructor(
     provider: string,
@@ -75,16 +135,27 @@ export class StructuredOutputError extends Error {
       tokensIn: number;
       tokensOut: number;
       costUsd: number | null;
+      reasoningTokens?: number | null;
       raw: string;
+      hint?: string;
     },
   ) {
     const issues = d.issues.replace(/\s*\n\s*/g, '; ').replace(/^-\s*/, '');
     const shown = issues.length > 400 ? `${issues.slice(0, 400)}…` : issues;
+    const hint = d.hint ? ` ${d.hint}` : '';
     super(
-      `${provider} structured output failed schema validation for ${d.schemaName} after ` +
-        `${d.attempts} attempt(s) (finish_reason=${d.finishReason ?? 'unknown'}): ${shown}`,
+      d.finishReason === 'length'
+        ? // Truncated at the output token limit: a re-send would be cut off again.
+          `${provider} structured output for ${d.schemaName} was cut off at the model's output ` +
+            `token limit after ${d.attempts} attempt(s) (finish_reason=length); not retried ` +
+            `because the same request would be cut off again.${hint} Issues: ${shown}`
+        : `${provider} structured output failed schema validation for ${d.schemaName} after ` +
+            `${d.attempts} attempt(s) (finish_reason=${d.finishReason ?? 'unknown'}): ${shown}` +
+            hint,
     );
     this.name = 'StructuredOutputError';
+    this.provider = provider;
+    this.hint = d.hint;
     this.schemaName = d.schemaName;
     this.attempts = d.attempts;
     this.issues = d.issues;
@@ -92,7 +163,36 @@ export class StructuredOutputError extends Error {
     this.tokensIn = d.tokensIn;
     this.tokensOut = d.tokensOut;
     this.costUsd = d.costUsd;
+    this.reasoningTokens = d.reasoningTokens ?? null;
     this.rawTail = d.raw.length > 300 ? `…${d.raw.slice(-300)}` : d.raw;
+  }
+
+  /**
+   * A copy with extra spend added and/or a hint appended. Used by the engine to
+   * fold in the cost of sibling chunks that completed, and to add advice. Keeps
+   * name, schema, attempts, issues, finish_reason and raw tail.
+   */
+  with(patch: {
+    hint?: string;
+    tokensIn?: number;
+    tokensOut?: number;
+    costUsd?: number | null;
+    reasoningTokens?: number | null;
+  }): StructuredOutputError {
+    const extraCost = patch.costUsd === undefined ? 0 : patch.costUsd;
+    return new StructuredOutputError(this.provider, {
+      schemaName: this.schemaName,
+      attempts: this.attempts,
+      issues: this.issues,
+      finishReason: this.finishReason,
+      tokensIn: this.tokensIn + (patch.tokensIn ?? 0),
+      tokensOut: this.tokensOut + (patch.tokensOut ?? 0),
+      // null means "no data": it propagates (same rule as the engine's cost sum).
+      costUsd: this.costUsd == null || extraCost == null ? null : this.costUsd + extraCost,
+      reasoningTokens: sumReasoning(this.reasoningTokens, patch.reasoningTokens),
+      raw: this.rawTail,
+      ...(patch.hint ?? this.hint ? { hint: patch.hint ?? this.hint } : {}),
+    });
   }
 }
 
