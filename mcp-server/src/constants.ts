@@ -53,6 +53,18 @@ export const LIMITS = {
   blastTagMax: 80,
   /** Hard cap on the JSON length of the whole get_blast_radius result. */
   blastCharsMax: 8000,
+  /** Max chars of an agent description in list_agents; longer ones end in "…". */
+  agentDescriptionMax: 200,
+  /** get_findings all_runs: max runs listed in `runs[]` (newest first). */
+  allRunsMax: 10,
+  /** get_findings all_runs: max findings listed per run (concise, sorted like the main list). */
+  findingsPerRunMax: 5,
+  /**
+   * Hard cap on the JSON length of a get_findings result that carries `runs[]`.
+   * The counts above don't bound long paths/titles; withAllRuns drops the
+   * oldest runs until the whole result fits.
+   */
+  findingsCharsMax: 24000,
   /** Names listed inside an error message ("available: …"). */
   namesInError: 15,
 } as const;

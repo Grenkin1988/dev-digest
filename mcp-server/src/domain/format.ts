@@ -21,6 +21,7 @@ import type {
   ReviewFinding,
   ReviewRecord,
   ReviewResult,
+  RunReviewOut,
   SeverityCounts,
 } from './types.js';
 
@@ -54,6 +55,14 @@ export function pickReview(
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
 }
 
+/** Every `kind === 'review'` row, newest first, optionally narrowed to one agent. Same rules as pickReview. */
+export function reviewsByRun(reviews: readonly ReviewRecord[], filter: { agentId?: string } = {}): ReviewRecord[] {
+  return reviews
+    .filter((r) => r.kind === 'review')
+    .filter((r) => (filter.agentId ? r.agent_id === filter.agentId : true))
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+}
+
 export function sortFindings(findings: readonly ReviewFinding[]): ReviewFinding[] {
   return [...findings].sort(
     (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.confidence - a.confidence,
@@ -72,16 +81,17 @@ export function countBySeverity(findings: readonly ReviewFinding[]): SeverityCou
   return counts;
 }
 
-export function formatLines(start: number, end: number): string | null {
-  if (!Number.isFinite(start) || start <= 0) return null;
-  return end > start ? `${start}-${end}` : String(start);
-}
+/** A usable 1-based line number, else null (zero, negative and non-finite values are "no line"). */
+const lineOrNull = (n: number): number | null => (Number.isFinite(n) && n > 0 ? n : null);
 
 export function toFindingOut(f: ReviewFinding, format: ResponseFormat): FindingOut {
+  const start = lineOrNull(f.start_line);
   const concise: FindingOut = {
     severity: f.severity,
     file: f.file,
-    lines: formatLines(f.start_line, f.end_line),
+    start_line: start,
+    // an end line without a start line is meaningless
+    end_line: start === null ? null : lineOrNull(f.end_line),
     title: truncate(f.title, LIMITS.titleMax),
   };
   if (format === 'concise') return concise;
@@ -165,6 +175,78 @@ export function buildReviewResult(
     findings: shown.map((f) => toFindingOut(f, opts.format)),
     ...(hint ? { hint } : {}),
   };
+}
+
+/**
+ * Adds `runs[]` (concise findings of every finished run, newest first) to an already
+ * built result. Per-run and run-count caps first, then a hard character cap that drops
+ * the oldest runs until `JSON.stringify` fits `LIMITS.findingsCharsMax` (same pattern
+ * as buildBlastResult). `reviews` must come from reviewsByRun.
+ */
+export function withAllRuns(
+  base: ReviewResult,
+  reviews: readonly ReviewRecord[],
+  ctx: ReviewContext,
+  opts: { severity?: Severity },
+): ReviewResult {
+  const toRun = (review: ReviewRecord): RunReviewOut => {
+    const all = sortFindings(activeFindings(review));
+    const matching = filterMinSeverity(all, opts.severity);
+    const shown = matching.slice(0, LIMITS.findingsPerRunMax);
+    return {
+      run_id: review.run_id,
+      agent: review.agent_name ?? ctx.agentName ?? null,
+      reviewed_at: review.created_at,
+      verdict: review.verdict ?? 'unknown',
+      score: review.score,
+      counts: countBySeverity(all),
+      total: all.length,
+      returned: shown.length,
+      truncated: shown.length < matching.length,
+      findings: shown.map((f) => toFindingOut(f, 'concise')),
+    };
+  };
+
+  const runs = reviews.slice(0, LIMITS.allRunsMax).map(toRun);
+  const findings = [...base.findings];
+  let dropped = reviews.length - runs.length;
+  const build = (): ReviewResult => {
+    const trimmed = dropped > 0;
+    const topTrimmed = findings.length < base.findings.length;
+    return {
+      ...base,
+      returned: findings.length,
+      findings,
+      runs,
+      truncated: base.truncated || trimmed || topTrimmed,
+      ...(trimmed || topTrimmed
+        ? {
+            hint: [
+              base.hint,
+              trimmed ? `${dropped} older run(s) not listed.` : undefined,
+              topTrimmed ? `Top-level findings cut to ${findings.length} to fit; use response_format="concise".` : undefined,
+              'Pass run_id for the full findings of one run.',
+            ]
+              .filter(Boolean)
+              .join(' '),
+          }
+        : {}),
+    };
+  };
+
+  // Hard cap: drop the oldest runs first; if the top level alone (e.g. detailed) is
+  // still too big, drop its lowest-ranked findings too, so the result always fits.
+  let result = build();
+  while (JSON.stringify(result).length > LIMITS.findingsCharsMax && (runs.length > 0 || findings.length > 0)) {
+    if (runs.length > 0) {
+      runs.pop();
+      dropped += 1;
+    } else {
+      findings.pop();
+    }
+    result = build();
+  }
+  return result;
 }
 
 const capitalize = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);

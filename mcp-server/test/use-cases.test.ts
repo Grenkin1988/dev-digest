@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getBlastRadius, getConventions, getFindings, listAgents, runAgentOnPr } from '../src/app/use-cases.js';
+import { LIMITS } from '../src/constants.js';
 import { ApiFailure, ToolError } from '../src/domain/errors.js';
 import { AGENT_SEC, AGENT_GEN, deps, fakeApi, finding, review, run, RUN_ID } from './helpers.js';
 
@@ -23,6 +24,24 @@ describe('listAgents', () => {
       ['General Reviewer', false],
     ]);
     expect(out.hint).toContain('run_agent_on_pr');
+  });
+
+  it('passes description through, truncates it to agentDescriptionMax, and returns null when missing or empty', async () => {
+    const long = 'd'.repeat(LIMITS.agentDescriptionMax + 50);
+    const api = fakeApi({
+      listAgents: async () => [
+        { id: 'a1', name: 'Short', model: 'm', enabled: true, description: 'Finds N+1 queries.' },
+        { id: 'a2', name: 'Long', model: 'm', enabled: true, description: long },
+        { id: 'a3', name: 'Missing', model: 'm', enabled: true },
+        { id: 'a4', name: 'Empty', model: 'm', enabled: true, description: '' },
+        { id: 'a5', name: 'Null', model: 'm', enabled: true, description: null },
+      ],
+    });
+    const byName = Object.fromEntries((await listAgents(deps(api))).agents.map((a) => [a.name, a.description]));
+    expect(byName.Short).toBe('Finds N+1 queries.');
+    expect(byName.Long).toHaveLength(LIMITS.agentDescriptionMax);
+    expect(byName.Long?.endsWith('…')).toBe(true);
+    expect([byName.Missing, byName.Empty, byName.Null]).toEqual([null, null, null]);
   });
 });
 
@@ -248,6 +267,69 @@ describe('getFindings', () => {
     expect(out.total).toBe(3);
     expect(out.returned).toBe(1);
     expect(out.findings[0]).toHaveProperty('rationale');
+  });
+
+  describe('all_runs', () => {
+    const sec1 = review({
+      id: 'sec1',
+      created_at: '2026-01-01T00:00:00Z',
+      agent_id: AGENT_SEC,
+      agent_name: 'Security Reviewer',
+      run_id: 'run-sec1',
+      findings: [finding({ title: 'sec1-crit', severity: 'CRITICAL' }), finding({ title: 'sec1-sug', severity: 'SUGGESTION' })],
+    });
+    const gen = review({
+      id: 'gen',
+      created_at: '2026-02-01T00:00:00Z',
+      agent_id: AGENT_GEN,
+      agent_name: 'General Reviewer',
+      run_id: 'run-gen',
+      findings: [finding({ title: 'gen-warn', severity: 'WARNING' })],
+    });
+    const sec2 = review({
+      id: 'sec2',
+      created_at: '2026-03-01T00:00:00Z',
+      agent_id: AGENT_SEC,
+      agent_name: 'Security Reviewer',
+      run_id: 'run-sec2',
+      findings: [finding({ title: 'sec2-warn', severity: 'WARNING' })],
+    });
+    const rows = [sec1, summaryRow, sec2, gen];
+
+    it('lists every review run newest first and leaves the top level as the latest review', async () => {
+      const api = fakeApi({ listReviews: async () => rows });
+      const out = await getFindings(deps(api), { ...base, all_runs: true });
+      expect(out.runs?.map((r) => r.run_id)).toEqual(['run-sec2', 'run-gen', 'run-sec1']);
+      expect(out.run_id).toBe('run-sec2');
+      expect(out.findings.map((f) => f.title)).toEqual(['sec2-warn']);
+      expect(api.calls).toEqual(['listRepos', 'pullByNumber', 'listReviews']);
+    });
+
+    it('without all_runs there is no runs[]', async () => {
+      const api = fakeApi({ listReviews: async () => rows });
+      expect((await getFindings(deps(api), base)).runs).toBeUndefined();
+    });
+
+    it('applies the agent filter to runs[] and to the top level', async () => {
+      const api = fakeApi({ listReviews: async () => rows });
+      const out = await getFindings(deps(api), { ...base, all_runs: true, agent: 'Security Reviewer' });
+      expect(out.runs?.map((r) => r.run_id)).toEqual(['run-sec2', 'run-sec1']);
+    });
+
+    it('applies the severity filter to runs[]', async () => {
+      const api = fakeApi({ listReviews: async () => rows });
+      const out = await getFindings(deps(api), { ...base, all_runs: true, severity: 'WARNING' });
+      const titles = Object.fromEntries((out.runs ?? []).map((r) => [r.run_id, r.findings.map((f) => f.title)]));
+      expect(titles).toEqual({ 'run-sec2': ['sec2-warn'], 'run-gen': ['gen-warn'], 'run-sec1': ['sec1-crit'] });
+    });
+
+    it('all_runs together with run_id errors before any API call', async () => {
+      const api = fakeApi({ listReviews: async () => rows });
+      expect(await rejects(getFindings(deps(api), { ...base, all_runs: true, run_id: RUN_ID }))).toBe(
+        'all_runs and run_id cannot be combined. Drop run_id to compare every run, or drop all_runs to read one run.',
+      );
+      expect(api.calls).toEqual([]);
+    });
   });
 
   it('URL pr for another repo fails before any PR lookup', async () => {

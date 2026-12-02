@@ -33,7 +33,8 @@ export const Counts = z.object({
 export const Finding = z.object({
   severity: Severity,
   file: z.string(),
-  lines: z.string().nullable(),
+  start_line: z.number().int().nullable(),
+  end_line: z.number().int().nullable(),
   title: z.string(),
   // only with response_format="detailed":
   id: z.string().optional(),
@@ -43,6 +44,19 @@ export const Finding = z.object({
   rationale: z.string().optional(),
   suggestion: z.string().nullable().optional(),
   accepted: z.boolean().optional(),
+});
+
+export const RunReview = z.object({
+  run_id: z.string().nullable(),
+  agent: z.string().nullable(),
+  reviewed_at: z.string(),
+  verdict: z.string(),
+  score: z.number().nullable(),
+  counts: Counts,
+  total: z.number().int(),
+  returned: z.number().int(),
+  truncated: z.boolean(),
+  findings: z.array(Finding),
 });
 
 export const ReviewResult = {
@@ -59,6 +73,8 @@ export const ReviewResult = {
   returned: z.number().int(),
   truncated: z.boolean(),
   findings: z.array(Finding),
+  /** Only with get_findings all_runs=true. */
+  runs: z.array(RunReview).optional(),
   hint: z.string().optional(),
 };
 

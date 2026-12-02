@@ -273,6 +273,7 @@ const ReviewResult = {
 Rule: **every `outputSchema` is one top-level object** (`type: "object"`, as the MCP spec requires). There are no top-level unions. A `z.discriminatedUnion` serializes to `anyOf` without `type`, which the SDK or the client may reject. Strict discriminated unions stay in the internal `app/` types.
 
 ### 1. `list_agents`
+> **Superseded in part (2026-12-02, `2026-12-02-mcp-mentor-followups.md`):** each agent also has `description` (string or null, cut to `LIMITS.agentDescriptionMax` = 200 chars). The "4 fields per agent" note below is now 5.
 - **Title:** `List reviewer agents`
 - **Description:**
   ```
@@ -334,6 +335,7 @@ Rule: **every `outputSchema` is one top-level object** (`type: "object"`, as the
   - Errors: agent not found → list_agents; run failed → the cause + retry; 429 → wait; repo not connected → the available repos + UI.
 
 ### 3. `get_findings`
+> **Superseded in part (2026-12-02, `2026-12-02-mcp-mentor-followups.md`):** a finding returns numeric `start_line` / `end_line` (number or null) instead of the `lines` string, and a new optional input `all_runs` (default false, not combinable with `run_id`) adds `runs[]` (every finished run, newest first, max 10 runs x 5 concise findings, hard-capped at `LIMITS.findingsCharsMax`). The same finding shape applies to `run_agent_on_pr`.
 - **Title:** `Get review findings for a pull request`
 - **Description:**
   ```

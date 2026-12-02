@@ -148,6 +148,48 @@ describe('callTool', () => {
     expect((res.structuredContent as { agents: unknown[] }).agents).toHaveLength(2);
   });
 
+  it('get_findings all_runs returns schema-valid structuredContent that includes runs', async () => {
+    const { client } = await connect({
+      listReviews: async () => [
+        review({ id: 'o', run_id: 'run-old', created_at: '2026-01-01T00:00:00Z', findings: [finding({ title: 'Old' })] }),
+        review({ id: 'n', run_id: 'run-new', created_at: '2026-02-01T00:00:00Z', findings: [finding({ title: 'New' })] }),
+      ],
+    });
+    const res = await client.callTool({
+      name: 'get_findings',
+      arguments: { repo: 'acme/payments-api', pr: 482, all_runs: true },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(z.object(ReviewResult).safeParse(res.structuredContent).success).toBe(true);
+    const runs = (res.structuredContent as { runs?: { run_id: string; findings: { start_line: number | null }[] }[] }).runs;
+    expect(runs?.map((r) => r.run_id)).toEqual(['run-new', 'run-old']);
+    expect(runs?.[0]?.findings[0]?.start_line).toBe(10);
+    expect(text(res)).toBe(JSON.stringify(res.structuredContent));
+  });
+
+  it('get_findings rejects all_runs combined with run_id as isError', async () => {
+    const { client } = await connect();
+    const res = await client.callTool({
+      name: 'get_findings',
+      arguments: { repo: 'acme/payments-api', pr: 482, all_runs: true, run_id: RUN_ID },
+    });
+    expect(res.isError).toBe(true);
+    expect(text(res)).toContain('cannot be combined');
+  });
+
+  it('list_agents output includes description', async () => {
+    const { client } = await connect({
+      listAgents: async () => [
+        { id: AGENT_SEC, name: 'Security Reviewer', model: 'm1', enabled: true, description: 'Finds secrets.' },
+        { id: 'a2', name: 'Bare', model: 'm2', enabled: true },
+      ],
+    });
+    const res = await client.callTool({ name: 'list_agents', arguments: {} });
+    expect(res.isError).toBeFalsy();
+    const agents = (res.structuredContent as { agents: { name: string; description: string | null }[] }).agents;
+    expect(agents.map((a) => a.description)).toEqual(['Finds secrets.', null]);
+  });
+
   it('run_agent_on_pr returns a schema-valid done result', async () => {
     const { client } = await connect({
       listReviews: async () => [review({ run_id: RUN_ID, agent_id: AGENT_SEC, findings: [finding()] })],

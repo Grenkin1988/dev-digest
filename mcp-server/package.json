@@ -4,7 +4,7 @@
   "license": "MIT",
   "private": true,
   "type": "module",
-  "description": "devdigest-mcp — local stdio MCP server for Claude Code. Thin HTTP client to the DevDigest API on :3001: list_agents, run_agent_on_pr, get_findings, get_conventions, get_blast_radius (stub).",
+  "description": "devdigest-mcp — local stdio MCP server for Claude Code. Thin HTTP client to the DevDigest API on :3001: list_agents, run_agent_on_pr, get_findings, get_conventions, get_blast_radius.",
   "engines": {
     "node": ">=22"
   },

@@ -13,7 +13,14 @@ export const RepoWire = z.object({ id: z.string(), full_name: z.string() }).pass
 
 /** server/src/vendor/shared/contracts/knowledge.ts:176 (Agent) */
 export const AgentWire = z
-  .object({ id: z.string(), name: z.string(), model: z.string(), enabled: z.boolean() })
+  .object({
+    id: z.string(),
+    name: z.string(),
+    model: z.string(),
+    enabled: z.boolean(),
+    // knowledge.ts:179 declares it required; kept lenient so an older API can't fail the parse.
+    description: z.string().nullish(),
+  })
   .passthrough();
 
 /** server/src/modules/pulls/helpers.ts:105 (PrDetail mapper) — only the identity fields. */

@@ -6,10 +6,19 @@
  */
 import { LIMITS, type ConventionStatusFilter, type ResponseFormat, type Severity } from '../constants.js';
 import { ApiFailure, messages, ToolError } from '../domain/errors.js';
-import { buildBlastResult, buildConventionsResult, buildReviewResult, pickReview } from '../domain/format.js';
+import {
+  buildBlastResult,
+  buildConventionsResult,
+  buildReviewResult,
+  pickReview,
+  reviewsByRun,
+  truncate,
+  withAllRuns,
+} from '../domain/format.js';
 import { checkPrRepo, matchAgent, matchRepo, parsePr, parseRepo, type ParsedRepo } from '../domain/resolve.js';
 import type {
   AgentInfo,
+  AgentOut,
   BlastResult,
   ConventionsResult,
   PullRef,
@@ -55,14 +64,20 @@ async function resolveAgent(deps: ToolDeps, input: string, signal?: AbortSignal)
 // ---- list_agents ------------------------------------------------------------
 
 export interface ListAgentsResult {
-  agents: AgentInfo[];
+  agents: AgentOut[];
   hint: string;
 }
 
 export async function listAgents(deps: ToolDeps, signal?: AbortSignal): Promise<ListAgentsResult> {
   const agents = await deps.api.listAgents(signal);
   return {
-    agents: agents.map(({ id, name, model, enabled }) => ({ id, name, model, enabled })),
+    agents: agents.map(({ id, name, model, enabled, description }) => ({
+      id,
+      name,
+      model,
+      enabled,
+      description: description ? truncate(description, LIMITS.agentDescriptionMax) : null,
+    })),
     hint:
       agents.length === 0
         ? 'No agents configured. Create one in the web UI (Agents page).'
@@ -152,12 +167,15 @@ export interface GetFindingsArgs {
   pr: number | string;
   agent?: string;
   run_id?: string;
+  /** List every finished run (newest first) in `runs[]`. Not combinable with run_id. */
+  all_runs?: boolean;
   severity?: Severity;
   limit?: number;
   response_format?: ResponseFormat;
 }
 
 export async function getFindings(deps: ToolDeps, args: GetFindingsArgs, signal?: AbortSignal): Promise<ReviewResult> {
+  if (args.all_runs && args.run_id) throw new ToolError(messages.allRunsWithRunId());
   const { repo, pull } = await resolvePr(deps, args.repo, args.pr, signal);
   const agent = args.agent ? await resolveAgent(deps, args.agent, signal) : undefined;
 
@@ -181,15 +199,16 @@ export async function getFindings(deps: ToolDeps, args: GetFindingsArgs, signal?
     throw new ToolError(messages.noReview(repo.full_name, pull.number, agent?.name, active?.run_id));
   }
 
-  return buildReviewResult(
-    review,
-    { repo: repo.full_name, pr: pull.number, agentName: agent?.name ?? null },
-    {
-      ...(args.severity ? { severity: args.severity } : {}),
-      limit: args.limit ?? LIMITS.findingsDefault,
-      format: args.response_format ?? 'concise',
-    },
-  );
+  const ctx = { repo: repo.full_name, pr: pull.number, agentName: agent?.name ?? null };
+  const result = buildReviewResult(review, ctx, {
+    ...(args.severity ? { severity: args.severity } : {}),
+    limit: args.limit ?? LIMITS.findingsDefault,
+    format: args.response_format ?? 'concise',
+  });
+  if (!args.all_runs) return result;
+  return withAllRuns(result, reviewsByRun(reviews, agent ? { agentId: agent.id } : {}), ctx, {
+    ...(args.severity ? { severity: args.severity } : {}),
+  });
 }
 
 // ---- get_conventions --------------------------------------------------------

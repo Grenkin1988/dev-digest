@@ -15,6 +15,17 @@ export interface AgentInfo {
   name: string;
   model: string;
   enabled: boolean;
+  /** Absent/null from the wire is normalised by the use-case. */
+  description?: string | null | undefined;
+}
+
+/** One agent as list_agents returns it. */
+export interface AgentOut {
+  id: string;
+  name: string;
+  model: string;
+  enabled: boolean;
+  description: string | null;
 }
 
 export interface PullRef {
@@ -93,7 +104,9 @@ export interface ConventionList {
 export interface FindingOut {
   severity: Severity;
   file: string;
-  lines: string | null;
+  /** 1-based; null when the finding has no usable line. */
+  start_line: number | null;
+  end_line: number | null;
   title: string;
   id?: string;
   category?: string;
@@ -120,7 +133,23 @@ export interface ReviewResult {
   returned: number;
   truncated: boolean;
   findings: FindingOut[];
+  /** Only with get_findings all_runs=true: every finished review run, newest first. */
+  runs?: RunReviewOut[];
   hint?: string;
+}
+
+/** One review run inside `ReviewResult.runs` (concise findings, capped per run). */
+export interface RunReviewOut {
+  run_id: string | null;
+  agent: string | null;
+  reviewed_at: string;
+  verdict: string;
+  score: number | null;
+  counts: SeverityCounts;
+  total: number;
+  returned: number;
+  truncated: boolean;
+  findings: FindingOut[];
 }
 
 export interface ConventionOut {

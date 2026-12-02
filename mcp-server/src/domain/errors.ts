@@ -54,6 +54,8 @@ export const messages = {
     `Run ${runId} not found for ${repo}#${n}. Omit run_id to get the latest review.`,
   runVanished: (runId: string, repo: string, n: number) =>
     `Run ${runId} disappeared from the run history of ${repo}#${n} before it finished (it may have been deleted in the web UI). Call get_findings for this PR in a minute, or retry run_agent_on_pr.`,
+  allRunsWithRunId: () =>
+    'all_runs and run_id cannot be combined. Drop run_id to compare every run, or drop all_runs to read one run.',
   runStillRunning: (runId: string) => `Run ${runId} is still running. Call get_findings again in a minute.`,
   runFailed: (runId: string, error: string | null) =>
     `Run ${runId} failed: ${error ?? 'unknown reason'}. See the run's Live Log in the web UI; fix the cause (e.g. an LLM key in Settings, or a repo that is not cloned) and retry run_agent_on_pr.`,

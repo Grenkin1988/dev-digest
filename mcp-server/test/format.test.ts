@@ -6,8 +6,11 @@ import {
   buildReviewResult,
   filterMinSeverity,
   pickReview,
+  reviewsByRun,
   sortFindings,
+  toFindingOut,
   truncate,
+  withAllRuns,
 } from '../src/domain/format.js';
 import { LIMITS } from '../src/constants.js';
 import type { BlastRecord, ReviewFinding } from '../src/domain/types.js';
@@ -113,14 +116,14 @@ describe('buildReviewResult', () => {
     expect(out.hint).toBe('1 lower-severity findings hidden by severity="CRITICAL".');
   });
 
-  it('concise findings carry only {severity,file,lines,title}', () => {
+  it('concise findings carry only {severity,file,start_line,end_line,title}', () => {
     const r = review({ findings: [finding({ start_line: 45, end_line: 52, suggestion: 's' })] });
     const f = buildReviewResult(r, ctx, concise).findings[0];
-    expect(Object.keys(f ?? {}).sort()).toEqual(['file', 'lines', 'severity', 'title']);
-    expect(f?.lines).toBe('45-52');
+    expect(Object.keys(f ?? {}).sort()).toEqual(['end_line', 'file', 'severity', 'start_line', 'title']);
+    expect([f?.start_line, f?.end_line]).toEqual([45, 52]);
   });
 
-  it('formats single-line and missing line ranges', () => {
+  it('returns numeric single-line and missing line ranges', () => {
     const r = review({
       findings: [
         finding({ title: 'one', start_line: 12, end_line: 12, confidence: 0.9 }),
@@ -128,7 +131,10 @@ describe('buildReviewResult', () => {
       ],
     });
     const out = buildReviewResult(r, ctx, concise).findings;
-    expect(out.map((f) => f.lines)).toEqual(['12', null]);
+    expect(out.map((f) => [f.start_line, f.end_line])).toEqual([
+      [12, 12],
+      [null, null],
+    ]);
   });
 
   it('detailed truncates rationale to 400 and suggestion to 200 and adds fields', () => {
@@ -187,7 +193,8 @@ describe('buildReviewResult', () => {
       const out = buildReviewResult(review({ summary: 'x'.repeat(2000), findings: many() }), ctx, concise);
       expect(out.total).toBe(200);
       expect(out.returned).toBe(20);
-      expect(size(out)).toBeLessThanOrEqual(4000);
+      // 4500, was 4000: numeric start_line/end_line replaced `lines` (+~10 chars per finding, measured 4212).
+      expect(size(out)).toBeLessThanOrEqual(4500);
     });
 
     it('detailed limit=30 is clamped to 20 and stays <= 24000 chars even with max-length text', () => {
@@ -211,6 +218,154 @@ describe('buildReviewResult', () => {
       expect(buildReviewResult(r, ctx, concise).findings[0]?.title.length).toBe(120);
       expect(buildReviewResult(r, ctx, { limit: 20, format: 'detailed' }).findings[0]?.title.length).toBe(120);
     });
+  });
+});
+
+describe('toFindingOut line numbers', () => {
+  const lines = (start: number, end: number) => {
+    const f = toFindingOut(finding({ start_line: start, end_line: end }), 'concise');
+    return [f.start_line, f.end_line];
+  };
+
+  it('passes valid numeric lines through', () => {
+    expect(lines(40, 52)).toEqual([40, 52]);
+  });
+
+  it('turns lines <= 0 into null', () => {
+    expect(lines(0, 0)).toEqual([null, null]);
+    expect(lines(-3, -1)).toEqual([null, null]);
+    expect(lines(10, 0)).toEqual([10, null]);
+  });
+
+  it('turns non-finite lines into null', () => {
+    expect(lines(Number.NaN, Number.NaN)).toEqual([null, null]);
+    expect(lines(Number.POSITIVE_INFINITY, 5)).toEqual([null, null]);
+    expect(lines(10, Number.POSITIVE_INFINITY)).toEqual([10, null]);
+  });
+
+  it('drops an end line that has no valid start line', () => {
+    expect(lines(0, 20)).toEqual([null, null]);
+    expect(lines(Number.NaN, 20)).toEqual([null, null]);
+  });
+});
+
+describe('reviewsByRun', () => {
+  const a = review({ id: 'a', created_at: '2026-01-01T00:00:00Z', agent_id: 'ag1', run_id: 'r1' });
+  const b = review({ id: 'b', created_at: '2026-02-01T00:00:00Z', agent_id: 'ag2', run_id: 'r2' });
+  const c = review({ id: 'c', created_at: '2026-03-01T00:00:00Z', agent_id: 'ag1', run_id: 'r3' });
+  const summary = review({ id: 's', kind: 'summary', created_at: '2026-04-01T00:00:00Z', agent_id: 'ag1' });
+
+  it('returns kind=review rows newest first and drops other kinds', () => {
+    expect(reviewsByRun([a, summary, c, b]).map((r) => r.id)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('filters by agent, keeping newest first', () => {
+    expect(reviewsByRun([a, b, c], { agentId: 'ag1' }).map((r) => r.id)).toEqual(['c', 'a']);
+    expect(reviewsByRun([a, b, c], { agentId: 'zz' })).toEqual([]);
+  });
+
+  it('does not mutate its input', () => {
+    const input = [a, b, c];
+    reviewsByRun(input);
+    expect(input.map((r) => r.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('withAllRuns', () => {
+  const day = (i: number): string => `2026-03-${String(i + 1).padStart(2, '0')}T00:00:00Z`;
+  const runReview = (i: number, findings: ReviewFinding[]) =>
+    review({ id: `rev-${i}`, run_id: `run-${i}`, agent_id: 'ag1', agent_name: 'Gen', created_at: day(i), findings });
+  const build = (reviews: ReturnType<typeof runReview>[], severity?: 'CRITICAL' | 'WARNING' | 'SUGGESTION') => {
+    const sorted = reviewsByRun(reviews);
+    const base = buildReviewResult(sorted[0]!, ctx, concise);
+    return withAllRuns(base, sorted, ctx, severity ? { severity } : {});
+  };
+
+  it('lists runs newest first, leaving the top-level result unchanged', () => {
+    const reviews = [0, 1, 2].map((i) => runReview(i, [finding({ title: `t${i}` })]));
+    const base = buildReviewResult(reviewsByRun(reviews)[0]!, ctx, concise);
+    const out = build(reviews);
+    expect(out.runs?.map((r) => r.run_id)).toEqual(['run-2', 'run-1', 'run-0']);
+    expect(out.findings).toEqual(base.findings);
+    expect(out.run_id).toBe(base.run_id);
+    expect(out.truncated).toBe(false);
+    expect(out.hint).toBeUndefined();
+  });
+
+  it('caps findings per run at findingsPerRunMax and flags that run truncated', () => {
+    const many = Array.from({ length: LIMITS.findingsPerRunMax + 3 }, () => finding());
+    const run = build([runReview(0, many)]).runs?.[0];
+    expect(run?.returned).toBe(LIMITS.findingsPerRunMax);
+    expect(run?.total).toBe(LIMITS.findingsPerRunMax + 3);
+    expect(run?.truncated).toBe(true);
+    expect(run?.findings).toHaveLength(LIMITS.findingsPerRunMax);
+  });
+
+  it('applies the severity filter per run while counts stay whole', () => {
+    const run = build([runReview(0, [finding({ severity: 'CRITICAL' }), finding({ severity: 'SUGGESTION' })])], 'WARNING')
+      .runs?.[0];
+    expect(run?.findings.map((f) => f.severity)).toEqual(['CRITICAL']);
+    expect(run?.counts).toEqual({ CRITICAL: 1, WARNING: 0, SUGGESTION: 1 });
+  });
+
+  it('caps the run count at allRunsMax, drops the oldest, and hints at run_id', () => {
+    const reviews = Array.from({ length: LIMITS.allRunsMax + 4 }, (_, i) => runReview(i, [finding()]));
+    const out = build(reviews);
+    expect(out.runs).toHaveLength(LIMITS.allRunsMax);
+    expect(out.runs?.[0]?.run_id).toBe(`run-${LIMITS.allRunsMax + 3}`);
+    expect(out.truncated).toBe(true);
+    expect(out.hint).toContain('4 older run(s)');
+    expect(out.hint).toContain('run_id');
+  });
+
+  it('worst case: 12 runs of long-title findings stay within findingsCharsMax, set truncated and hint run_id', () => {
+    const longFile = (i: number, j: number) => `packages/${'very-deep-directory-name/'.repeat(14)}file-${i}-${j}.ts`;
+    const reviews = Array.from({ length: LIMITS.allRunsMax + 2 }, (_, i) =>
+      runReview(
+        i,
+        Array.from({ length: 12 }, (_, j) =>
+          finding({ file: longFile(i, j), title: 't'.repeat(500), start_line: 1000 + j, end_line: 2000 + j }),
+        ),
+      ),
+    );
+    const out = build(reviews);
+    expect(size(out)).toBeLessThanOrEqual(LIMITS.findingsCharsMax);
+    expect(out.truncated).toBe(true);
+    expect(out.hint).toContain('run_id');
+    expect(out.runs!.length).toBeLessThan(LIMITS.allRunsMax);
+    // the oldest runs go first: the newest run is kept
+    expect(out.runs?.[0]?.run_id).toBe(`run-${LIMITS.allRunsMax + 1}`);
+  });
+
+  it('detailed + all_runs: when the top level alone is too big, top-level findings are cut so the result still fits', () => {
+    const longFile = (j: number) => `packages/${'very-deep-directory-name/'.repeat(14)}file-${j}.ts`;
+    const heavy = Array.from({ length: 40 }, (_, j) =>
+      finding({
+        id: `f-${j}`,
+        file: longFile(j),
+        title: 't'.repeat(500),
+        rationale: 'r'.repeat(2000),
+        suggestion: 's'.repeat(2000),
+        start_line: 1000 + j,
+        end_line: 2000 + j,
+      }),
+    );
+    const reviews = [0, 1, 2].map((i) => runReview(i, heavy));
+    const sorted = reviewsByRun(reviews);
+    const base = buildReviewResult(sorted[0]!, ctx, { limit: LIMITS.findingsDetailedMax, format: 'detailed' });
+    // Make the top level alone exceed the cap, which dropping runs can't fix.
+    const inflated = { ...base, findings: [...base.findings, ...base.findings, ...base.findings] };
+    expect(size(inflated)).toBeGreaterThan(LIMITS.findingsCharsMax);
+
+    const out = withAllRuns(inflated, sorted, ctx, {});
+    expect(size(out)).toBeLessThanOrEqual(LIMITS.findingsCharsMax);
+    expect(out.runs).toEqual([]);
+    expect(out.findings.length).toBeLessThan(inflated.findings.length);
+    expect(out.returned).toBe(out.findings.length);
+    expect(out.truncated).toBe(true);
+    expect(out.hint).toContain('concise');
+    // the highest-ranked findings are kept: the cut is from the end
+    expect(out.findings[0]).toEqual(inflated.findings[0]);
   });
 });
 

@@ -25,9 +25,9 @@ cd mcp-server && pnpm install      # once
 
 | Tool | Args | Does | Notes |
 |------|------|------|-------|
-| `list_agents` | — | Lists reviewer agents (`id`, `name`, `model`, `enabled`) | read-only |
+| `list_agents` | — | Lists reviewer agents (`id`, `name`, `model`, `enabled`, `description` cut to 200 chars) | read-only |
 | `run_agent_on_pr` | `repo`, `pr`, `agent` | Starts a review, waits up to ~2 min, returns verdict + findings | **paid LLM call**, 10 starts/min; on timeout returns `status: "running"` + `run_id` (the run continues) |
-| `get_findings` | `repo`, `pr`, `agent?`, `run_id?`, `severity?`, `limit?`, `response_format?` | Verdict + findings of the latest finished review (or a given run/agent) | read-only; `severity` = this level and above; concise by default |
+| `get_findings` | `repo`, `pr`, `agent?`, `run_id?`, `all_runs?`, `severity?`, `limit?`, `response_format?` | Verdict + findings of the latest finished review (or a given run/agent). Each finding has numeric `start_line` / `end_line` (null when unknown). `all_runs=true` also returns `runs[]`: every finished run, newest first, up to 10 runs x 5 concise findings | read-only; `severity` = this level and above; concise by default; `all_runs` cannot be combined with `run_id`; `runs[]` is capped at 24k chars (`truncated` + hint, use `run_id` for one run's full list) |
 | `get_conventions` | `repo`, `status?`, `limit?` | Repo coding conventions (accepted by default) | read-only |
 | `get_blast_radius` | `repo`, `pr` | Impact map of a PR from the prebuilt repo-intel index: changed symbols, callers as `file:line`, and the endpoints and crons they reach. Same data as the web Overview card (`GET /pulls/:id/blast`) | read-only, free (no LLM); lists are clamped (`truncated`), `stats` cover the whole PR; `degraded: true` + `reason` when the index is missing or partial (resync in the web UI) |
 
