@@ -19,15 +19,13 @@ export type ConventionView = z.infer<typeof ConventionView>;
 
 export const ConventionList = z.object({
   conventions: z.array(ConventionView),
-  last_scanned_at: z.string().nullable(),
-  /** Model used by the last extraction scan, when known. */
-  scan_model: z.string().nullable().optional(),
+  last_scan_at: z.string().nullable(),
 });
 export type ConventionList = z.infer<typeof ConventionList>;
 
 export const PatchConventionBody = z
   .object({
-    status: ConventionStatus,
+    status: ConventionStatus.optional(),
     rule: z.string().trim().min(1).max(1000).optional(),
   })
   .refine((b) => b.status !== undefined || b.rule !== undefined, {

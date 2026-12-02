@@ -119,7 +119,7 @@ describe('ConventionsService.extract', () => {
       status: 'pending',
       accepted: false,
     });
-    expect(out.last_scanned_at).toBe('2026-11-25T10:00:00.000Z');
+    expect(out.last_scan_at).toBe('2026-11-25T10:00:00.000Z');
   });
 
   it('re-scan keeps accepted rows and does not duplicate them', async () => {

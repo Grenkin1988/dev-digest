@@ -151,7 +151,7 @@ export class ConventionsService {
       this.deps.repo.listByRepo(workspaceId, repoId),
       this.deps.repo.lastScanAt(workspaceId, repoId),
     ]);
-    return { conventions: rows.map(toConventionView), last_scanned_at: last ? last.toISOString() : null };
+    return { conventions: rows.map(toConventionView), last_scan_at: last ? last.toISOString() : null };
   }
 
   private async requireRepo(workspaceId: string, repoId: string): Promise<ConventionsRepoInfo> {

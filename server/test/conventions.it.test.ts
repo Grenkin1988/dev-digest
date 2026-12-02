@@ -73,7 +73,7 @@ d('conventions (Testcontainers pg)', () => {
     // empty before the first scan
     const empty = await app.inject({ method: 'GET', url: `/repos/${repo!.id}/conventions` });
     expect(empty.statusCode).toBe(200);
-    expect(empty.json()).toEqual({ conventions: [], last_scanned_at: null });
+    expect(empty.json()).toEqual({ conventions: [], last_scan_at: null });
 
     // extract: the ungrounded candidate is dropped
     llm.calls.length = 0;
@@ -82,7 +82,7 @@ d('conventions (Testcontainers pg)', () => {
     expect(llm.calls.filter((c) => c.method === 'completeStructured')).toHaveLength(1);
     const body = ext.json();
     expect(body.conventions).toHaveLength(1);
-    expect(body.last_scanned_at).toEqual(expect.any(String));
+    expect(body.last_scan_at).toEqual(expect.any(String));
     const conv = body.conventions[0];
     expect(conv).toMatchObject({
       rule: 'Export classes by name', category: 'naming', evidence_path: 'src/foo.ts',
@@ -91,12 +91,12 @@ d('conventions (Testcontainers pg)', () => {
     expect((await app.inject({ method: 'GET', url: `/repos/${repo!.id}/conventions` })).json().conventions).toHaveLength(1);
 
     // patch: accept, edit, reject, empty body
-    const acc = await app.inject({ method: 'PATCH', url: `/conventions/${conv.id}/status`, payload: { status: 'accepted', rule: 'Edited rule' } });
+    const acc = await app.inject({ method: 'PATCH', url: `/conventions/${conv.id}`, payload: { status: 'accepted', rule: 'Edited rule' } });
     expect(acc.json()).toMatchObject({ status: 'accepted', accepted: true, rule: 'Edited rule' });
-    expect((await app.inject({ method: 'PATCH', url: `/conventions/${conv.id}/status`, payload: { status: 'rejected' } })).json()).toMatchObject({ status: 'rejected', accepted: false });
-    expect((await app.inject({ method: 'PATCH', url: `/conventions/${conv.id}/status`, payload: {} })).statusCode).toBe(422);
-    expect((await app.inject({ method: 'PATCH', url: '/conventions/00000000-0000-4000-8000-000000000000/status', payload: { status: 'accepted' } })).statusCode).toBe(404);
-    await app.inject({ method: 'PATCH', url: `/conventions/${conv.id}/status`, payload: { status: 'accepted' } });
+    expect((await app.inject({ method: 'PATCH', url: `/conventions/${conv.id}`, payload: { status: 'rejected' } })).json()).toMatchObject({ status: 'rejected', accepted: false });
+    expect((await app.inject({ method: 'PATCH', url: `/conventions/${conv.id}`, payload: {} })).statusCode).toBe(422);
+    expect((await app.inject({ method: 'PATCH', url: '/conventions/00000000-0000-4000-8000-000000000000', payload: { status: 'accepted' } })).statusCode).toBe(404);
+    await app.inject({ method: 'PATCH', url: `/conventions/${conv.id}`, payload: { status: 'accepted' } });
 
     // re-scan: the accepted row is not duplicated
     const again = (await app.inject({ method: 'POST', url: `/repos/${repo!.id}/conventions/extract` })).json();
