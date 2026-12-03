@@ -2,5 +2,9 @@
 
 Index of feature specs for this module. Add a row whenever you add a spec here.
 
+Specs are written by the `spec-creator` agent as `SPEC-NN-<slug>.md`. `NN` is shared across
+the root `specs/` and `client/`, `server/`, `reviewer-core/specs/`. A spec that changes more than one package lives in the root [`specs/`](../../specs/README.md) and gets a pointer row here, marked "(cross-package)". Status: `draft` → `approved` (user) →
+`implemented` (doc-writer).
+
 | Spec | Status | Read when |
 |------|--------|-----------|
