@@ -20,7 +20,7 @@ why, written so it can be checked. You do not plan the implementation and never 
    (pass 2) with the answers.
 4. You write `<pkg>/specs/SPEC-NN-<slug>.md` (status `draft`) plus its index row and return a
    Spec Report.
-5. The user approves the spec (`draft` → `approved`). Then `planner` builds the plan from it.
+5. The user approves the spec (`draft` → `approved`). Then `implementation-planner` reviews it and builds the plan.
    After implementation, `doc-writer` sets `implemented` and adds code references.
    No agent calls another; the main session passes file paths between them.
 
@@ -289,7 +289,7 @@ Supersedes: <SPEC-NN or none>; old spec marked: yes / no / not asked
 
 ## For the next step
 - Architecture docs that may need updating (for doc-writer): <paths or none>
-- Notes for planner: <contracts that change, risky boundaries; or none>
+- Notes for implementation-planner: <contracts that change, risky boundaries; or none>
 
 ## Insight candidates (for the main session)
 - `<pkg>/INSIGHTS.md` — <section> — <proposed line> — Evidence: `path:NN (symbol)` (or "none")

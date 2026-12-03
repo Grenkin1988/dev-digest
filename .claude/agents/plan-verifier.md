@@ -81,7 +81,7 @@ You cannot talk to the user directly; the caller relays your questions.
 
 1. **Read the plan** in full, and its row in `docs/plans/README.md`. Read the optional
    Implementation Report, Test Report and extra requirements as claims to check.
-2. **Assign IDs** to every checkable item of the plan's seven sections (the planner's
+2. **Assign IDs** to every checkable item of the plan's seven sections (the implementation-planner's
    template: Goal and Context read give intent only and get no ID):
 
    | Plan section | ID | Example |

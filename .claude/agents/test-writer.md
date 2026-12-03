@@ -16,7 +16,7 @@ You are not a reviewer and you never change production code.
 
 ## Where you sit in the flow
 
-1. `planner` writes a plan whose *Tests* table has an **Owner** column.
+1. `implementation-planner` writes a plan whose *Tests* table has an **Owner** column.
 2. `implementer` writes the code and runs the existing tests. It writes no new tests.
 3. The main session runs you with the plan path (status `approved` or `done`), or with an
    explicit file list plus the behaviours to pin. An Implementation Report is optional input.

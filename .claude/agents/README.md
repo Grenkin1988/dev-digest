@@ -10,7 +10,7 @@ update this table in the same change.
 | Agent | Responsibility | Model | Tools | Explicitly denied | Preloaded skills | Max turns |
 |-------|----------------|-------|-------|-------------------|------------------|-----------|
 | [researcher](researcher.md) | Answers one concrete question about the repo or external docs, with cited evidence | `sonnet` | Read, Grep, Glob, Bash (read-only by rule), WebSearch, WebFetch | Write, Edit, NotebookEdit, Skill, Agent | — | default |
-| [planner](planner.md) | Turns one change request into a structured Development Plan that already obeys the project skills, AGENTS.md and INSIGHTS.md | `opus` | Read, Grep, Glob, Bash (read-only by rule), Skill | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch | onion-architecture, frontend-architecture | 40 |
+| [implementation-planner](implementation-planner.md) | Turns an approved spec (or a small change with no new behaviour) into a Development Plan in two passes: requirements review (spec issues, questions, improvements, multi- vs single-agent mode) first, then the plan with AC traceability. Never writes requirements | `opus` | Read, Grep, Glob, Bash (read-only by rule), Skill | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch | onion-architecture, frontend-architecture | 40 |
 | [implementer](implementer.md) | Executes an approved plan in client / server / reviewer-core, applies every relevant skill, writes production code only (no new tests), runs the existing tests of touched packages, records insights | `sonnet` | Read, Grep, Glob, Edit, Write, Bash (allow/deny list by rule), Skill | Agent, WebSearch, WebFetch, NotebookEdit | typescript-expert, engineering-insights | 120 |
 | [test-writer](test-writer.md) | Writes the new tests and fixtures that a plan assigns to it (or an explicit file list), runs them, leaves a real bug as a red test | `sonnet` | Read, Grep, Glob, Edit, Write, Bash (allow/deny list by rule), Skill | Agent, WebSearch, WebFetch, NotebookEdit | typescript-expert | 80 |
 | [architecture-reviewer](architecture-reviewer.md) | Read-only architecture review of a diff: onion rings, frontend placement, do-not-touch paths, ESM and alias rules. Runs `pnpm lint` first as evidence | `opus` | Read, Grep, Glob, Bash (hook-guarded) | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch, Skill | onion-architecture, frontend-architecture | 30 |
@@ -19,7 +19,7 @@ update this table in the same change.
 | [doc-writer](doc-writer.md) | Writes package docs (with Mermaid diagrams) from a plan and/or named sources, plus the index row; marks an existing feature spec `implemented` with AC-to-code references; proposes an ADR location but never creates one | `sonnet` | Read, Grep, Glob, Edit, Write, Bash | Agent, WebSearch, WebFetch, NotebookEdit, Skill | mermaid-diagram | 40 |
 
 "By rule" means the prompt restricts it and nothing technical enforces it. That still
-holds for researcher, planner, implementer, test-writer and spec-creator (its "write only
+holds for researcher, implementation-planner, implementer, test-writer and spec-creator (its "write only
 `<pkg>/specs/`" limit is a prompt rule; no hook enforces it). The two read-only reviewers,
 architecture-reviewer and plan-verifier, are hook-guarded: each has a frontmatter
 `PreToolUse` hook on `Bash` that runs `.claude/hooks/readonly-bash.mjs`, which blocks any
@@ -44,7 +44,7 @@ with a separate agent, and the user runs `/pr-self-review`, which only the user 
 | Agent | Input | Output | Writes to disk |
 |-------|-------|--------|----------------|
 | researcher | One concrete question, plus the scope: repo, external, or both | A report: *Repo research* (Mode A) or *External research* (Mode B), with findings, evidence and a "Not found / unverified" list. A vague question gets clarifying questions instead | nothing |
-| planner | One change request | A **Development Plan**: Goal, Context read, Scope, Out of scope, UI & API map, Constraints, *Skills for implementer* (one row per skill), Steps with acceptance checks and test commands, Tests, Risks, *Save as* (target path + README row for the caller). A vague request gets clarifying questions instead | nothing: the main session saves the plan as `draft` with its README row in the same turn |
+| implementation-planner | Approved spec path, or a small change request with no new behaviour; mode (`review` or `plan`); in `plan` mode, the answers to the review ids and the chosen execution mode | Pass 1: a **Requirements Review** (requirements check per AC, spec issues SI* for spec-creator, questions Q*, improvements IMP*, execution-mode recommendation). A new behaviour without an approved spec gets a *Blocked* block pointing to spec-creator. Pass 2: a **Development Plan**: Spec, Execution mode, Goal, Context read, Review outcomes, Scope, Out of scope, UI & API map, Constraints, *Skills for implementer* (one row per skill), Steps (with AC coverage and an Owner per step), AC traceability, Tests, After implementation, Risks, *Save as* (target path + README row for the caller). A vague request gets clarifying questions instead | nothing: the main session saves the plan as `draft` with its README row in the same turn |
 | implementer | Path to an `approved` plan in [`docs/plans/`](../../docs/plans/README.md) | An **Implementation Report**: Status, Steps, Files changed, Skill coverage (one row per skill), Verification, Deviations, Handed off, Insights recorded | production code within the plan's Scope (no new tests), plus `<pkg>/INSIGHTS.md` (append-only) |
 | test-writer | Plan path (`approved` or `done`): it writes the plan's *Tests* items owned by test-writer, **or** an explicit file list plus behaviours to pin; optional Implementation Report | A **Test Report**: Status, Target, Tests written, Skill coverage, Runs, Suspected production defects, Not covered, Insight candidates | only test files and fixtures (`client/src/**/*.test.{ts,tsx}`, `client/src/test/**`, `server/test/**`, `reviewer-core/test/**`, `*.test.ts` under `src`) |
 | architecture-reviewer | Diff base (default `main`) or an explicit file list; optional plan path for intent | An **Architecture Review**: Scope reviewed, Tool evidence, Findings (with `file:line`), Checked and clean, Not checked | nothing |
@@ -63,10 +63,17 @@ spec-creator pass 1 (opus, writes nothing) ──► Design Analysis + questions
    ▼
 spec-creator pass 2 (opus, writes <pkg>/specs only) ──► SPEC-NN (draft) ──► user approves → approved
    │
-   ▼  change request = the approved spec
-planner (opus, read-only) ──► Development Plan ──► main session saves docs/plans/YYYY-MM-DD-<slug>.md (draft)
+   ▼  approved spec (or a small change with no new behaviour)
+implementation-planner review (opus, read-only) ──► Requirements Review: spec issues, questions,
+   │                                                 improvements, execution mode ──► main session asks the user
+   │                                                 (spec issues to fix → back to spec-creator)
+   ▼
+implementation-planner plan (opus, read-only) ──► Development Plan ──► main session saves docs/plans/YYYY-MM-DD-<slug>.md (draft)
                                                         │ user approves → approved
-                                                        ▼
+                                                        │
+                       Execution mode: single-agent ────┤──► main session does code, tests, checks itself,
+                                                        │    marks the spec implemented → /pr-self-review
+                                                        ▼ Execution mode: multi-agent
                                   implementer (sonnet, writes code, runs existing tests) ──► Implementation Report
                                                         │
                                                         ▼
@@ -91,7 +98,7 @@ No agent calls another (Agent denied in all eight); the main session passes file
 ## Shared conventions
 
 - **One source of truth for skills.** The *Catalog* table in `implementer.md` maps skills
-  to files. planner reads that table, so a plan is built with the same skills the
+  to files. implementation-planner reads that table, so a plan is built with the same skills the
   implementer will apply. Both agents also read
   `.claude/skills/pr-self-review/references/skill-routing.md` (the PR gate's routing), and
   both list `.claude/skills/*/SKILL.md` at run time, so new skills are picked up. If you
@@ -118,10 +125,10 @@ rules come from `AGENTS.md`, the package `INSIGHTS.md` files and the PR gate.
 | Practice | Source | Where it is applied |
 |----------|--------|---------------------|
 | A specific `description` decides delegation; one narrow role per agent | [Claude Code: sub-agents](https://code.claude.com/docs/en/sub-agents) | `description` in both. Review is excluded from both |
-| Least privilege; `disallowedTools: Write, Edit` for read-only agents; Bash isn't read-only without extra rules | same | planner: no Write or Edit, read-only Bash list. implementer: Bash allow/deny list |
+| Least privilege; `disallowedTools: Write, Edit` for read-only agents; Bash isn't read-only without extra rules | same | implementation-planner: no Write or Edit, read-only Bash list. implementer: Bash allow/deny list |
 | Nesting is allowed by default, so remove `Agent` to block it | same | `Agent` in `disallowedTools` of both |
 | `skills:` preloads full skill content, and skills aren't inherited automatically; the `Skill` tool loads them on demand | same | 2 preloaded skills per agent; every other skill goes through `Skill` |
-| `maxTurns` as a stop condition; a `model` per agent | same | planner 40 / opus, implementer 120 / sonnet |
+| `maxTurns` as a stop condition; a `model` per agent | same | implementation-planner 40 / opus, implementer 120 / sonnet |
 | Progressive disclosure; loaded skill content stays in context | [Agent Skills best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) | Only always-relevant skills are preloaded. The rest are loaded per routed file |
 | Plan → validate → execute → verify; feedback loops; strict output templates | same | User approval between the agents; implementer tests after each step; fixed templates |
 | A delegation contract (objective, format, tools, boundaries); hand off by file reference; checkpoints | [Anthropic: multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) | Plan sections Goal, Scope, Out of scope, Steps; the plan is passed as a file path |
@@ -146,5 +153,5 @@ Unverified: there is no primary source for "don't weaken assertions"; Convention
 was seen via a search snippet only; Mermaid C4 syntax is unverified; and it is unknown whether
 `skills:` preloads work when the `Skill` tool is denied.
 
-No official schema exists for the planner → implementer handoff. The plan and report
+No official schema exists for the implementation-planner → implementer handoff. The plan and report
 sections are our own design, based on the sources above.

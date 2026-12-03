@@ -1,21 +1,29 @@
 # Development plans
 
-Structured Development Plans produced by the `planner` subagent (`.claude/agents/planner.md`)
-and executed by the `implementer` subagent (`.claude/agents/implementer.md`).
+Structured Development Plans produced by the `implementation-planner` subagent
+(`.claude/agents/implementation-planner.md`) from an approved feature spec
+(`<pkg>/specs/SPEC-NN-*.md`) or a small change that adds no new behaviour. Plans written
+before 2026-12-03 came from the former `planner` agent and have no spec or execution mode.
 
 ## Workflow
 
-1. The main session runs `planner` with a change request.
-2. The main session saves the returned plan here as `YYYY-MM-DD-<slug>.md`, adds a row
-   below with status `draft` and shows it to the user.
-3. The user approves, and the status becomes `approved`. `implementer` refuses to execute
-   a plan that isn't `approved`.
-4. `implementer` runs with the plan path and returns an Implementation Report. The status
-   becomes `done`, `partial` or `blocked`.
-5. `test-writer` runs after `implementer` and writes the new tests that the plan's *Tests*
-   section assigns to it. `implementer` writes no new tests.
-6. Architecture and security review are done by separate agents, and the user runs
-   `/pr-self-review` before any PR.
+1. The main session runs `implementation-planner` in `review` mode. It checks the
+   requirements and returns spec issues, questions, improvements and the execution-mode
+   question. Spec issues to fix go back to `spec-creator`.
+2. The main session runs it in `plan` mode with the user's answers, saves the returned plan
+   here as `YYYY-MM-DD-<slug>.md`, adds a row below with status `draft` and shows it to the
+   user.
+3. The user approves, and the status becomes `approved`. Nobody executes a plan that isn't
+   `approved`.
+4. The plan's `Execution mode` decides who executes it:
+   - `multi-agent` (or absent in older plans): `implementer` writes the code and returns an
+     Implementation Report; `test-writer` then writes the new tests the *Tests* section
+     assigns to it (`implementer` writes no new tests); `architecture-reviewer` and
+     `plan-verifier` check the result; `doc-writer` marks the spec `implemented`.
+   - `single-agent`: the main session executes every step, writes the tests, runs the
+     checks and marks the spec `implemented` itself, with no subagents.
+5. The status becomes `done`, `partial` or `blocked`. Security review is done separately,
+   and the user runs `/pr-self-review` before any PR.
 
 Status values: `draft` · `approved` · `done` · `partial` · `blocked` · `superseded`.
 
