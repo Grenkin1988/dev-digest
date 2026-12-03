@@ -15,7 +15,7 @@ update this table in the same change.
 | [test-writer](test-writer.md) | Writes the new tests and fixtures that a plan assigns to it (or an explicit file list), runs them, leaves a real bug as a red test | `sonnet` | Read, Grep, Glob, Edit, Write, Bash (allow/deny list by rule), Skill | Agent, WebSearch, WebFetch, NotebookEdit | typescript-expert | 80 |
 | [architecture-reviewer](architecture-reviewer.md) | Read-only architecture review of a diff: onion rings, frontend placement, do-not-touch paths, ESM and alias rules. Runs `pnpm lint` first as evidence | `opus` | Read, Grep, Glob, Bash (hook-guarded) | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch, Skill | onion-architecture, frontend-architecture | 30 |
 | [plan-verifier](plan-verifier.md) | Read-only check that an approved plan was delivered: a traceability matrix of every plan item against the real diff and command output | `opus` | Read, Grep, Glob, Bash (hook-guarded) | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch, Skill | — | 40 |
-| [spec-creator](spec-creator.md) | Writes one SDD feature spec (`SPEC-NN`, EARS acceptance criteria) in two passes: design analysis and questions first, then the spec with `[NEEDS CLARIFICATION]` for every unanswered point. Skills inform its analysis (gaps, risks, contract rules) but never put implementation detail into the spec; on demand: zod, mermaid-diagram, frontend-architecture | `opus` | Read, Grep, Glob, Edit, Write, Bash (read-only by rule), Skill | Agent, WebSearch, WebFetch, NotebookEdit | security, onion-architecture | 40 |
+| [spec-creator](spec-creator.md) | Writes one SDD feature spec (`SPEC-NN`, EARS acceptance criteria) in two passes: design analysis and questions first, then the spec with `[NEEDS CLARIFICATION]` for every unanswered point. Skills inform its analysis (gaps, risks, contract rules) but never put implementation detail into the spec; on demand: zod, mermaid-diagram, frontend-architecture. May call `researcher` (max 3 per run) for external facts or broad repo questions | `opus` | Read, Grep, Glob, Edit, Write, Bash (read-only by rule), Skill, Agent (`researcher` only, by rule) | WebSearch, WebFetch, NotebookEdit | security, onion-architecture | 40 |
 | [doc-writer](doc-writer.md) | Writes package docs (with Mermaid diagrams) from a plan and/or named sources, plus the index row; marks an existing feature spec `implemented` with AC-to-code references; proposes an ADR location but never creates one | `sonnet` | Read, Grep, Glob, Edit, Write, Bash | Agent, WebSearch, WebFetch, NotebookEdit, Skill | mermaid-diagram | 40 |
 
 "By rule" means the prompt restricts it and nothing technical enforces it. That still
@@ -92,8 +92,8 @@ implementation-planner plan (opus, read-only) ──► Development Plan ──�
                                                         ▼
                                            user runs /pr-self-review → gh pr create
 
-researcher: called at any point for one concrete question
-No agent calls another (Agent denied in all eight); the main session passes file paths between them.
+researcher: called at any point for one concrete question, by the main session or by spec-creator
+No other agent calls another (Agent denied in the other seven); the main session passes file paths between them.
 ```
 
 ## Shared conventions
@@ -107,7 +107,12 @@ No agent calls another (Agent denied in all eight); the main session passes file
   its own small routing table (*Skill coverage* in `spec-creator.md`), because it uses
   skills to analyse requirements, not to write code. A new skill that matters for specs
   (security, contracts, UI states) needs a row there too.
-- **No nesting.** None of these agents can spawn subagents. `Agent` is denied in all eight.
+- **No nesting, with one exception.** `Agent` is denied in seven of the eight agents.
+  spec-creator has it so it can call `researcher` (at most 3 calls per run). The limit to
+  `researcher` is a prompt rule only. Whether a subagent can start another subagent in
+  Claude Code is unverified here, so spec-creator falls back to listing *Research* requests
+  as `requested` for the main session to run. researcher itself has `Agent` denied, so the
+  chain stops there.
 - **Read-only agents are hook-guarded.** architecture-reviewer and plan-verifier carry a
   `PreToolUse` hook on `Bash` (`.claude/hooks/readonly-bash.mjs`, tested by
   `readonly-bash.test.mjs`). Hooks only run when the project folder is trusted in Claude
