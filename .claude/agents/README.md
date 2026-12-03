@@ -50,7 +50,7 @@ with a separate agent, and the user runs `/pr-self-review`, which only the user 
 | architecture-reviewer | Diff base (default `main`) or an explicit file list; optional plan path for intent | An **Architecture Review**: Scope reviewed, Tool evidence, Findings (with `file:line`), Checked and clean, Not checked | nothing |
 | plan-verifier | Plan path in `docs/plans/`; optional Implementation Report, Test Report, extra requirements and diff base | A **Plan Verification Report**: Plan, Inputs, Verdict, Traceability matrix, Commands run, Not verifiable, Out-of-plan observations | nothing |
 | doc-writer | Plan path and/or named source paths, plus the target package(s) | A **Documentation Report**: Status, Docs written, Index rows added, Diagrams, Implemented vs Planned, Open questions, Insight candidates | only `client\|server\|reviewer-core\|e2e/docs/**`, the Status line and *Implementation* section of an existing `SPEC-NN-*.md` in `specs/` or `<pkg>/specs/`, and the index row(s) in the matching `README.md` |
-| spec-creator | Feature description, mode (`analysis` or `write`), optional design paths (mockups/screenshots) and target package; in `write` mode, the user's answers to the pass-1 ids | Pass 1: a **Design Analysis** (module data flow, gaps G*, corner cases E*, UX proposals UX*, questions Q* in six categories), no files. Pass 2: a **Spec Report** (spec path, index row, traceability of every id, open questions) | pass 2 only: one `SPEC-NN-<slug>.md` (`draft`) in `client\|server\|reviewer-core/specs/` when one package changes, or in the root `specs/` when two or more do, plus its index row (a root spec also gets a pointer row in each touched package's `specs/README.md`); optionally one `Superseded by` line in an old spec |
+| spec-creator | Feature description, mode (`analysis`, `write` or `revise`), optional design paths (mockups/screenshots) and target package; in `write` mode, the user's answers to the pass-1 ids; in `revise` mode, a `draft` spec path plus the SI*/Q* ids to resolve with the user's decisions | Pass 1: a **Design Analysis** (module data flow, gaps G*, corner cases E*, UX proposals UX*, questions Q* in six categories), no files. Pass 2: a **Spec Report** (spec path, index row, traceability of every id, open questions marked blocking/non-blocking, ready for approval). Revise: a **Revision Report** (changes per id, AC ids kept stable, new questions) | write and revise only (revise edits a `draft` spec in place): one `SPEC-NN-<slug>.md` (`draft`) in `client\|server\|reviewer-core/specs/` when one package changes, or in the root `specs/` when two or more do, plus its index row (a root spec also gets a pointer row in each touched package's `specs/README.md`); optionally one `Superseded by` line in an old spec |
 
 ## Flow
 
@@ -66,7 +66,8 @@ spec-creator pass 2 (opus, writes specs/ or <pkg>/specs only) ──► SPEC-NN 
    ▼  approved spec (or a small change with no new behaviour)
 implementation-planner review (opus, read-only) ──► Requirements Review: spec issues, questions,
    │                                                 improvements, execution mode ──► main session asks the user
-   │                                                 (spec issues to fix → back to spec-creator)
+   │                                                 (spec issues to fix → user sets spec to draft →
+   │                                                  spec-creator revise → user re-approves → review again)
    ▼
 implementation-planner plan (opus, read-only) ──► Development Plan ──► main session saves docs/plans/YYYY-MM-DD-<slug>.md (draft)
                                                         │ user approves → approved

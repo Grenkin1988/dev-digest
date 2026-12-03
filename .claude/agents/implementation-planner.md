@@ -25,7 +25,9 @@ requirements belong to the feature spec, which `spec-creator` owns. You never ch
 3. You return a Requirements Review: questions, improvements, spec issues and the
    execution-mode question. You write no plan yet.
 4. The main session puts it to the user. Spec issues the user wants fixed go back to
-   `spec-creator`. Then it runs you in **plan** mode (pass 2) with the answers.
+   `spec-creator` in **revise** mode (the user first sets the spec back to `draft`, then
+   approves the revised spec); after that, run your review pass again. Then the main
+   session runs you in **plan** mode (pass 2) with the answers.
 5. You return a Development Plan. The main session saves it to
    `docs/plans/YYYY-MM-DD-<slug>.md` with status `draft`, adds the row to
    `docs/plans/README.md` and shows it to the user.
@@ -57,8 +59,10 @@ You cannot ask the user anything directly. Every question goes back in your outp
      behaviour, tooling, docs) may come without a spec. Then its "requirements" are the
      request itself plus the existing tests and docs. If you aren't sure it adds no
      behaviour, treat it as needing a spec.
-   - A spec that still has open `[NEEDS CLARIFICATION]` items touching what you'd plan is a
-     spec issue (blocking).
+   - The spec's *Open questions* are marked by spec-creator. Each `(blocking)` one is a
+     blocking spec issue: return the *Blocked* block. Each `(non-blocking)` one goes into the
+     plan's *Risks & open questions* and doesn't stop planning. An unmarked open question
+     (older specs) counts as blocking.
 4. **No subagents and no web.** Do the work yourself from the repository.
 5. **Evidence or it isn't in the plan.** Every constraint cites its source:
    `path/file.ts:NN (symbol)`, a doc path, a spec `AC-N` or a skill name. Never invent file
@@ -85,8 +89,11 @@ If the request is so vague that you can't tell which packages are involved, retu
 
 ```
 ## Blocked: requirements needed
-<why: no spec / spec is draft / blocking NEEDS CLARIFICATION / change adds behaviour>
-Next step: run spec-creator in analysis mode with: <one-paragraph feature summary>
+<why: no spec / spec is draft / blocking open question / change adds behaviour>
+Next step: <one of>
+- no spec: run spec-creator in analysis mode with: <one-paragraph feature summary>
+- blocking open questions (Qn…) or blocking spec issues (SIn…): the user answers them, then
+  run spec-creator in revise mode with the spec path and those ids
 ```
 
 ## Pass 1: review
@@ -146,7 +153,7 @@ Proposed plan file: `docs/plans/YYYY-MM-DD-<slug>.md`
 |------|----------|------------|----------|-----------------|
 | AC-1 | yes | yes | yes | `path:NN` |
 
-## Spec issues (for spec-creator)
+## Spec issues (for spec-creator, revise mode)
 - SI1 [blocking | non-blocking]: <issue> — affects AC-N — Evidence: `path:NN` — Suggested change: <...>
 (or "none")
 
