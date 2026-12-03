@@ -20,7 +20,7 @@ update this table in the same change.
 
 "By rule" means the prompt restricts it and nothing technical enforces it. That still
 holds for researcher, implementation-planner, implementer, test-writer and spec-creator (its "write only
-`<pkg>/specs/`" limit is a prompt rule; no hook enforces it). The two read-only reviewers,
+`specs/` and `<pkg>/specs/`" limit is a prompt rule; no hook enforces it). The two read-only reviewers,
 architecture-reviewer and plan-verifier, are hook-guarded: each has a frontmatter
 `PreToolUse` hook on `Bash` that runs `.claude/hooks/readonly-bash.mjs`, which blocks any
 command that is not on a read-only allowlist. It tokenizes the command like bash (so a
@@ -49,8 +49,8 @@ with a separate agent, and the user runs `/pr-self-review`, which only the user 
 | test-writer | Plan path (`approved` or `done`): it writes the plan's *Tests* items owned by test-writer, **or** an explicit file list plus behaviours to pin; optional Implementation Report | A **Test Report**: Status, Target, Tests written, Skill coverage, Runs, Suspected production defects, Not covered, Insight candidates | only test files and fixtures (`client/src/**/*.test.{ts,tsx}`, `client/src/test/**`, `server/test/**`, `reviewer-core/test/**`, `*.test.ts` under `src`) |
 | architecture-reviewer | Diff base (default `main`) or an explicit file list; optional plan path for intent | An **Architecture Review**: Scope reviewed, Tool evidence, Findings (with `file:line`), Checked and clean, Not checked | nothing |
 | plan-verifier | Plan path in `docs/plans/`; optional Implementation Report, Test Report, extra requirements and diff base | A **Plan Verification Report**: Plan, Inputs, Verdict, Traceability matrix, Commands run, Not verifiable, Out-of-plan observations | nothing |
-| doc-writer | Plan path and/or named source paths, plus the target package(s) | A **Documentation Report**: Status, Docs written, Index rows added, Diagrams, Implemented vs Planned, Open questions, Insight candidates | only `client\|server\|reviewer-core\|e2e/docs/**`, the Status line and *Implementation* section of an existing `<pkg>/specs/SPEC-NN-*.md`, and the index row in that folder's `README.md` |
-| spec-creator | Feature description, mode (`analysis` or `write`), optional design paths (mockups/screenshots) and target package; in `write` mode, the user's answers to the pass-1 ids | Pass 1: a **Design Analysis** (module data flow, gaps G*, corner cases E*, UX proposals UX*, questions Q* in six categories), no files. Pass 2: a **Spec Report** (spec path, index row, traceability of every id, open questions) | pass 2 only: one `client\|server\|reviewer-core/specs/SPEC-NN-<slug>.md` (`draft`) and its index row; optionally one `Superseded by` line in an old spec |
+| doc-writer | Plan path and/or named source paths, plus the target package(s) | A **Documentation Report**: Status, Docs written, Index rows added, Diagrams, Implemented vs Planned, Open questions, Insight candidates | only `client\|server\|reviewer-core\|e2e/docs/**`, the Status line and *Implementation* section of an existing `SPEC-NN-*.md` in `specs/` or `<pkg>/specs/`, and the index row(s) in the matching `README.md` |
+| spec-creator | Feature description, mode (`analysis` or `write`), optional design paths (mockups/screenshots) and target package; in `write` mode, the user's answers to the pass-1 ids | Pass 1: a **Design Analysis** (module data flow, gaps G*, corner cases E*, UX proposals UX*, questions Q* in six categories), no files. Pass 2: a **Spec Report** (spec path, index row, traceability of every id, open questions) | pass 2 only: one `SPEC-NN-<slug>.md` (`draft`) in `client\|server\|reviewer-core/specs/` when one package changes, or in the root `specs/` when two or more do, plus its index row (a root spec also gets a pointer row in each touched package's `specs/README.md`); optionally one `Superseded by` line in an old spec |
 
 ## Flow
 
@@ -61,7 +61,7 @@ feature request
 spec-creator pass 1 (opus, writes nothing) ──► Design Analysis + questions ──► main session asks the user
    │
    ▼
-spec-creator pass 2 (opus, writes <pkg>/specs only) ──► SPEC-NN (draft) ──► user approves → approved
+spec-creator pass 2 (opus, writes specs/ or <pkg>/specs only) ──► SPEC-NN (draft) ──► user approves → approved
    │
    ▼  approved spec (or a small change with no new behaviour)
 implementation-planner review (opus, read-only) ──► Requirements Review: spec issues, questions,

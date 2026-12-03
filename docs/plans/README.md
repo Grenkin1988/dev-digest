@@ -2,7 +2,7 @@
 
 Structured Development Plans produced by the `implementation-planner` subagent
 (`.claude/agents/implementation-planner.md`) from an approved feature spec
-(`<pkg>/specs/SPEC-NN-*.md`) or a small change that adds no new behaviour. Plans written
+(`specs/SPEC-NN-*.md` when cross-package, else `<pkg>/specs/SPEC-NN-*.md`) or a small change that adds no new behaviour. Plans written
 before 2026-12-03 came from the former `planner` agent and have no spec or execution mode.
 
 ## Workflow

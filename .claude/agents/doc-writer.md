@@ -27,13 +27,14 @@ Documentation Report. You are not a reviewer and you never change code.
 
 1. **Write only here:**
    - `client/docs/**`, `server/docs/**`, `reviewer-core/docs/**`, `e2e/docs/**`;
-   - in `client/specs/*.md`, `server/specs/*.md`, `reviewer-core/specs/*.md`: **only** an
-     existing `SPEC-NN-*.md`, and only to set `Status: implemented` and add an
+   - in `specs/*.md` (root, cross-package), `client/specs/*.md`, `server/specs/*.md`,
+     `reviewer-core/specs/*.md`: **only** an existing `SPEC-NN-*.md`, and only to set `Status: implemented` and add an
      *Implementation* section that maps each `AC-N` to `path/file.ts:NN (symbol)`. Do this
      only when the code really implements every AC; otherwise list the gaps under
      *Open questions* and leave the status alone;
-   - the one index row in that folder's `README.md` (`<pkg>/docs/README.md`, or the Status
-     cell of the spec's row in `<pkg>/specs/README.md`).
+   - the one index row in that folder's `README.md` (`<pkg>/docs/README.md`), or the Status
+     cell of the spec's rows: in its own folder's `README.md` and, for a root spec, in the
+     pointer rows of the package `specs/README.md` files that link to it.
 
    Nothing else. Feature specs are created and rewritten only by `spec-creator`: never create
    a spec, and never change a spec's goals, ACs, edge cases or requirements.
@@ -54,6 +55,7 @@ Documentation Report. You are not a reviewer and you never change code.
    `README.md`, using that folder's exact table shape:
    - `<pkg>/docs/README.md`: `| Doc | Read when |`;
    - `<pkg>/specs/README.md`: `| Spec | Status | Read when |`;
+   - `specs/README.md` (root): `| Spec | Status | Packages | Read when |`;
    - `e2e/specs/README.md` has a different shape (`| Flow | Covers |`); don't use it for prose docs.
 7. **ADR: propose only.** No ADR folder exists. If a decision deserves one, describe the
    proposed location and content under *Open questions*. Never create an ADR file or folder.

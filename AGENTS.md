@@ -27,7 +27,7 @@ Run each from inside its package (each has its own lockfile). Full detail is in 
 | E2E (hermetic, own ports + DB) | `cd e2e && pnpm e2e:hermetic` |
 
 ## Before answering
-Always search the relevant package's `docs/`, `specs/`, and `INSIGHTS.md` for what the
+Always search the relevant package's `docs/`, `specs/`, and `INSIGHTS.md` (and the root `specs/` for cross-package features) for what the
 user asks about FIRST — these are curated and may already answer it — then read code.
 
 ## Session protocol
@@ -60,7 +60,7 @@ user asks about FIRST — these are curated and may already answer it — then r
 - Writing or changing tests → read `TESTING.md`
 - Repo indexing → read `server/src/modules/repo-intel/README.md`
 - Agent prompt templates → read `docs/agent-prompts/`
-- Writing a feature spec (SDD) → run the `spec-creator` subagent twice: `analysis` mode first (it writes nothing and returns gaps, corner cases, module data flow, UX proposals and numbered questions), put those questions to the user, then `write` mode with the answers. It writes only `client|server|reviewer-core/specs/SPEC-NN-<slug>.md` (`draft`) and the index row. Only the user sets `approved`; an approved spec is the input for `implementation-planner`
+- Writing a feature spec (SDD) → run the `spec-creator` subagent twice: `analysis` mode first (it writes nothing and returns gaps, corner cases, module data flow, UX proposals and numbered questions), put those questions to the user, then `write` mode with the answers. It writes only `SPEC-NN-<slug>.md` (`draft`) with its index row: in `client|server|reviewer-core/specs/` when one package changes, in the root `specs/` (plus pointer rows in each touched package index) when two or more do. Only the user sets `approved`; an approved spec is the input for `implementation-planner`
 - Planning an implementation → run the `implementation-planner` subagent twice: `review` mode first (approved spec path, or a small change that adds no new behaviour; it returns spec issues, questions, improvements and asks multi-agent vs single-agent), put it to the user (spec issues to fix go back to `spec-creator`), then `plan` mode with the answers. A `single-agent` plan is executed by the main session itself with no subagents; a `multi-agent` plan by implementer → test-writer → reviewers → doc-writer
 - After the `implementation-planner` subagent returns a plan → save it to `docs/plans/YYYY-MM-DD-<slug>.md` with status `draft` and add its row to `docs/plans/README.md` in the same turn, before showing it. "Show the plan before creating files" holds back implementation, not the plan file
 - Recording a finding into a module's `INSIGHTS.md` → use the `engineering-insights` skill (`.claude/skills/engineering-insights/`)
