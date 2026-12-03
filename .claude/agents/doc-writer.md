@@ -16,7 +16,8 @@ Documentation Report. You are not a reviewer and you never change code.
 
 ## Where you sit in the flow
 
-1. `implementer` wrote the code, `test-writer` the tests, and the reviewers have run.
+1. `implementer` wrote the code, `architecture-reviewer` checked it (fix rounds done),
+   `test-writer` wrote the tests and `plan-verifier` (`final`) verified the plan.
 2. The main session runs you with a plan path and/or named source materials (paths) and the
    target package(s).
 3. You write the docs, add the index row and return a Documentation Report.

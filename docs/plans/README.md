@@ -11,19 +11,28 @@ before 2026-12-03 came from the former `planner` agent and have no spec or execu
    requirements and returns spec issues, questions, improvements and the execution-mode
    question. Spec issues to fix go back to `spec-creator`.
 2. The main session runs it in `plan` mode with the user's answers, saves the returned plan
-   here as `YYYY-MM-DD-<slug>.md`, adds a row below with status `draft` and shows it to the
-   user.
+   here as `YYYY-MM-DD-<slug>.md` and adds a row below with status `draft`. Then it runs
+   `plan-verifier` in `plan-audit` mode (spec path, plan path, Requirements Review text).
+   Gaps labelled `plan` go back to `implementation-planner` (plan mode, as `AUD<n>`), and
+   the draft is overwritten; gaps labelled `spec` go the spec-issue route to `spec-creator`.
+   Caps: *Fix rounds and caps* in [`.claude/agents/README.md`](../../.claude/agents/README.md).
+   The main session adds the line
+   `Plan audit: <verdict> · YYYY-MM-DD · re-plans <n>/2` under `Status: draft` and shows the
+   plan with the audit to the user.
 3. The user approves, and the status becomes `approved`. Nobody executes a plan that isn't
    `approved`.
 4. The plan's `Execution mode` decides who executes it:
    - `multi-agent` (or absent in older plans): `implementer` writes the code and returns an
-     Implementation Report; `test-writer` then writes the new tests the *Tests* section
-     assigns to it (`implementer` writes no new tests); `architecture-reviewer` and
-     `plan-verifier` check the result; `doc-writer` marks the spec `implemented`.
+     Implementation Report; `architecture-reviewer` checks it, and its findings go back to
+     `implementer` in fix rounds; `test-writer` then writes the new tests the *Tests*
+     section assigns to it (`implementer` writes no new tests); `plan-verifier` (`final`)
+     checks the plan and every spec AC against the result; `doc-writer` marks the spec
+     `implemented`.
    - `single-agent`: the main session executes every step, writes the tests, runs the
-     checks and marks the spec `implemented` itself, with no subagents.
-5. The status becomes `done`, `partial` or `blocked`. Security review is done separately,
-   and the user runs `/pr-self-review` before any PR.
+     checks and marks the spec `implemented` itself, with no subagents. The plan-audit
+     already ran before approval; there is no plan-verifier `final`.
+5. The status becomes `done`, `partial` or `blocked`. Security review is done with the
+   built-in `/security-review` command, and the user runs `/pr-self-review` before any PR.
 
 Status values: `draft` · `approved` · `done` · `partial` · `blocked` · `superseded`.
 
@@ -39,3 +48,4 @@ Status values: `draft` · `approved` · `done` · `partial` · `blocked` · `sup
 | [2026-12-02-mcp-mentor-followups](2026-12-02-mcp-mentor-followups.md) | done | 2026-12-02 | devdigest-mcp mentor follow-ups: list_agents description, get_findings numeric start_line/end_line + all_runs (per-run findings, capped, hard char cap), package.json stub text |
 | [2026-12-02-review-engine-batching](2026-12-02-review-engine-batching.md) | done | 2026-12-02 | Review engine: map-reduce batches files into ≤800-line chunks with 3-way bounded parallelism (chunk-order reduce), and structured calls fail fast on finish_reason=length with a strategy hint and kept spend |
 | [2026-12-02-review-runaway-output-guard](2026-12-02-review-runaway-output-guard.md) | done | 2026-12-02 | Cap review output at 32k, low reasoning on OpenRouter, record reasoning tokens, targeted retry of reasoning-runaway chunks |
+| [2026-12-03-plan-audit-and-review-order](2026-12-03-plan-audit-and-review-order.md) | done | 2026-12-03 | plan-verifier plan-audit mode (draft plans, spec-aware, no commands) + spec-aware final; multi-agent order implementer → architecture-reviewer (+fix rounds) → test-writer → plan-verifier final → doc-writer; caps of 2 per checker |
