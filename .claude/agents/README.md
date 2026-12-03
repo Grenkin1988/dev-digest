@@ -15,10 +15,12 @@ update this table in the same change.
 | [test-writer](test-writer.md) | Writes the new tests and fixtures that a plan assigns to it (or an explicit file list), runs them, leaves a real bug as a red test | `sonnet` | Read, Grep, Glob, Edit, Write, Bash (allow/deny list by rule), Skill | Agent, WebSearch, WebFetch, NotebookEdit | typescript-expert | 80 |
 | [architecture-reviewer](architecture-reviewer.md) | Read-only architecture review of a diff: onion rings, frontend placement, do-not-touch paths, ESM and alias rules. Runs `pnpm lint` first as evidence | `opus` | Read, Grep, Glob, Bash (hook-guarded) | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch, Skill | onion-architecture, frontend-architecture | 30 |
 | [plan-verifier](plan-verifier.md) | Read-only check that an approved plan was delivered: a traceability matrix of every plan item against the real diff and command output | `opus` | Read, Grep, Glob, Bash (hook-guarded) | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch, Skill | — | 40 |
-| [doc-writer](doc-writer.md) | Writes package docs and specs (with Mermaid diagrams) from a plan and/or named sources, plus the index row; proposes an ADR location but never creates one | `sonnet` | Read, Grep, Glob, Edit, Write, Bash | Agent, WebSearch, WebFetch, NotebookEdit, Skill | mermaid-diagram | 40 |
+| [spec-creator](spec-creator.md) | Writes one SDD feature spec (`SPEC-NN`, EARS acceptance criteria) in two passes: design analysis and questions first, then the spec with `[NEEDS CLARIFICATION]` for every unanswered point | `opus` | Read, Grep, Glob, Edit, Write, Bash (read-only by rule) | Agent, WebSearch, WebFetch, NotebookEdit, Skill | — | 40 |
+| [doc-writer](doc-writer.md) | Writes package docs (with Mermaid diagrams) from a plan and/or named sources, plus the index row; marks an existing feature spec `implemented` with AC-to-code references; proposes an ADR location but never creates one | `sonnet` | Read, Grep, Glob, Edit, Write, Bash | Agent, WebSearch, WebFetch, NotebookEdit, Skill | mermaid-diagram | 40 |
 
 "By rule" means the prompt restricts it and nothing technical enforces it. That still
-holds for researcher, planner, implementer and test-writer. The two read-only reviewers,
+holds for researcher, planner, implementer, test-writer and spec-creator (its "write only
+`<pkg>/specs/`" limit is a prompt rule; no hook enforces it). The two read-only reviewers,
 architecture-reviewer and plan-verifier, are hook-guarded: each has a frontmatter
 `PreToolUse` hook on `Bash` that runs `.claude/hooks/readonly-bash.mjs`, which blocks any
 command that is not on a read-only allowlist. It tokenizes the command like bash (so a
@@ -47,14 +49,21 @@ with a separate agent, and the user runs `/pr-self-review`, which only the user 
 | test-writer | Plan path (`approved` or `done`): it writes the plan's *Tests* items owned by test-writer, **or** an explicit file list plus behaviours to pin; optional Implementation Report | A **Test Report**: Status, Target, Tests written, Skill coverage, Runs, Suspected production defects, Not covered, Insight candidates | only test files and fixtures (`client/src/**/*.test.{ts,tsx}`, `client/src/test/**`, `server/test/**`, `reviewer-core/test/**`, `*.test.ts` under `src`) |
 | architecture-reviewer | Diff base (default `main`) or an explicit file list; optional plan path for intent | An **Architecture Review**: Scope reviewed, Tool evidence, Findings (with `file:line`), Checked and clean, Not checked | nothing |
 | plan-verifier | Plan path in `docs/plans/`; optional Implementation Report, Test Report, extra requirements and diff base | A **Plan Verification Report**: Plan, Inputs, Verdict, Traceability matrix, Commands run, Not verifiable, Out-of-plan observations | nothing |
-| doc-writer | Plan path and/or named source paths, plus the target package(s) | A **Documentation Report**: Status, Docs written, Index rows added, Diagrams, Implemented vs Planned, Open questions, Insight candidates | only `client\|server\|reviewer-core\|e2e/docs/**`, `client\|server\|reviewer-core/specs/*.md`, and the index row in that folder's `README.md` |
+| doc-writer | Plan path and/or named source paths, plus the target package(s) | A **Documentation Report**: Status, Docs written, Index rows added, Diagrams, Implemented vs Planned, Open questions, Insight candidates | only `client\|server\|reviewer-core\|e2e/docs/**`, the Status line and *Implementation* section of an existing `<pkg>/specs/SPEC-NN-*.md`, and the index row in that folder's `README.md` |
+| spec-creator | Feature description, mode (`analysis` or `write`), optional design paths (mockups/screenshots) and target package; in `write` mode, the user's answers to the pass-1 ids | Pass 1: a **Design Analysis** (module data flow, gaps G*, corner cases E*, UX proposals UX*, questions Q* in six categories), no files. Pass 2: a **Spec Report** (spec path, index row, traceability of every id, open questions) | pass 2 only: one `client\|server\|reviewer-core/specs/SPEC-NN-<slug>.md` (`draft`) and its index row; optionally one `Superseded by` line in an old spec |
 
 ## Flow
 
 ```
-change request
+feature request
    │
    ▼
+spec-creator pass 1 (opus, writes nothing) ──► Design Analysis + questions ──► main session asks the user
+   │
+   ▼
+spec-creator pass 2 (opus, writes <pkg>/specs only) ──► SPEC-NN (draft) ──► user approves → approved
+   │
+   ▼  change request = the approved spec
 planner (opus, read-only) ──► Development Plan ──► main session saves docs/plans/YYYY-MM-DD-<slug>.md (draft)
                                                         │ user approves → approved
                                                         ▼
@@ -70,13 +79,13 @@ planner (opus, read-only) ──► Development Plan ──► main session save
                               └─────────────────────────┬─────────────────────────┘
                                    gaps? → main session re-runs implementer / test-writer
                                                         ▼
-                                  doc-writer (sonnet, writes docs/specs only) ──► Documentation Report
+                                  doc-writer (sonnet, docs + marks spec implemented) ──► Documentation Report
                                                         │
                                                         ▼
                                            user runs /pr-self-review → gh pr create
 
 researcher: called at any point for one concrete question
-No agent calls another (Agent denied in all seven); the main session passes file paths between them.
+No agent calls another (Agent denied in all eight); the main session passes file paths between them.
 ```
 
 ## Shared conventions
@@ -87,7 +96,7 @@ No agent calls another (Agent denied in all seven); the main session passes file
   `.claude/skills/pr-self-review/references/skill-routing.md` (the PR gate's routing), and
   both list `.claude/skills/*/SKILL.md` at run time, so new skills are picked up. If you
   add a skill, add a row to that Catalog as well.
-- **No nesting.** None of these agents can spawn subagents. `Agent` is denied in all seven.
+- **No nesting.** None of these agents can spawn subagents. `Agent` is denied in all eight.
 - **Read-only agents are hook-guarded.** architecture-reviewer and plan-verifier carry a
   `PreToolUse` hook on `Bash` (`.claude/hooks/readonly-bash.mjs`, tested by
   `readonly-bash.test.mjs`). Hooks only run when the project folder is trusted in Claude
@@ -130,6 +139,7 @@ rules come from `AGENTS.md`, the package `INSIGHTS.md` files and the PR gate.
 | Docs-as-code | [Write the Docs: docs as code](https://www.writethedocs.org/guide/docs-as-code/) | Index row in the same change (doc-writer) |
 | Project style wins | [Google developer documentation style guide](https://developers.google.com/style) | doc-writer |
 | Diagram levels | [C4 model](https://c4model.com) | doc-writer diagrams |
+| EARS requirement patterns | Mavin, Wilkinson, Harwood, Novak: *Easy Approach to Requirements Syntax*, IEEE RE'09 (via the course material; not re-checked by researcher) | spec-creator acceptance criteria |
 | ADR format | [Cognitect: documenting architecture decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions), [adr.github.io](https://adr.github.io) | doc-writer ADR proposal (never created) |
 
 Unverified: there is no primary source for "don't weaken assertions"; Conventional Comments
