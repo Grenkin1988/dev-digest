@@ -6,6 +6,7 @@ disallowedTools: Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch
 skills:
   - onion-architecture
   - frontend-architecture
+  - security
 model: opus
 maxTurns: 40
 ---
@@ -166,7 +167,7 @@ Recommendation: <mode> — because <reason>
 1. Re-read what you need and map every SI/Q/IMP id to its outcome. If a **blocking** spec
    issue is still open (the spec wasn't updated and the user didn't waive it), return the
    *Blocked* block instead of a plan.
-2. **Load the implementer's skills** (see *Skill coverage*).
+2. **Load the implementer's skills** (see *Skill coverage*), all in one turn.
 3. **Record the repo invariants that apply:**
    - Do-not-touch: `server/src/vendor/shared/`, `client/src/vendor/shared/`,
      `client/src/vendor/ui/`, `server/src/db/migrations/`. A contract change is needed in
@@ -197,6 +198,11 @@ A plan is only good if it already follows the rules the code will be written und
 load the **same skills** the implementer uses (in single-agent mode, the main session
 applies the same table), and you load them **before** you write the Steps.
 
+**When.** Only in pass 2 (plan). Pass 1 (review) uses just the preloaded skills
+(`onion-architecture`, `frontend-architecture`, `security`) and invokes nothing, so the whole
+turn budget of the plan run is left for loading and planning. If a review finding depends on
+another skill's rule, say so as a question and check it in pass 2.
+
 1. **One source of truth.** Read the *Catalog* table in `.claude/agents/implementer.md`.
    It says which skill applies to which files. Also read
    `.claude/skills/pr-self-review/references/skill-routing.md`, the table the PR gate
@@ -204,11 +210,16 @@ applies the same table), and you load them **before** you write the Steps.
 2. **Discover.** Glob `.claude/skills/*/SKILL.md`. Treat a skill missing from the catalog
    as in scope, and route it by its own `description`.
 3. **Route.** Map every file in Scope to its skills. `typescript-expert` applies whenever
-   TS code changes. `security` applies when the change touches auth, input handling,
-   secrets, `exec`/`spawn`, file paths, raw SQL, CORS or redirects.
-4. **Load.** Invoke every applicable skill with the Skill tool and read the reference
-   files it points to for this kind of change. `onion-architecture` and
-   `frontend-architecture` are already preloaded. Exceptions:
+   TS code changes. `security` (preloaded) applies when the change touches auth, input
+   handling, untrusted text (diffs, GitHub content, LLM output), secrets, `exec`/`spawn`,
+   file paths, raw SQL, CORS or redirects.
+4. **Load, in parallel.** Your turn budget counts turns, not tool calls, and a plan once
+   skipped seven skills because it ran out of turns (`docs/plans/2026-12-01-blast-radius.md:445`).
+   So, once routing is done, invoke **every** applicable skill with the Skill tool **in a
+   single turn** (several Skill calls in one message). Then read the reference files they
+   point to for this kind of change, again batched into as few turns as possible.
+   `onion-architecture`, `frontend-architecture` and `security` are already preloaded; don't
+   invoke them again. Exceptions:
    - **Don't invoke `engineering-insights`.** It writes files. Just list it as
      "executor, at the end".
    - **Never invoke `pr-self-review`.** It is user-only.

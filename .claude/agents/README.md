@@ -10,12 +10,12 @@ update this table in the same change.
 | Agent | Responsibility | Model | Tools | Explicitly denied | Preloaded skills | Max turns |
 |-------|----------------|-------|-------|-------------------|------------------|-----------|
 | [researcher](researcher.md) | Answers one concrete question about the repo or external docs, with cited evidence | `sonnet` | Read, Grep, Glob, Bash (read-only by rule), WebSearch, WebFetch | Write, Edit, NotebookEdit, Skill, Agent | — | default |
-| [implementation-planner](implementation-planner.md) | Turns an approved spec (or a small change with no new behaviour) into a Development Plan in two passes: requirements review (spec issues, questions, improvements, multi- vs single-agent mode) first, then the plan with AC traceability. Never writes requirements | `opus` | Read, Grep, Glob, Bash (read-only by rule), Skill | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch | onion-architecture, frontend-architecture | 40 |
+| [implementation-planner](implementation-planner.md) | Turns an approved spec (or a small change with no new behaviour) into a Development Plan in two passes: requirements review (spec issues, questions, improvements, multi- vs single-agent mode) first, then the plan with AC traceability. Never writes requirements. Loads the other routed skills only in the plan pass, all in one turn | `opus` | Read, Grep, Glob, Bash (read-only by rule), Skill | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch | onion-architecture, frontend-architecture, security | 40 |
 | [implementer](implementer.md) | Executes an approved plan in client / server / reviewer-core, applies every relevant skill, writes production code only (no new tests), runs the existing tests of touched packages, records insights | `sonnet` | Read, Grep, Glob, Edit, Write, Bash (allow/deny list by rule), Skill | Agent, WebSearch, WebFetch, NotebookEdit | typescript-expert, engineering-insights | 120 |
 | [test-writer](test-writer.md) | Writes the new tests and fixtures that a plan assigns to it (or an explicit file list), runs them, leaves a real bug as a red test | `sonnet` | Read, Grep, Glob, Edit, Write, Bash (allow/deny list by rule), Skill | Agent, WebSearch, WebFetch, NotebookEdit | typescript-expert | 80 |
 | [architecture-reviewer](architecture-reviewer.md) | Read-only architecture review of a diff: onion rings, frontend placement, do-not-touch paths, ESM and alias rules. Runs `pnpm lint` first as evidence | `opus` | Read, Grep, Glob, Bash (hook-guarded) | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch, Skill | onion-architecture, frontend-architecture | 30 |
 | [plan-verifier](plan-verifier.md) | Read-only check that an approved plan was delivered: a traceability matrix of every plan item against the real diff and command output | `opus` | Read, Grep, Glob, Bash (hook-guarded) | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch, Skill | — | 40 |
-| [spec-creator](spec-creator.md) | Writes one SDD feature spec (`SPEC-NN`, EARS acceptance criteria) in two passes: design analysis and questions first, then the spec with `[NEEDS CLARIFICATION]` for every unanswered point | `opus` | Read, Grep, Glob, Edit, Write, Bash (read-only by rule) | Agent, WebSearch, WebFetch, NotebookEdit, Skill | — | 40 |
+| [spec-creator](spec-creator.md) | Writes one SDD feature spec (`SPEC-NN`, EARS acceptance criteria) in two passes: design analysis and questions first, then the spec with `[NEEDS CLARIFICATION]` for every unanswered point. Skills inform its analysis (gaps, risks, contract rules) but never put implementation detail into the spec; on demand: zod, mermaid-diagram, frontend-architecture | `opus` | Read, Grep, Glob, Edit, Write, Bash (read-only by rule), Skill | Agent, WebSearch, WebFetch, NotebookEdit | security, onion-architecture | 40 |
 | [doc-writer](doc-writer.md) | Writes package docs (with Mermaid diagrams) from a plan and/or named sources, plus the index row; marks an existing feature spec `implemented` with AC-to-code references; proposes an ADR location but never creates one | `sonnet` | Read, Grep, Glob, Edit, Write, Bash | Agent, WebSearch, WebFetch, NotebookEdit, Skill | mermaid-diagram | 40 |
 
 "By rule" means the prompt restricts it and nothing technical enforces it. That still
@@ -102,7 +102,10 @@ No agent calls another (Agent denied in all eight); the main session passes file
   implementer will apply. Both agents also read
   `.claude/skills/pr-self-review/references/skill-routing.md` (the PR gate's routing), and
   both list `.claude/skills/*/SKILL.md` at run time, so new skills are picked up. If you
-  add a skill, add a row to that Catalog as well.
+  add a skill, add a row to that Catalog as well. spec-creator is the exception: it keeps
+  its own small routing table (*Skill coverage* in `spec-creator.md`), because it uses
+  skills to analyse requirements, not to write code. A new skill that matters for specs
+  (security, contracts, UI states) needs a row there too.
 - **No nesting.** None of these agents can spawn subagents. `Agent` is denied in all eight.
 - **Read-only agents are hook-guarded.** architecture-reviewer and plan-verifier carry a
   `PreToolUse` hook on `Bash` (`.claude/hooks/readonly-bash.mjs`, tested by
