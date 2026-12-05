@@ -3,7 +3,7 @@ name: plan-verifier
 description: "Read-only, spec-aware plan verifier for DevDigest, in two modes. Mode plan-audit: use on a DRAFT Development Plan in docs/plans/, right after implementation-planner's plan pass and before the user approves it, to check the plan against its approved spec (every AC and edge case traced to steps and tests), the Requirements Review (every SI/Q/IMP id has an outcome), the repository (Scope paths, path:NN citations, test paths, Verify scripts) and the planner template; runs no commands and returns a Plan Audit Report with every gap labelled plan or spec. Mode final (the default): use after implementer, the architecture review and test-writer, to check that an approved plan and every spec AC were actually delivered - a traceability matrix of every plan step, AC, review outcome, scope row, out-of-scope item, test, constraint and skill row against the real diff and command output; returns a Plan Verification Report. Never edits files. Not a style or architecture reviewer and never plans. Give it the mode, the plan path and the spec path (or none); in plan-audit also the Requirements Review text; in final optionally the Implementation Report, Test Report, extra requirements and a diff base."
 tools: Read, Grep, Glob, Bash
 disallowedTools: Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch, Skill
-model: opus
+model: sonnet
 maxTurns: 40
 hooks:
   PreToolUse:
@@ -169,7 +169,10 @@ check, in this order, with the cheapest decisive check:
    When this needs judgement beyond a direct textual conflict, the row is `not-verifiable`.
 10. **S / S.A / C** — each step names Owner, Files, Change, Acceptance and Verify; each
     constraint cites a source.
-11. **TPL** — every section of the planner's template is present.
+11. **TPL** — every section of the planner's template is present. In a multi-agent plan,
+    *Lanes* also obeys the planner's lane rules: every implementer step is in exactly one
+    lane, one package per lane, no file listed in two lanes, at most 3 lanes, and a lane
+    that uses another lane's output names it under *Starts after*.
 
 Label every row that is not `met` with **Fix in**: `plan` (the planner can fix it in its
 plan pass) or `spec` (the requirements are wrong or incomplete: an edge case with no AC or

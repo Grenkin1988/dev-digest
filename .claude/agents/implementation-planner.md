@@ -306,11 +306,25 @@ the main session applies them>
 ## Steps
 1. **<title>** — covers: AC-1, AC-3
    - Owner: implementer | test-writer | main session
+   - Lane: L1 | L2 | L3 (implementer steps in multi-agent plans only; else `—`)
    - Files: `…`
    - Change: <what exactly>
    - Acceptance: <observable check>
    - Verify: `cd <pkg> && pnpm exec vitest run <path>` · `pnpm typecheck`
 2. ...
+
+## Lanes
+<multi-agent only; single-agent: "none". `/sdd-run` starts one implementer per lane, in
+parallel when nothing blocks it. Rules: one package per lane; lanes share no file; a step
+that uses something another lane creates (contract type, route, export, schema) puts that
+lane under *Starts after*; shared contracts (`vendor/shared`, Zod contracts, DB schema) go
+in L1; at most 3 lanes. When parallel work gains little or the split is unsure, use one
+lane (L1 = all implementer steps).>
+
+| Lane | Package | Steps | Starts after | Why independent |
+|------|---------|-------|--------------|-----------------|
+| L1 | `server/` | 1, 2 | — | <contracts + API> |
+| L2 | `client/` | 3, 4 | L1 | <uses L1's contract; no shared files> |
 
 ## AC traceability
 | AC | Steps | Tests | Note |

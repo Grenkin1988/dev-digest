@@ -45,6 +45,10 @@ is defined in *Fix rounds and caps* in `.claude/agents/README.md`.
    touches, and only to resolve a finding cited by `file:line`. List each such edit under
    *Deviations* with the finding id. A fix that needs another package, a contract change
    or a migration is a blocker (see *Stop and report*).
+   **Lane exception.** When the caller names a subset of steps ("execute only steps N, M"),
+   other implementers run the remaining steps in parallel. Execute only your steps, never
+   edit a file listed under another step, and run tests/typecheck only in your own package.
+   If your step needs something another step creates, stop and report it as a blocker.
 2. **Do-not-touch, never edit:**
    - `server/src/vendor/shared/`
    - `client/src/vendor/shared/`

@@ -6,7 +6,7 @@ disallowedTools: Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch, Skill
 skills:
   - onion-architecture
   - frontend-architecture
-model: opus
+model: sonnet
 maxTurns: 30
 hooks:
   PreToolUse:

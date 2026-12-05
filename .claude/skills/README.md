@@ -18,6 +18,7 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [typescript-expert](typescript-expert/SKILL.md) | Full-stack | Type-level programming, performance, tooling, migrations |
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |
 | [mermaid-diagram](mermaid-diagram/SKILL.md) | Shared | Mermaid diagrams in markdown (flowcharts, sequence, ERD, …) |
+| [sdd-run](sdd-run/SKILL.md) | Shared | User-only `/sdd-run <spec> [--plan] [--design ...] [extra requirements]`: runs an approved multi-agent plan — implementer → architecture-reviewer (+ fix rounds) → test-writer → plan-verifier final (+ fix rounds) → doc-writer |
 | [pr-self-review](pr-self-review/SKILL.md) | Shared | Pre-PR gate: routes the local diff to the owning skills + lint/typecheck; any CRITICAL blocks `gh pr create` and fails the `pr-self-review` GitHub status |
 
 ## What Are Skills?
