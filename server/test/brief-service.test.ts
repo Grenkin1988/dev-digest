@@ -57,7 +57,7 @@ describe('BriefService.generate: happy path (AC-2, AC-3, AC-4, AC-22, AC-25)', (
 
     const calls = structuredCalls(h.llm);
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.req).toMatchObject({ model: 'acme/model-x', maxRetries: 0, maxTokens: 2000, schemaName: 'BriefModelOutput' });
+    expect(calls[0]!.req).toMatchObject({ model: 'acme/model-x', maxRetries: 0, maxTokens: 8000, schemaName: 'BriefModelOutput' });
 
     expect(res.stale).toBe(false);
     expect(res.current_head_sha).toBe(HEAD);
