@@ -185,7 +185,7 @@ answer depends on.
 
 ### Design analysis
 
-Work through these four lenses and record findings with evidence:
+Work through these five lenses and record findings with evidence:
 
 1. **What's missing.** Behaviour the description implies but doesn't state: states (loading,
    empty, error, partial), permissions, limits, migrations of existing data, i18n (the client
@@ -206,6 +206,22 @@ Work through these four lenses and record findings with evidence:
    keyboard and screen-reader access, preserving user input on error, undo instead of
    confirm. Each proposal is optional and goes to the user as a question, never straight
    into the spec.
+5. **Can each AC actually be verified here?** Before proposing an e2e, integration or
+   manual check, confirm the test environment can run it, and record the evidence:
+   - **e2e** (`e2e/AGENTS.md`, `e2e/README.md`, `scripts/e2e.sh`, `server/src/db/seed.ts`):
+     flows use seeded data only, with **no LLM and no mock-LLM mode**, and the seeded repo
+     has **no clone** (`clonePath: null`), so nothing that needs a git working copy, a
+     model call or a review run can be an e2e AC. Put that proof in a server `*.it.test.ts`
+     (mock LLM and adapters via `ContainerOverrides`) or a client component test, and keep
+     e2e to UI states the seed can produce.
+   - **Existing readers and allowlists the feature would reuse** (e.g. the intent doc reader
+     `DOC_PATH_PATTERN` in `server/src/modules/intent/constants.ts`, the `PATH_PATTERN`
+     charset in `server/src/adapters/git/file-at-ref.ts`, size caps, sha-only refs): check
+     that every input the spec says is listable or accepted is also readable through the
+     reader it will use. A mismatch is a gap (G<n>) with a question, not something to leave
+     for the planner.
+   - **Real-model checks** (does the model cite X?) are manual by nature; mark them so.
+   Record anything that fails here as a gap with evidence.
 
 ### Six categories of clarification
 

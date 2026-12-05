@@ -32,10 +32,37 @@ Print one line: spec, plan, designs, extra requirements (short), then start.
 
 Give every agent: plan path, spec path, designs, extra requirements. Keep each report.
 
+**Lean briefs (save re-reads).** Spec and plan are large and every agent would otherwise
+read both in full. In each brief name exactly what the agent needs, and tell it to read
+only that:
+- implementer: its step numbers, the AC ids those steps `cover`, and the plan sections
+  *Constraints*, *Skills for implementer* and the *Tests* rows owned by implementer. "Read
+  the spec only for these AC ids; open other sections only if one of them is unclear."
+- test-writer: the *Tests* rows it owns and the AC ids they pin.
+- architecture-reviewer: the diff (file list) and the plan's *Constraints*; it never needs
+  the spec.
+- doc-writer: the *Scope* and *AC traceability* sections, plus the reports.
+- plan-verifier `final` is the exception: it reads both in full by design.
+Pass reports as one condensed file in the scratchpad (not pasted inline), and tell the
+agent what changed since that file was written.
+
+**Steps owned by `user` or `main session`** (see *Who may own a step*,
+`.claude/agents/README.md`) are not given to a subagent:
+- `user` (dependency install, `db:migrate`, a do-not-touch gate confirmation): stop, show
+  the exact command or diff, wait for the user, verify the result (e.g. the package
+  resolves), then continue.
+- `main session` (e2e flows, `docs/agent-prompts/**`, package README prose,
+  `.env.example`): the main session writes them itself at the point the plan places them,
+  runs the step's *Verify*, and reports it like any other step. This is the only code or
+  docs the main session writes.
+If an older plan assigns such work to a subagent that its *Hard rules* forbid, do it the
+same way and say so — do not send the subagent and wait for it to bounce.
+
 | # | Agent | Input on top of the common one | Next |
 |---|-------|--------------------------------|------|
 | 1 | `implementer` (one, or parallel lanes, see below) | — | any Status `blocked` → stop, show the report |
-| 2 | `architecture-reviewer` | diff base `main` | any blocking finding → **2a**, else 3 |
+| 2 | `architecture-reviewer` | diff base: the commit the run started from (usually `HEAD` before the run), not `main` when the branch carries unrelated commits | any blocking finding → **2a**; any non-blocking finding → **2b**; else 3 |
+| 2b | **ask the user** (no agent) | the non-blocking findings, each marked whether it changes a component API, contract, prop or exported helper that tests will target | user picks "fix now" (→ 2a with those ids) or "leave open" (→ 3, list them in the final summary). Always decide **before** step 3, so test-writer never writes tests against an API about to change |
 | 2a | `implementer` (fix round) | the Architecture Review | then `architecture-reviewer` on the fix diff only (file list from the fix report); repeat |
 | 3 | `test-writer` | Implementation Report | red test under *Suspected production defects* → treat as a code gap in 4a |
 | 4 | `plan-verifier` mode `final` | Implementation + Test Reports, extra requirements | gaps → **4a**, else 5 |
@@ -57,7 +84,8 @@ all Implementation Reports; architecture-reviewer reviews the whole diff once. F
 **Caps**: 2 fix rounds for 2a, 2 rounds for 4a. At a cap, or if implementer reports that a
 fix needs a re-plan (crosses a package, contract or migration change), stop and show the
 remaining findings to the user for a decision. Never loop silently, never skip a step,
-never fix code yourself.
+never fix code yourself (the only exception is a step the plan owns as `main session`,
+see above).
 
 After each step print one short progress line (step, verdict, round `n/2`).
 

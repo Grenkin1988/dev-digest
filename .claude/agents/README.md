@@ -132,6 +132,25 @@ No other agent calls another (Agent denied in the other seven); the main session
 - **Test ownership is split.** implementer writes no new tests and runs the existing
   ones. test-writer writes the new tests. A failing test outside the plan's named
   behaviour changes is reported, never edited or weakened.
+- **Who may own a step.** This is the one definition; implementation-planner assigns
+  owners from it and plan-verifier (`plan-audit`) checks them against it. An owner must be
+  allowed to do the work under its own *Hard rules*; otherwise the work bounces back to the
+  user mid-run (SPEC-01 run: `pnpm add`, the e2e flow and `docs/agent-prompts/` all did).
+
+  | Work | Owner | Why not the others |
+  |------|-------|--------------------|
+  | Production code in `server/src`, `client/src`, `reviewer-core/src` (incl. `adapters/mocks.ts`, i18n messages) | implementer | test-writer and doc-writer may not write `src` |
+  | New tests, fixtures, test helpers (`**/test/**`, `*.test.ts(x)`, `client/src/test/**`) | test-writer | implementer writes no new tests |
+  | e2e flows `e2e/specs/*.flow.json` (+ their `e2e/specs/README.md` row) | main session | test-writer, implementer and doc-writer are all barred from `e2e/specs/*` |
+  | Package docs `<pkg>/docs/**`, spec `Status: implemented` + AC map | doc-writer | — |
+  | `docs/agent-prompts/**`, package `README.md` prose, `.env.example`, `AGENTS.md` | main session | doc-writer may not write them; implementer may only if the plan lists the file in Scope |
+  | Dependencies (`pnpm add/remove`, lockfiles) | user (a stop-and-confirm gate step before any lane that needs them) | every agent is barred from `pnpm add/install/remove` |
+  | `pnpm db:generate` (migration from schema) | implementer, only when a plan step names the exact command | — |
+  | `pnpm db:migrate`, `db:seed` | user | agents may not apply migrations |
+  | do-not-touch paths (`vendor/shared`, `vendor/ui`, migrations) | implementer, only inside a user-approved gate step that names the files | everyone else is barred |
+
+  A step owned by `user` or `main session` is executed by the main session in `/sdd-run`
+  (a `user` step is a stop: show the command, wait for the user).
 - **Fix rounds and caps.** This is the one definition; other files point here.
   - *plan-audit gaps labelled `plan`*: the main session re-runs implementation-planner in
     plan mode with those gaps (traced as `AUD<n>`), overwrites the same draft file, and

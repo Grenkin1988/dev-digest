@@ -206,6 +206,12 @@ Recommendation: <mode> — because <reason>
      migration step.
 4. **Write the steps for the chosen execution mode.** Every AC of the spec maps to at least
    one step and one test, or is listed as not covered with the reason.
+   **Owners must be able to do the work.** Assign every step and every Tests row an owner
+   from *Who may own a step* in `.claude/agents/README.md`, never by habit. In particular:
+   e2e flows → `main session`; `docs/agent-prompts/**`, package `README.md` prose and
+   `.env.example` → `main session`; a new or changed dependency → a separate `user` gate
+   step (exact `pnpm add -E …` command) placed **before** the first lane that imports it;
+   `db:migrate` → `user`. A step owned by `user` or `main session` gets no lane.
 5. **Plan the verification.** For each step, give the focused test command
    (`pnpm exec vitest run <path>`) and the package check (`pnpm typecheck`). At the end, the
    full `pnpm test`, `pnpm typecheck` and `pnpm lint` run in every touched package. For a
@@ -305,7 +311,7 @@ the main session applies them>
 
 ## Steps
 1. **<title>** — covers: AC-1, AC-3
-   - Owner: implementer | test-writer | main session
+   - Owner: implementer | test-writer | main session | user (per *Who may own a step*, `.claude/agents/README.md`)
    - Lane: L1 | L2 | L3 (implementer steps in multi-agent plans only; else `—`)
    - Files: `…`
    - Change: <what exactly>
@@ -338,7 +344,9 @@ Every test item has an **Owner**.
   - `implementer` — runs the existing tests; updates an existing assertion only when the
     plan names it as an intended behaviour change (say which assertion and why);
   - `test-writer` — every new test file or new test case, written after implementer and
-    the architecture fix round.
+    the architecture fix round;
+  - `main session` — new or changed e2e flows (`e2e/specs/*.flow.json` and their README
+    row): test-writer may not touch `e2e/**`.
 - single-agent mode: every item is owned by `main session`.
 
 | Owner | Path | What it pins |

@@ -124,6 +124,7 @@ Assign IDs to every checkable item. Goal and Context read give intent only and g
 | Plan Scope | `SC<n>` (one per table row) | both | `SC3` |
 | Plan Out of scope | `OOS<n>` | both | `OOS1` |
 | Plan Tests | `T<n>` (one per row; note the **Owner** column) | both | `T1` |
+| Plan owners | `OWN` (one row: every Step and Tests owner may do that work) | plan-audit | `OWN` |
 | Plan Constraints | `C<n>` | both | `C4` |
 | Plan Skills for implementer | `SK<n>` (one per row; plus one per skill folder with no row) | both | `SK2` |
 | Plan citations | `CIT` (one row: every `path:NN` in the plan resolves) | plan-audit | `CIT` |
@@ -165,6 +166,13 @@ check, in this order, with the cheapest decisive check:
 7. **T** — each Tests row has an Owner; an `(existing)` path exists; every command in a
    step's *Verify* line uses a script that exists in that package's `package.json`.
 8. **SK** — one *Skills for implementer* row per `.claude/skills/*/SKILL.md` (Glob).
+8a. **OWN** — every Step owner and Tests-row owner is allowed to do that work under the
+    table *Who may own a step* in `.claude/agents/README.md` (which mirrors each agent's
+    *Hard rules*). Check at least: an e2e flow is not owned by test-writer or implementer;
+    `docs/agent-prompts/**`, package `README.md` prose and `.env.example` are not owned by
+    doc-writer; a new dependency in Scope (`package.json`, lockfile) has its own `user`
+    gate step before the first lane that imports it; `db:migrate` is owned by `user`.
+    List each mismatch in Evidence; label it `plan`.
 9. **OOS** — no Out-of-scope item contradicts a spec Goal; no Step does Out-of-scope work.
    When this needs judgement beyond a direct textual conflict, the row is `not-verifiable`.
 10. **S / S.A / C** — each step names Owner, Files, Change, Acceptance and Verify; each
