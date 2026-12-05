@@ -11,3 +11,4 @@ Each package a spec here touches also gets a pointer row in its own `specs/READM
 
 | Spec | Status | Packages | Read when |
 |------|--------|----------|-----------|
+| [SPEC-01 Project Context Folder](SPEC-01-project-context-folder.md) | approved | client, server, reviewer-core | Attaching repo docs (specs/, docs/) to agents or skills, injecting `## Project context` into review runs, the Project Context page and doc index, or `specs_read` in the run trace |
