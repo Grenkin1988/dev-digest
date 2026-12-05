@@ -14,6 +14,7 @@ adapters are listed in [`../README.md`](../README.md).
 | `src/modules/index.ts` | Static module registry; `app.ts:188` registers each entry |
 | `src/modules/reviews/` | Review runs: `service.ts` (API-facing), `run-executor.ts` (background execution), `deps.ts` (their injected deps), `repository/*.repo.ts` (SQL), `cost.ts` (pure cost math) |
 | `src/modules/intent/` | PR intent: `routes.ts` (`GET /pulls/:id/intent`, `POST /pulls/:id/intent/derive`), `service.ts` (`get`, `derive`, `forReview`, per-PR single-flight), `repository.ts` (owns `pr_intent`), `helpers.ts` (pure caps, reference extraction, confidence, log lines), `constants.ts`, `deps.ts`, `ports.ts` (module-local port `RepoFileAtRef`) |
+| `src/modules/project-context/` | Project Context folder (SPEC-01): `routes.ts` (8 routes + the `project-context.reindex` job handler), `service.ts` (`listDocs`, `previewDoc`, attachments, `resolveForRun`, `requestReindex`), `repository.ts` (owns `agent_context_docs`, `skill_context_docs`, `doc_index_state`, doc rows of `code_chunks`), `helpers.ts` (pure path rules, packing, chunking), `index-job.ts`, `ports.ts` (module-local port `ProjectDocSource`), `constants.ts`, `deps.ts` |
 | `src/modules/pulls/` | PR import + reads: `service.ts` (sync gate, detail TTL, comments), `repository.ts` (SQL, batched upsert, transactional detail replace), `helpers.ts` (DTO mapping, severity rollup) |
 | `src/modules/smart-diff/` | Role-grouped changed files: `routes.ts` (`GET /pulls/:id/smart-diff`, no LLM), `service.ts` (`get`), `helpers.ts` (pure `classifyFile`, `buildSmartDiff`, `latestActiveFindings`), `constants.ts` (`ROLE_RULES` in evaluation order, `SMART_DIFF_ROLE_ORDER` in display order), `deps.ts` (structural `SmartDiffDeps`) |
 | `src/modules/repo-intel/` | Repo-intel facade `service.ts` over `indexer.ts`, `blast.ts`, `queries.ts`, `repo-map-reader.ts`; `disabled.ts` is the Null Object used when `REPO_INTEL_ENABLED` is off |
@@ -135,6 +136,56 @@ Caps are in `src/modules/intent/constants.ts`.
 - The live run log gets one line from `formatIntentLogLine`: provider, model, mode, confidence, source kinds, refs and counts only (`helpers.ts:469-490`). It never contains body, issue, doc or commit text.
 - The structured log carries the same metadata (`service.ts:322-340`).
 - On failure, only `safeErrorSummary` reaches the log: the first line of the message, capped at 120 chars, because provider errors can quote model output (`helpers.ts:502-507`, `service.ts:154-155`).
+
+## Project context (SPEC-01)
+
+Explanation: how repo docs reach a review prompt. Operators attach `.md` docs of a repository to an agent or a skill; a run injects them as untrusted `## Project context`.
+
+```mermaid
+flowchart LR
+  subgraph HTTP["modules/project-context"]
+    R["routes.ts<br/>list · preview · attachments · reindex"]
+    S["service.ts<br/>ProjectContextService"]
+    J["index-job.ts<br/>runReindexJob"]
+    Repo["repository.ts<br/>Drizzle"]
+  end
+  subgraph Run["modules/reviews"]
+    EX["run-executor.ts<br/>resolveProjectContext"]
+  end
+  P["ports.ts<br/>ProjectDocSource"]
+  G["adapters/git/project-docs.ts<br/>GitProjectDocSource"]
+  RC["reviewer-core<br/>reviewPullRequest(specs)"]
+  R --> S
+  S --> Repo
+  S --> P
+  P --> G
+  S -. "enqueue project-context.reindex" .-> J
+  J --> P
+  J --> Repo
+  EX -- "deps.projectContext(...)" --> S
+  EX -- "specs: {path, content}[]" --> RC
+```
+
+- **Wiring.** `ProjectContextService` is built once in the container (`src/platform/container.ts:249`) over `ProjectContextRepository`, the `ProjectDocSource` port, `AppConfig.projectContext` and the job queue. The reviews module sees it only through the structural `ReviewProjectContextResolution` (`src/modules/reviews/deps.ts:19`), bound at `container.ts:281`. The module is registered in `src/modules/index.ts:44`.
+- **Port and adapter.** `ProjectDocSource` (`ports.ts:48`) has `resolveRef`, `listTree`, `readBlobs`. `GitProjectDocSource` (`src/adapters/git/project-docs.ts:56`) reads git objects of the clone at a ref and never the working tree. It is separate from the intent module's `RepoFileAtRef`, so the intent reader is unchanged (AC-63). Tests inject `MockProjectDocSource` (`src/adapters/mocks.ts:286`) through `ContainerOverrides.projectDocs` (`container.ts:79`).
+- **Discovery rules** are pure functions in `helpers.ts`: glob match, unsafe characters, `node_modules`/`.git`/dot segments, `.md` only, regular files only, type from the nearest `specs` or `docs` folder (`helpers.ts:43-92`). The same predicate serves list, preview, save and run, so a listed path is always readable (AC-64). Docs come from `origin/<default_branch>` (`helpers.ts:99`); a missing clone or ref gives `state: 'not_available'`, not an error (`service.ts:82`).
+- **Routes** (`routes.ts`). All are workspace-scoped and answer 404 for a foreign repo, agent or skill (`service.ts:321-333`):
+
+  | Route | Does |
+  |-------|------|
+  | `GET /repos/:id/context?q=` | doc list, max 500 (`LIST_CAP`), with `used_by` counts |
+  | `GET /repos/:id/context/doc?path=` | one doc's text for preview |
+  | `GET /repos/:id/context/index` | doc-index status |
+  | `POST /repos/:id/context/reindex` | start the manual re-index, answers 202 with the status |
+  | `GET`/`PUT /agents/:id/repos/:repoId/context` | the agent's attached docs plus inherited ones / replace the ordered list |
+  | `GET`/`PUT /skills/:id/repos/:repoId/context` | the skill's attached docs / replace the ordered list |
+
+- **Saves.** A save replaces the whole list in one transaction (`repository.ts:56`, `:94`). Over 50 paths, an invalid, duplicate or too-large path gives 400 with `details.paths` (`service.ts:342`). It writes no agent or skill version (`service.ts:183`). The repo, agent and skill foreign keys cascade on delete (`src/db/schema/context.ts:136-200`).
+- **Run integration.** `ReviewRunExecutor.resolveProjectContext` (`run-executor.ts:465`) calls `deps.projectContext` with `baseRef = origin/<pull.base>` and the PR's changed files. `resolveForRun` (`service.ts:229`) lists the agent's paths, then each enabled linked skill's, first occurrence wins; reads each doc at the base; and packs them against the budget (`helpers.ts:249`). It runs outside the repo-intel gate (`run-executor.ts:214`, gate at `:193`). A failure logs one error line and the run continues (`run-executor.ts:482-484`). It makes no LLM or embedding call and starts no job.
+- **Prompt and trace.** The executor passes `specs` to `reviewPullRequest` (`run-executor.ts:241`). The trace gets `specs_read` and the optional `project_docs` list, also on a failed or cancelled run (`run-executor.ts:331-332`, `:369`).
+- **Doc index.** Refresh only (`routes.ts:73`). `requestReindex` claims a row in `doc_index_state` with a conditional upsert (`repository.ts:182`), so a second click while one runs starts nothing (`service.ts:286`). A `running` row older than `INDEX_STALE_MS` (10 min) counts as crashed (`constants.ts:19`). The job (`index-job.ts:53`) chunks each doc at headings, max 800 estimated tokens (`helpers.ts:303`), embeds when the embedder works, and replaces the repository's `docs`/`spec` rows of `code_chunks`. On failure the old chunks stay and the status shows the error. Embeddings off is a flag (`embeddings_off`), not an error. A clone, fetch or resync never starts it; runs never read the chunks.
+- **Configuration** (`src/platform/config.ts:35-46`): `PROJECT_CONTEXT_GLOB` (default `**/{specs,docs}/**/*.md`), `PROJECT_CONTEXT_BUDGET_TOKENS` (8000), `PROJECT_CONTEXT_MAX_DOC_BYTES` (102400). Read at boot; a change needs a restart. Not in `.env.example`.
+- **Token estimate** is `ceil(chars / 4)`, cached per blob id in an LRU of 2000 (`service.ts:63`, `constants.ts:28`).
 
 ## Cost aggregation
 

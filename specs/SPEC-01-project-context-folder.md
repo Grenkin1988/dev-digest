@@ -1,6 +1,6 @@
 # Spec: Project Context Folder
 Spec ID: SPEC-01
-Status: approved
+Status: implemented
 Packages: client, server, reviewer-core
 Supersedes: —
 
@@ -434,8 +434,48 @@ this one edit.
 - **Size limits:** 100 KB per doc and 8,000 estimated tokens per prompt (configurable
   defaults, AC-58), 500 listing entries, 50 attached paths (AC-59).
 
+## Implementation
+Server paths are under `server/src/`, client paths under `client/src/`.
+
+| AC | Where |
+|----|-------|
+| AC-1, AC-2, AC-3, AC-5, AC-63, AC-64, AC-65 | `server/src/modules/project-context/helpers.ts:43` (`makeDocMatcher`), `:52` (`isSafeDocPath`), `:64` (`docTypeOf`), `:74` (`isProjectDocPath`), `:81` (`selectDocs`: regular files only, so symlinks and submodules drop out). The intent reader is not used. |
+| AC-4, AC-62 | `server/src/modules/project-context/service.ts:79` (`listDocs`), `helpers.ts:127` (`listView`), `constants.ts:4` (`LIST_CAP`); route `routes.ts:46` |
+| AC-6, AC-66 | `helpers.ts:81` (`selectDocs`, `size > maxBytes`); `service.ts:113` (preview refuses); client disables the checkbox in `client/src/components/project-context/ContextDocPicker/_components/DocRow/DocRow.tsx` |
+| AC-7 | `service.ts:82` (`not_available`), `:336` (`loadTree`); `server/src/adapters/git/project-docs.ts:56` (`GitProjectDocSource`); client `components/project-context/NoRepoState.tsx` and the pickers; e2e `e2e/specs/09-agent-context-not-cloned.flow.json` |
+| AC-8 | `service.ts:321` (`requireRepo`), `:327` (`requireAgent`), `:331` (`requireSkill`) throw `NotFoundError` |
+| AC-9, AC-58 | `server/src/platform/config.ts:35-46` (`PROJECT_CONTEXT_GLOB`, `PROJECT_CONTEXT_BUDGET_TOKENS`, `PROJECT_CONTEXT_MAX_DOC_BYTES`), `:131-135`; the glob is compiled once in the `ProjectContextService` constructor (`service.ts:65`), so a change needs a restart |
+| AC-10 | `client/src/components/project-context/DocPreview/DocPreview.tsx:47` (`ReactMarkdown`, no `rehype-raw`), `DocPreview/helpers.ts:9` (`previewUrlTransform`); `client/src/vendor/ui` is not touched |
+| AC-11 | `service.ts:104-123` (`previewDoc`: 400 `invalid_doc_path`, 404, 413 `doc_too_large`, 415 `doc_not_utf8`); `DocPreview` shows the error inside the preview area |
+| AC-12, AC-14, AC-15, AC-16 | `server/src/db/schema/context.ts:136` (`agentContextDocs`), `:158` (`skillContextDocs`), cascading FKs on repo, agent or skill, and workspace; `repository.ts:56` (`replaceAgentDocs`), `:94` (`replaceSkillDocs`), each a whole-list replace in one transaction; no version bump (`service.ts:183`) |
+| AC-13, AC-59 | `service.ts:342` (`validateAttachment`), `helpers.ts:168` (`validateSave`), `:189` (`offendingPaths`); 400 with `details.paths` |
+| AC-17 to AC-20, AC-24 to AC-26 | `client/src/app/agents/[id]/_components/AgentEditor/_components/ContextTab/ContextTab.tsx`; shared `client/src/components/project-context/ContextDocPicker/ContextDocPicker.tsx` (live region `:124`) and `_components/DocRow/DocRow.tsx` (ArrowUp/ArrowDown `:65`); `components/project-context/helpers.ts:38` (`mergeAttached`); tab keys `AgentEditor/constants.ts:14`, `AgentDetailView/constants.ts:2` |
+| AC-21, AC-22, AC-23 | `ContextTab.tsx:45-48`, `:95-114` (inherited list, `effectiveTokens`, over-budget note); server `service.ts:127` (`getAgentContext`) |
+| AC-27 | `client/src/app/skills/_components/SkillEditor/_components/ContextTab/ContextTab.tsx:85` ("Serializes as"); tab key `SkillEditor/constants.ts:16` |
+| AC-28, AC-29 | `service.ts:229` (`resolveForRun`), `helpers.ts:206` (`resolveEffectiveDocs`); base ref `server/src/modules/reviews/run-executor.ts:477` (`origin/${pull.base}`) |
+| AC-30, AC-31 | `reviewer-core/src/prompt.ts:47` (`wrapUntrusted`, closing tag escaped), `:141-144`, `:166` (section after repo skeleton, before callers); `run-executor.ts:241` passes `specs`; `resolveForRun` makes no LLM or embedding call |
+| AC-32, AC-33, AC-35, AC-54 | `helpers.ts:249` (`packProjectContext`), `:282` (`formatLogLine`); `service.ts:257-268` (per-doc outcomes) |
+| AC-34 | `run-executor.ts:465-485` (`resolveProjectContext`, one `runLog.error`) |
+| AC-36, AC-38, AC-39 | `server/src/vendor/shared/contracts/trace.ts:75` (`ProjectDocTrace`), `:104` (`project_docs`, optional); `run-executor.ts:331-332`, `:369`, `:539-540` (the failure/cancel trace carries them) |
+| AC-37 | `client/src/app/repos/[repoId]/pulls/[number]/_components/RunTraceDrawer/_components/SpecsRead/SpecsRead.tsx:11`; block label `TraceBody/TraceBody.tsx:80-82`, text in `client/messages/en/runs.json` |
+| AC-40, AC-41, AC-47, AC-48 | `client/src/app/repos/[repoId]/context/_components/ProjectContextView/ProjectContextView.tsx:53`, `_components/DocTree`, `_components/IndexStatusBar/IndexStatusBar.tsx`; sidebar item `client/src/vendor/ui/nav.ts:26`; "Used by" counts `repository.ts:145` (`usageCounts`) |
+| AC-42, AC-45, AC-46, AC-55 | `service.ts:286` (`requestReindex`), `repository.ts:182` (`tryStartIndex`, conditional upsert), `index-job.ts:53` (`runReindexJob`); only `routes.ts:73` starts it |
+| AC-43, AC-44 | `index-job.ts:88`, `:103` (`embedAll`; a failed or disabled embedder keeps `embedding: null` and sets `embeddings_off`) |
+| AC-49 | `resolveForRun` (`service.ts:229-272`) reads no chunks and enqueues no job |
+| AC-50 | `client/messages/en/context.json`, `agents.json`, `skills.json`, `runs.json` |
+| AC-51 | `server/test/project-context-run.it.test.ts` (mock LLM, `ContainerOverrides.projectDocs`) |
+| AC-53 | `run-executor.ts:214`, called outside the `repoIntelOn` gate (`:193`, used at `:207-208`) |
+| AC-56 | `reviewer-core/src/review/run.ts:223` (prompt parts built once with `specs`); `reviewer-core/test/run.test.ts:779` |
+| AC-57 | `helpers.ts:303` (`chunkMarkdown`), `constants.ts:10` (`CHUNK_MAX_TOKENS`) |
+| AC-60 | `e2e/specs/09-agent-context-not-cloned.flow.json`; persistence in the two client `ContextTab.test.tsx` files |
+| AC-61 | `routes.ts:84-118` (attachment GET/PUT), `service.ts:127`, `:188`; client merge `components/project-context/helpers.ts:38` |
+
+Manual checks, not automated: AC-52 (needs a real model) and drag-and-drop reordering
+(AC-19; keyboard reorder is tested).
+
 ## Open questions
-none
+- Non-blocking: the client hard-codes the 8,000-token budget (`client/src/components/project-context/constants.ts:2`), so AC-22 and AC-23 do not follow a changed `PROJECT_CONTEXT_BUDGET_TOKENS` (AC-58). The server uses the configured value. A fix needs the budget on a route response.
+- Non-blocking: the save routes validate with a local `{ paths: string[] }` schema (`server/src/modules/project-context/routes.ts:38`), so count and path errors answer 400 with `details.paths` instead of a Zod 422. `ProjectContextSave` stays in the contract but the routes don't use it.
 
 ## Revision history
 - **Revision 1:** resolved Q25–Q30. Changed AC-13, AC-35, AC-36, AC-42; added AC-53 to AC-59.

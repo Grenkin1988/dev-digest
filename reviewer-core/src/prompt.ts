@@ -50,6 +50,20 @@ export function wrapUntrusted(label: string, content: string): string {
   return `<untrusted source="${label}">\n${safe}\n</untrusted>`;
 }
 
+/** A project-context document: repo-relative path (used as the delimiter label) + body. */
+export interface ProjectContextDoc {
+  path: string;
+  content: string;
+}
+
+/**
+ * A label goes inside `source="..."`, so it must not be able to break out of the
+ * attribute or the tag: no quotes, angle brackets, backslashes or control chars.
+ */
+function isSafeLabel(label: string): boolean {
+  return label.length > 0 && label.length <= 512 && /^[^"'<>`\\\u0000-\u001f\u007f]+$/.test(label);
+}
+
 /** Cap the PR description so a huge author body can't blow the token budget. */
 const MAX_PR_DESCRIPTION_CHARS = 4000;
 
@@ -65,8 +79,8 @@ export interface PromptParts {
   skills?: string[];
   /** Relevant memory items (trusted, curated). */
   memory?: string[];
-  /** Project-context spec chunks (untrusted content). */
-  specs?: string[];
+  /** Project-context docs, path-labelled (untrusted content). */
+  specs?: ProjectContextDoc[];
   /**
    * Repo skeleton / map (T3): top-ranked symbols by signature, token-budgeted.
    * Untrusted (derived from repo code) — delimiter-wrapped. Rendered before
@@ -124,9 +138,10 @@ export function assemblePrompt(parts: PromptParts): AssembledPrompt {
     parts.memory && parts.memory.length > 0
       ? parts.memory.map((m) => `- ${m}`).join('\n')
       : undefined;
+  const safeSpecs = (parts.specs ?? []).filter((d) => isSafeLabel(d.path));
   const specsBlock =
-    parts.specs && parts.specs.length > 0
-      ? parts.specs.map((s, i) => wrapUntrusted(`spec-${i}`, s)).join('\n\n')
+    safeSpecs.length > 0
+      ? safeSpecs.map((d) => wrapUntrusted(d.path, d.content)).join('\n\n')
       : undefined;
 
   const prDescription =

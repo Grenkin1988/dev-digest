@@ -8,4 +8,4 @@ the root `specs/` and `client/`, `server/`, `reviewer-core/specs/`. A spec that 
 
 | Spec | Status | Read when |
 |------|--------|-----------|
-| [SPEC-01 Project Context Folder](../../specs/SPEC-01-project-context-folder.md) (cross-package) | approved | Agent/skill Context tabs, the Project Context page, or the trace drawer's Specs read / Project context block |
+| [SPEC-01 Project Context Folder](../../specs/SPEC-01-project-context-folder.md) (cross-package) | implemented | Agent/skill Context tabs, the Project Context page, or the trace drawer's Specs read / Project context block |

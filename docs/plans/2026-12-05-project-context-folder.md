@@ -1,6 +1,6 @@
 # Development Plan: Project Context Folder
 
-Status: approved
+Status: done
 Plan audit: ready for approval · 2026-12-05 · re-plans 1/2
 
 Spec: `specs/SPEC-01-project-context-folder.md` (approved, revision 3)

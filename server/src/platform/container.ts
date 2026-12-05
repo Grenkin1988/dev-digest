@@ -33,6 +33,10 @@ import { resolveFeatureModel } from '../modules/settings/feature-models.js';
 import { IntentRepository } from '../modules/intent/repository.js';
 import { IntentService } from '../modules/intent/service.js';
 import type { RepoFileAtRef } from '../modules/intent/ports.js';
+import { GitProjectDocSource } from '../adapters/git/project-docs.js';
+import type { ProjectDocSource } from '../modules/project-context/ports.js';
+import { ProjectContextRepository } from '../modules/project-context/repository.js';
+import { ProjectContextService } from '../modules/project-context/service.js';
 import { SmartDiffService } from '../modules/smart-diff/service.js';
 import { BlastService } from '../modules/blast/service.js';
 import { ReviewRepository } from '../modules/reviews/repository.js';
@@ -71,6 +75,10 @@ export interface ContainerOverrides {
   git?: GitClient;
   /** Read-a-file-at-a-commit port (intent module) — tests inject a hermetic double. */
   repoFiles?: RepoFileAtRef;
+  /** Project-context doc reader (git objects at a ref) — tests inject an in-memory double. */
+  projectDocs?: ProjectDocSource;
+  /** Project-context service — route tests inject one built over in-memory deps (no DB). */
+  projectContextService?: ProjectContextService;
   codeIndex?: CodeIndex;
   embedder?: Embedder;
   /** Pre-built providers by id (skip key lookup). */
@@ -98,6 +106,7 @@ export class Container {
 
   private _git?: GitClient;
   private _repoFiles?: RepoFileAtRef;
+  private _projectDocs?: ProjectDocSource;
   private _github?: GitHubClient;
   private _codeIndex?: CodeIndex;
   private _embedder?: Embedder;
@@ -125,6 +134,7 @@ export class Container {
   private _intentService?: IntentService;
   private _smartDiffService?: SmartDiffService;
   private _blastService?: BlastService;
+  private _projectContextService?: ProjectContextService;
   private _reviewService?: ReviewService;
   private _pullsService?: PullsService;
   private _settingsService?: SettingsService;
@@ -236,6 +246,28 @@ export class Container {
     }));
   }
 
+  get projectContextService(): ProjectContextService {
+    if (this.overrides.projectContextService) return this.overrides.projectContextService;
+    return (this._projectContextService ??= new ProjectContextService({
+      repo: new ProjectContextRepository(this.db),
+      docs: this.projectDocs,
+      config: this.config.projectContext,
+      jobs: this.jobs,
+      repoRef: async (ws, repoId) => {
+        const repo = await this.repoRepo.getById(ws, repoId);
+        return repo
+          ? { ref: { owner: repo.owner, name: repo.name }, defaultBranch: repo.defaultBranch }
+          : undefined;
+      },
+      agentInWorkspace: async (ws, id) => Boolean(await this.agentsRepo.getById(ws, id)),
+      skillInWorkspace: async (ws, id) => Boolean(await this.skillsRepo.getById(ws, id)),
+      enabledLinkedSkills: async (agentId) =>
+        (await this.agentsRepo.enabledLinkedSkills(agentId)).map((l) => ({ id: l.skill.id, name: l.skill.name })),
+      embedder: () => this.embedder(),
+      now: () => Date.now(),
+    }));
+  }
+
   get reviewService(): ReviewService {
     return (this._reviewService ??= new ReviewService({
       repo: this.reviewRepo,
@@ -246,6 +278,7 @@ export class Container {
       repoIntel: this.repoIntel,
       estimate: this.estimateCost,
       intent: (ws, prId) => this.intentService.forReview(ws, prId),
+      projectContext: (input) => this.projectContextService.resolveForRun(input),
     }));
   }
 
@@ -284,6 +317,13 @@ export class Container {
     if (this.overrides.repoFiles) return this.overrides.repoFiles;
     this._repoFiles ??= new GitFileAtRefReader((repo) => this.git.clonePathFor(repo));
     return this._repoFiles;
+  }
+
+  /** Reads project docs from git objects of the clone (project-context module's port). */
+  get projectDocs(): ProjectDocSource {
+    if (this.overrides.projectDocs) return this.overrides.projectDocs;
+    this._projectDocs ??= new GitProjectDocSource((repo) => this.git.clonePathFor(repo));
+    return this._projectDocs;
   }
 
   get agentsRepo(): AgentsRepository {

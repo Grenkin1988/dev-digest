@@ -1,0 +1,15 @@
+{
+  "name": "Agent Context tab shows the not-cloned state for the seeded repo",
+  "description": "SPEC-01 AC-60. Opens a seeded agent, switches to the Context tab and confirms that, for the seeded repo acme/payments-api (no clone on the e2e stack), the tab shows the 'isn't cloned or synced yet' state instead of doc rows. Attach + reload persistence is covered by the agent ContextTab component test and the server project-context-run.it test. Read-only seeded data (no model call). Assumes a freshly-seeded DB (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/agents"], "label": "load the agents page" },
+    { "cmd": ["wait", "--url", "/agents"], "label": "agents route reached" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "agents fetch settles" },
+    { "cmd": ["find", "text", "Security Reviewer", "click"], "label": "open the seeded Security Reviewer agent" },
+    { "cmd": ["wait", "--url", "tab=config"], "label": "agent editor opens on Config" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Context"], "label": "switch to the Context tab" },
+    { "cmd": ["wait", "--url", "tab=context"], "label": "Context tab is active in the URL" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "project context fetches settle" },
+    { "cmd": ["wait", "--text", "cloned or synced yet"], "label": "the not-cloned state is shown for the seeded repo (AC-7, AC-60)" }
+  ]
+}

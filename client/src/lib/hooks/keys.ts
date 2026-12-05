@@ -16,7 +16,6 @@ export const settingsKeys = {
 
 export const repoKeys = {
   all: ["repos"] as const,
-  context: (repoId: Id) => ["context", repoId] as const,
   intelState: (repoId: Id) => ["repo-intel-state", repoId] as const,
 };
 
@@ -77,4 +76,17 @@ export const skillKeys = {
 export const conventionKeys = {
   /** Saved convention candidates of one repo (Conventions page). */
   list: (repoId: Id) => ["conventions", repoId] as const,
+};
+
+export const projectContextKeys = {
+  /** Prefix of every repo's doc lists ("used by" counts live on the list). */
+  docsAll: ["project-docs"] as const,
+  /** Doc list of one repo, optionally server-filtered by `q` (picker + Project Context page). */
+  docs: (repoId: Id, q: string) => ["project-docs", repoId, q] as const,
+  preview: (repoId: Id, path: Id) => ["project-doc-preview", repoId, path] as const,
+  /** Doc-index status of one repo (Project Context page). */
+  index: (repoId: Id) => ["doc-index", repoId] as const,
+  /** Ordered docs attached to an agent / skill for one repo. */
+  agent: (agentId: Id, repoId: Id) => ["agent-context", agentId, repoId] as const,
+  skill: (skillId: Id, repoId: Id) => ["skill-context", skillId, repoId] as const,
 };

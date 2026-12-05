@@ -1,7 +1,24 @@
 /* The key VALUES are a contract between screens (one screen reads a key,
    another invalidates it). Pin them so a refactor cannot silently split a cache. */
 import { describe, it, expect } from "vitest";
-import { agentKeys, blastKeys, conventionKeys, intentKeys, pullKeys, repoKeys, reviewKeys, settingsKeys, skillKeys, smartDiffKeys } from "./keys";
+import { agentKeys, blastKeys, conventionKeys, intentKeys, projectContextKeys, pullKeys, repoKeys, reviewKeys, settingsKeys, skillKeys, smartDiffKeys } from "./keys";
+
+describe("project context keys", () => {
+  it("keep the values the picker, tabs and page share", () => {
+    expect(projectContextKeys.docsAll).toEqual(["project-docs"]);
+    expect(projectContextKeys.docs("r1", "q")).toEqual(["project-docs", "r1", "q"]);
+    expect(projectContextKeys.preview("r1", "docs/a.md")).toEqual(["project-doc-preview", "r1", "docs/a.md"]);
+    expect(projectContextKeys.index("r1")).toEqual(["doc-index", "r1"]);
+    expect(projectContextKeys.agent("a1", "r1")).toEqual(["agent-context", "a1", "r1"]);
+    expect(projectContextKeys.skill("s1", "r1")).toEqual(["skill-context", "s1", "r1"]);
+  });
+
+  it("the docs prefix reaches every per-repo, per-filter list (so a save refreshes 'used by')", () => {
+    expect(projectContextKeys.docs("r1", "x").slice(0, projectContextKeys.docsAll.length)).toEqual([
+      ...projectContextKeys.docsAll,
+    ]);
+  });
+});
 
 describe("query keys", () => {
   it("keep the values other screens and tests depend on", () => {

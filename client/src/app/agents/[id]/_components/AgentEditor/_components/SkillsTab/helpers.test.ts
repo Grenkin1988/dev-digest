@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Skill } from "@devdigest/shared";
-import { filterRows, moveItem, orderRows, toggleLink } from "./helpers";
+import { filterRows, orderRows, toggleLink } from "./helpers";
 
 const mk = (id: string, type: Skill["type"] = "rubric"): Skill => ({
   id,
@@ -26,19 +26,6 @@ describe("orderRows", () => {
   });
   it("drops links to skills that no longer exist", () => {
     expect(orderRows(all, ["gone", "b"]).map((r) => r.skill.id)).toEqual(["b", "a", "c", "d"]);
-  });
-});
-
-describe("moveItem", () => {
-  it("moves an item and never mutates the input", () => {
-    const src = ["a", "b", "c"];
-    expect(moveItem(src, 0, 2)).toEqual(["b", "c", "a"]);
-    expect(src).toEqual(["a", "b", "c"]);
-  });
-  it("clamps the target and ignores a bad source", () => {
-    expect(moveItem(["a", "b"], 1, 9)).toEqual(["a", "b"]);
-    expect(moveItem(["a", "b"], 1, -3)).toEqual(["b", "a"]);
-    expect(moveItem(["a"], 4, 0)).toEqual(["a"]);
   });
 });
 

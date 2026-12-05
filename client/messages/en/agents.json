@@ -49,10 +49,15 @@
     "tabs": {
       "config": "Config",
       "skills": "Skills",
+      "context": "Context",
       "evals": "Evals",
       "stats": "Stats",
       "ci": "CI"
     }
+  },
+  "context": {
+    "title": "Project context",
+    "attachedOf": "{attached} of {total} attached"
   },
   "config": {
     "title": "Configuration",

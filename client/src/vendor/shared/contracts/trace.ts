@@ -70,6 +70,19 @@ export const RunStats = z.object({
 });
 export type RunStats = z.infer<typeof RunStats>;
 
+/** One project-context doc considered for a run: injected, or skipped with a reason. */
+export const ProjectDocTrace = z.object({
+  path: z.string(),
+  origin: z.object({
+    kind: z.enum(['agent', 'skill']),
+    skill_name: z.string().optional(),
+  }),
+  tokens: z.number().int(),
+  status: z.enum(['injected', 'missing', 'too_large', 'not_utf8', 'invalid_path', 'over_budget']),
+  changed_in_pr: z.boolean(),
+});
+export type ProjectDocTrace = z.infer<typeof ProjectDocTrace>;
+
 /** The single-document trace stored in `run_traces.trace`. */
 export const RunTrace = z.object({
   config: z.object({
@@ -86,6 +99,8 @@ export const RunTrace = z.object({
   raw_output: z.string(),
   memory_pulled: z.array(MemoryPulled),
   specs_read: z.array(z.string()),
+  /** Per-doc project-context outcome; absent on traces stored before the feature. */
+  project_docs: z.array(ProjectDocTrace).optional(),
   log: z.array(RunLogLine),
 });
 export type RunTrace = z.infer<typeof RunTrace>;

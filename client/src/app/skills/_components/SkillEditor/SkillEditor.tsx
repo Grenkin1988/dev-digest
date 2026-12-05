@@ -9,6 +9,7 @@ import { Badge, Icon, Tabs } from "@devdigest/ui";
 import type { Skill } from "@devdigest/shared";
 import { SkillTypeBadge } from "@/components/skill-type-badge";
 import { ConfigTab } from "./_components/ConfigTab";
+import { ContextTab } from "./_components/ContextTab";
 import { PreviewTab } from "./_components/PreviewTab";
 import { StatsTab } from "./_components/StatsTab";
 import { VersionsTab } from "./_components/VersionsTab";
@@ -47,6 +48,7 @@ export function SkillEditor({
       )}
       <div style={s.body}>
         {(!skill || tab === "config") && <ConfigTab skill={skill} />}
+        {skill && tab === "context" && <ContextTab skill={skill} />}
         {skill && tab === "preview" && <PreviewTab skill={skill} />}
         {skill && tab === "stats" && <StatsTab skillId={skill.id} />}
         {skill && tab === "versions" && <VersionsTab skill={skill} />}

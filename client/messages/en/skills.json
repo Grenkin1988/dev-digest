@@ -44,6 +44,13 @@
     "community": "Community",
     "imported_url": "Imported"
   },
+  "context": {
+    "title": "Project context to use",
+    "attachedCount": "{count} attached",
+    "inheritance": "Any agent using this skill inherits these documents for this repository.",
+    "serializesAs": "Serializes as",
+    "tokens": "≈ {count, number} tokens"
+  },
   "editor": {
     "newTitle": "New skill",
     "version": "v{version}",
@@ -54,6 +61,7 @@
     },
     "tabs": {
       "config": "Config",
+      "context": "Context",
       "preview": "Preview",
       "stats": "Stats",
       "versions": "Versions"

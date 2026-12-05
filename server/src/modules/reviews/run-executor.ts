@@ -1,4 +1,4 @@
-import type { ReviewDeps, ReviewIntentResolution } from './deps.js';
+import type { ReviewDeps, ReviewIntentResolution, ReviewProjectContextResolution } from './deps.js';
 import type { Provider, Review, RunTrace, UnifiedDiff } from '@devdigest/shared';
 import { reviewPullRequest, countBlockers, StructuredOutputError } from '@devdigest/reviewer-core';
 import { RunLogger } from '../../platform/run-logger.js';
@@ -174,6 +174,9 @@ export class ReviewRunExecutor {
 
     runLog.info(`Starting review with agent "${agent.name}" (${agent.provider}/${agent.model})`);
 
+    // Declared outside the try so a failed or cancelled run still persists what was resolved (AC-38).
+    let projectContext: ReviewProjectContextResolution | undefined;
+
     try {
       // Resolve the agent's LLM provider. (container.llm throws if the provider
       // key is missing — caught below and persisted as a failed run.)
@@ -205,6 +208,11 @@ export class ReviewRunExecutor {
 
       const task = taskLine(pull) + rankNote;
 
+      // Project context: the agent's (and its enabled skills') attached docs, read at the PR
+      // base. Resolved OUTSIDE the repo-intel gate (AC-53); best-effort, so a failure is one
+      // error line and the run goes on without it (AC-34). No LLM call, no indexing.
+      projectContext = await this.resolveProjectContext(workspaceId, pull, agent, diff, runLog);
+
       // Skills: linked to this agent AND globally enabled, in link order. They
       // reach the prompt as the "## Skills / rules" section (and the trace's
       // Skills block); disabled or unlinked skills contribute nothing.
@@ -229,6 +237,8 @@ export class ReviewRunExecutor {
         ...(repoMap ? { repoMap } : {}),
         // Ordered skill blocks; omitted when the agent has none enabled.
         ...(skills.length > 0 ? { skills } : {}),
+        // Attached project docs (untrusted, path-labelled by the engine). Omitted when none.
+        ...(projectContext && projectContext.specs.length > 0 ? { specs: projectContext.specs } : {}),
         // PR author's description/body — untrusted; assemblePrompt wraps +
         // truncates it. Omitted when the PR has no body.
         ...(pull.body ? { prDescription: pull.body } : {}),
@@ -318,7 +328,8 @@ export class ReviewRunExecutor {
         })),
         raw_output: outcome.raw,
         memory_pulled: [],
-        specs_read: [],
+        specs_read: projectContext?.specs.map((s) => s.path) ?? [],
+        ...(projectContext && projectContext.trace.length > 0 ? { project_docs: projectContext.trace } : {}),
         // Persisted log = the run's FULL event buffer (incl. shared pre-work:
         // diff load + intent), not just events recorded inside this method.
         log: runLog.logFor(runId),
@@ -355,7 +366,7 @@ export class ReviewRunExecutor {
         })
         .catch(() => undefined);
       await this.repo
-        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start))
+        .saveRunTrace(runId, this.traceFromBuffer(runId, pull, agent, '0/0 passed', Date.now() - start, projectContext))
         .catch(() => undefined);
       this.deps.runBus.complete(runId);
       throw err;
@@ -447,6 +458,34 @@ export class ReviewRunExecutor {
   }
 
   /**
+   * Resolve the agent's attached project docs at `origin/<pull.base>` (the base the review
+   * diff uses; AC-29) and log the one-line summary (AC-35). Returns `undefined` when there
+   * are none or the lookup failed (one error line, the run continues; AC-34).
+   */
+  private async resolveProjectContext(
+    workspaceId: string,
+    pull: PullRow,
+    agent: AgentRow,
+    diff: UnifiedDiff,
+    runLog: RunLogger,
+  ): Promise<ReviewProjectContextResolution | undefined> {
+    try {
+      const resolution = await this.deps.projectContext({
+        workspaceId,
+        agentId: agent.id,
+        repoId: pull.repoId,
+        baseRef: `origin/${pull.base}`,
+        changedFiles: diff.files.map((f) => f.path),
+      });
+      if (resolution.logLine) runLog.info(resolution.logLine);
+      return resolution;
+    } catch (err) {
+      runLog.error(`project context: could not load (${(err as Error).message}) — continuing without`);
+      return undefined;
+    }
+  }
+
+  /**
    * T3 — a one-line "N of M changed files are in the top 5% most-depended-on"
    * note appended to the task framing, so the model prioritises hot core files.
    * Empty string when repo-intel is off / no changed file is hot.
@@ -481,6 +520,7 @@ export class ReviewRunExecutor {
     agent: AgentRow,
     grounding: string,
     durationMs = 0,
+    projectContext?: ReviewProjectContextResolution,
   ): RunTrace {
     return {
       config: {
@@ -496,7 +536,8 @@ export class ReviewRunExecutor {
       tool_calls: [],
       raw_output: '',
       memory_pulled: [],
-      specs_read: [],
+      specs_read: projectContext?.specs.map((s) => s.path) ?? [],
+      ...(projectContext && projectContext.trace.length > 0 ? { project_docs: projectContext.trace } : {}),
       log: this.deps.runBus.buffer(runId).map((e) => ({ t: e.t, kind: e.kind, msg: e.msg })),
     };
   }

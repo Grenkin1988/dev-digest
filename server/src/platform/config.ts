@@ -12,6 +12,9 @@ import { join, isAbsolute, resolve } from 'node:path';
  * that reads process.env directly (see adapters/secrets/local.ts). Listing them
  * here would be dead config that never reaches AppConfig.
  */
+/** Default search roots for project docs: markdown under any `specs/` or `docs/` folder. */
+export const DEFAULT_PROJECT_CONTEXT_GLOB = '**/{specs,docs}/**/*.md';
+
 const EnvSchema = z.object({
   DATABASE_URL: z
     .string()
@@ -26,6 +29,21 @@ const EnvSchema = z.object({
   // Note: even when on, sections only populate once the repo is indexed; an
   // unindexed repo degrades gracefully. Per-agent override: agents.repo_intel.
   REPO_INTEL_ENABLED: z.string().optional(),
+  // Project Context folder (SPEC-01). Search roots are one server-wide glob; the
+  // token budget and per-doc byte cap bound what a review run injects. An empty
+  // value (as shipped in `.env`) falls through to the default.
+  PROJECT_CONTEXT_GLOB: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.string().min(1).default(DEFAULT_PROJECT_CONTEXT_GLOB),
+  ),
+  PROJECT_CONTEXT_BUDGET_TOKENS: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().positive().default(8000),
+  ),
+  PROJECT_CONTEXT_MAX_DOC_BYTES: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number().int().positive().default(102_400),
+  ),
   API_PORT: z.coerce.number().int().default(3001),
   // S2 (security hardening) — the API has no authentication, so it
   // binds to loopback by default. Binding anything wider (e.g. 0.0.0.0 inside
@@ -75,6 +93,12 @@ export type AppConfig = {
    * EXACTLY like the ripgrep-only baseline.
    */
   repoIntelEnabled: boolean;
+  /** Project Context folder: search roots, per-run token budget, per-doc byte cap. */
+  projectContext: {
+    searchGlob: string;
+    budgetTokens: number;
+    maxDocBytes: number;
+  };
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -104,5 +128,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     webOrigin: `http://localhost:${parsed.WEB_PORT}`,
     embeddingsEnabled: parsed.EMBEDDINGS_ENABLED === 'true',
     repoIntelEnabled: parsed.REPO_INTEL_ENABLED !== 'false',
+    projectContext: {
+      searchGlob: parsed.PROJECT_CONTEXT_GLOB,
+      budgetTokens: parsed.PROJECT_CONTEXT_BUDGET_TOKENS,
+      maxDocBytes: parsed.PROJECT_CONTEXT_MAX_DOC_BYTES,
+    },
   };
 }

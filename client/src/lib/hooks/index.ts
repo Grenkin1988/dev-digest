@@ -14,8 +14,6 @@ export {
   usePulls,
   usePullDetail,
   usePullByNumber,
-  useContextFiles,
-  useReindexContext,
 } from "./core";
 export {
   useAgents,
@@ -76,4 +74,14 @@ export {
 } from "./conventions";
 export { usePrIntent, useDeriveIntent } from "./intent";
 export { useBlastRadius, type BlastView, type BlastDegradedReason } from "./blast";
-export { settingsKeys, conventionKeys, intentKeys, blastKeys, repoKeys, pullKeys, reviewKeys, agentKeys, skillKeys } from "./keys";
+export {
+  useProjectDocs,
+  useDocPreview,
+  useAgentContext,
+  useSaveAgentContext,
+  useSkillContext,
+  useSaveSkillContext,
+  useDocIndexStatus,
+  useReindexDocs,
+} from "./project-context";
+export { projectContextKeys, settingsKeys, conventionKeys, intentKeys, blastKeys, repoKeys, pullKeys, reviewKeys, agentKeys, skillKeys } from "./keys";
