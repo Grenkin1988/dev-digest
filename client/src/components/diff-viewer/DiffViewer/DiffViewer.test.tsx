@@ -1,9 +1,10 @@
-import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
+import { render, screen, cleanup, fireEvent, within, act } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord, PrFile, SmartDiffGroup } from "@devdigest/shared";
 import prReview from "../../../../messages/en/prReview.json";
 import shell from "../../../../messages/en/shell.json";
+import brief from "../../../../messages/en/brief.json";
 import { DiffViewer } from "./DiffViewer";
 import type { DiffFindingApi } from "../smart-diff";
 
@@ -52,7 +53,7 @@ function api(findings: FindingRecord[], over: Partial<DiffFindingApi> = {}): Dif
 
 function renderViewer(ui: React.ReactElement) {
   return render(
-    <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
+    <NextIntlClientProvider locale="en" messages={{ prReview, shell, brief }}>
       {ui}
     </NextIntlClientProvider>,
   );
@@ -217,5 +218,98 @@ describe("DiffViewer flat (no groups)", () => {
     );
     expect(screen.getByText("1 finding on files not shown in this diff")).toBeInTheDocument();
     expect(screen.getByText("Off the list")).toBeInTheDocument();
+  });
+});
+
+describe("DiffViewer deep-link target (AC-44, AC-45, AC-46)", () => {
+  // jsdom has no scrollIntoView (FileCard calls it optionally): stub it to assert on it.
+  const scrollIntoView = vi.fn();
+  const BIG_DOCS: PrFile = {
+    path: "docs/big.md",
+    // more than AUTO_EXPAND_MAX_LINES changes, so the card starts collapsed
+    additions: 500,
+    deletions: 0,
+    patch: "@@ -1 +1,3 @@\n a\n+second\n+third",
+  };
+  const FILES_WITH_BIG: PrFile[] = [FILES[0]!, BIG_DOCS, FILES[3]!];
+  const GROUPS_WITH_BIG: SmartDiffGroup[] = [
+    { role: "core", files: [entry("src/config.ts")] },
+    { role: "docs", files: [entry("docs/big.md")] },
+    { role: "boilerplate", files: [entry("pnpm-lock.yaml")] },
+  ];
+
+  beforeEach(() => {
+    scrollIntoView.mockReset();
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    // @ts-expect-error restore jsdom's lack of the method
+    delete Element.prototype.scrollIntoView;
+  });
+
+  const rowOf = (line: number) => document.querySelector(`[data-new-line="${line}"]`) as HTMLElement;
+  const isHighlighted = (line: number) => (rowOf(line).firstElementChild as HTMLElement).getAttribute("style")?.includes("inset 3px");
+
+  it("opens a collapsed group and a collapsed card, scrolls the target line into view and highlights it", () => {
+    renderViewer(<DiffViewer files={FILES_WITH_BIG} groups={GROUPS_WITH_BIG} target={{ file: "docs/big.md", line: 2 }} />);
+
+    expect(screen.getByRole("button", { name: /Docs & specs/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("docs/big.md").closest("button")).toHaveAttribute("aria-expanded", "true");
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(rowOf(2));
+    expect(isHighlighted(2)).toBe(true);
+    expect(isHighlighted(1)).toBeFalsy();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("clears the highlight after about two seconds", () => {
+    vi.useFakeTimers();
+    renderViewer(<DiffViewer files={FILES_WITH_BIG} groups={GROUPS_WITH_BIG} target={{ file: "docs/big.md", line: 2 }} />);
+    expect(isHighlighted(2)).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(1900);
+    });
+    expect(isHighlighted(2)).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(isHighlighted(2)).toBeFalsy();
+  });
+
+  it("a file-only target opens and scrolls to the card, with no line notice (AC-44)", () => {
+    renderViewer(<DiffViewer files={FILES_WITH_BIG} groups={GROUPS_WITH_BIG} target={{ file: "docs/big.md", line: null }} />);
+    const card = document.querySelector('[data-diff-target="true"]') as HTMLElement;
+    expect(card).toContainElement(screen.getByText("docs/big.md"));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(card);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("a line outside the shown hunks scrolls to the card and says so (AC-46)", () => {
+    renderViewer(<DiffViewer files={FILES_WITH_BIG} groups={GROUPS_WITH_BIG} target={{ file: "docs/big.md", line: 99 }} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Line 99 is outside the shown diff.");
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(document.querySelector('[data-diff-target="true"]'));
+    expect(document.querySelector("[data-new-line='99']")).toBeNull();
+  });
+
+  it("works on the flat list too, and marks only the target file", () => {
+    renderViewer(<DiffViewer files={FILES_WITH_BIG} target={{ file: "docs/big.md", line: 3 }} />);
+    expect(document.querySelectorAll('[data-diff-target="true"]')).toHaveLength(1);
+    expect(isHighlighted(3)).toBe(true);
+    expect(scrollIntoView.mock.contexts[0]).toBe(rowOf(3));
+  });
+
+  it("does nothing without a target, and for a target that is not in the diff", () => {
+    const { unmount } = renderViewer(<DiffViewer files={FILES_WITH_BIG} groups={GROUPS_WITH_BIG} />);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: /Docs & specs/ })).toHaveAttribute("aria-expanded", "false");
+    unmount();
+
+    renderViewer(<DiffViewer files={FILES_WITH_BIG} groups={GROUPS_WITH_BIG} target={{ file: "gone.ts", line: 1 }} />);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-diff-target="true"]')).toBeNull();
+    expect(screen.getByRole("button", { name: /Docs & specs/ })).toHaveAttribute("aria-expanded", "false");
   });
 });

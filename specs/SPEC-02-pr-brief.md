@@ -1,6 +1,6 @@
 # Spec: PR Brief (Why + Risk Brief on the Overview tab)
 Spec ID: SPEC-02
-Status: approved
+Status: implemented
 Packages: server, client, reviewer-core
 Supersedes: —
 
@@ -323,6 +323,79 @@ What is missing:
 - No hunk bodies or added lines leave the server for this feature (AC-6). Finding lines are
   numbers only (AC-27).
 - Log lines hold sizes, references and counts, never text (AC-21).
+
+## Implementation
+Paths: `server/src/`, `client/src/`, `reviewer-core/src/`, `PR_DIR` =
+`client/src/app/repos/[repoId]/pulls/[number]/_components`, `CARD` =
+`PR_DIR/OverviewTab/_components/PrBriefCard`. Docs:
+[server](../server/docs/pr-brief.md), [reviewer-core](../reviewer-core/docs/pr-brief.md),
+[client](../client/docs/pr-brief.md).
+
+| AC | Where |
+|----|-------|
+| AC-1 | `server/src/modules/brief/service.ts:64-72` (`get`: repo read only); `routes.ts:16-23` |
+| AC-2 | `service.ts:75-82` (`generate`), `:92-222` (`doGenerate`); `routes.ts:26-36` |
+| AC-3 | `server/src/platform/container.ts:276` (`resolveFeatureModel(..., 'risk_brief')`); `brief/constants.ts:4`; `service.ts:96` |
+| AC-4 | `reviewer-core/src/brief/generate.ts:26-32` (`maxRetries: 0`), `:36-40` (`attempts: 1`); `service.ts:158-164` |
+| AC-5 | `service.ts:153-154`; `brief/constants.ts:7` (8,000); `reviewer-core/src/brief/fit.ts:25` (`fitBriefPrompt`); `server/src/modules/_shared/helpers.ts:17` (`estimateTokens`) |
+| AC-6 | `reviewer-core/src/brief/prompt.ts:35-49` (ranges only); `server/src/modules/brief/helpers.ts:47` (`newSideRanges`), `:60` (`formatRanges`) |
+| AC-7 | `reviewer-core/src/brief/fit.ts:57`, `:67`, `:80`, `:102`, `:116` (the five cuts); flags in `inputs`; `service.ts:179` (`toBriefInputs`); over budget after all cuts gives 422 (`service.ts:154`) |
+| AC-8 | `service.ts:165-167`, `:175-177`, `:197-199`, `:229-236` (`modelFailure`: fixed message, no details); the upsert at `:201` is reached only after validation |
+| AC-9 | `reviewer-core/src/brief/ground.ts:21-24` (`lineInRanges`), `:45-48`; `server/src/modules/brief/helpers.ts:77` (`changedFileRanges`, all hunks) |
+| AC-10 | `ground.ts:50-64`; `brief/helpers.ts:152` (`blastFileSet`, the full blast answer); `service.ts:171-174` |
+| AC-11 | `ground.ts:48`, `:64`, `:67` (caps); `reviewer-core/src/brief/constants.ts:2-4`; `server/src/vendor/shared/contracts/brief.ts:254-256` |
+| AC-12 | `ground.ts:70-73` (`dropped`); `service.ts:195` |
+| AC-13 | `service.ts:70`; `server/src/modules/_shared/helpers.ts:160` (`isStale`) |
+| AC-14 | `service.ts:59`, `:77-80` (in-flight map) |
+| AC-15 | `routes.ts:30` (`rateLimit` 10 per minute) |
+| AC-16 | `service.ts:109-112` (`intent` / `not_derived`; no derive call) |
+| AC-17 | `service.ts:114-124`; reasons in `server/src/vendor/shared/contracts/brief.ts:227` (`BriefMissingReason`) |
+| AC-18 | `service.ts:142-151`; `server/src/modules/project-context/service.ts:281` (`resolveDocsForBrief`); `container.ts:301` (`enabledAgentIds`) |
+| AC-19 | `service.ts:238-268` (`fetchIssues`); `_shared/helpers.ts:179` (`issueFailureReason`) |
+| AC-20 | `_shared/helpers.ts:74` (`extractReferences`); `_shared/constants.ts:6-9`; `brief/helpers.ts:162` (`issueMissing`); `service.ts:137-140` |
+| AC-21 | `service.ts:203-220`; `brief/helpers.ts:212` (`briefLogFields`); `brief/constants.ts:17` |
+| AC-22 | `server/src/vendor/shared/contracts/brief.ts:253-271` (`PrBriefRecord`); `service.ts:182-196` |
+| AC-23 | `service.ts:86-90` (`requirePull`, `NotFoundError`), called first in `get` and `generate` |
+| AC-24 | `service.ts:95-97` (model and key resolved first), `:230` (`ConfigError` passes through); `container.ts:488` |
+| AC-25 | No status check in `service.ts:75-82` or `:92-222` |
+| AC-26 | `reviewer-core/src/brief/prompt.ts:62`, `:68`, `:78`, `:86`, `:95`, `:112`, `:126` (`wrapUntrusted`); `:134` (`INJECTION_GUARD`) |
+| AC-27 | `prompt.ts:43` (`finding lines: ...`, numbers only) |
+| AC-28 | `CARD/PrBriefCard.tsx:79-83` |
+| AC-29 | `PrBriefCard.tsx:50-51`, `:60` (`aria-busy`), `:63-70`; `CARD/_components/BriefSkeleton/BriefSkeleton.tsx` |
+| AC-30 | `PrBriefCard.tsx:116-150`; `client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/OverviewTab.tsx:70-80`; e2e `e2e/specs/10-pr-brief.flow.json` |
+| AC-31 | `CARD/helpers.ts:11` (`sortRisks`), `:19` (`formatRef`); `CARD/_components/RiskItem/RiskItem.tsx:26-48` |
+| AC-32 | `RiskItem.tsx:36` (`aria-expanded`) and the expanded block |
+| AC-33 | `CARD/_components/FocusList/FocusList.tsx:29` |
+| AC-34 | `CARD/helpers.ts:26-29` (`diffHref`, `encodeURIComponent`); `FocusList.tsx:29` |
+| AC-35 | `RiskItem.tsx:46` (`diffHref(base, ref.file, ref.line_start)`) |
+| AC-36 | `PrBriefCard.tsx:39`, `:120`; `CARD/_components/StaleBadge/StaleBadge.tsx` |
+| AC-37 | `PrBriefCard.tsx:115`, `:125`; `CARD/helpers.ts:43` (`missingItems`); `CARD/_components/MissingDataNote/MissingDataNote.tsx:17-23` |
+| AC-38 | The existing `IntentCard` (`client/src/app/repos/[repoId]/pulls/[number]/_components/OverviewTab/_components/IntentCard/IntentCard.tsx:20-22`, `useDeriveIntent`; "Derive intent" button when not derived, covered by `IntentCard.test.tsx:78`). No change was needed |
+| AC-39 | `CARD/_components/RiskList/RiskList.tsx:22`; `client/messages/en/brief.json:9`, `:21` |
+| AC-40 | `PrBriefCard.tsx:40-43`, `:85-93`; `CARD/_components/BriefError/BriefError.tsx:31-47`; `client/src/lib/hooks/brief.ts:25` (`silentError`); `client/src/lib/providers.tsx:42-44` |
+| AC-41 | `PrBriefCard.tsx:61-62` |
+| AC-42 | Model text and paths rendered as React text nodes: `PrBriefCard.tsx:124`, `RiskItem.tsx`, `FocusList.tsx:29-31` |
+| AC-43 | `client/messages/en/brief.json:6` ("Risk areas"); `useTranslations("brief")` at `PrBriefCard.tsx:33` |
+| AC-44 | `client/src/components/diff-viewer/FileGroup/FileGroup.tsx:32`, `:71`; `FileCard/FileCard.tsx:80`, `:92-94`; `diff-viewer/constants.ts:18` |
+| AC-45 | `FileCard.tsx:86-95` (line scroll); `CodeLine/CodeLine.tsx:63`, `:67` |
+| AC-46 | `FileCard.tsx:38`, `:70`, `:160`; `diff-viewer/helpers.ts:18` (`lineInRendered`); `client/messages/en/brief.json:65` |
+| AC-47 | `client/src/app/repos/[repoId]/pulls/[number]/_components/DiffTab/DiffTab.tsx:34-40`, `:59`, `:118` |
+| AC-48 | `PR_DIR/PrDetailView/usePrDetailParams.ts:18-19`; `PrDetailView/helpers.ts:29` (`parseDiffTarget`); the order state is not read or written by the target |
+| AC-49 | Both `vendor/shared/contracts/brief.ts` copies, byte-identical (`cmp` passes); new schemas at `:201-278` |
+| AC-50 | `routes.ts:18`, `:29` (`response: { 200: PrBriefResponse }`); `service.ts:182` (`PrBriefRecord.parse` before storing) |
+
+Decisions applied for the non-blocking open questions below: blast callers are capped at 50
+in total and 10 per symbol (`server/src/modules/brief/constants.ts:13-14`, Q24); an invalid
+risk range drops the range and keeps the file (`reviewer-core/src/brief/ground.ts:21-35`,
+Q25); staleness is the head SHA only (`service.ts:70`, Q26).
+
+Seed data for e2e: `server/src/db/seed.ts:47` (`seedPrBrief`), `:38` (`SEED_CONFIG_PATCH`). An
+older database keeps the unpatched `src/config.ts` until it is reseeded, so the seeded focus
+link shows "outside the shown diff" there.
+
+Verification: `reviewer-core/test/brief-*.test.ts`, `server/test/brief-*.test.ts`,
+`server/test/brief.it.test.ts`, the PrBriefCard, DiffViewer, DiffTab and PrDetailView tests in
+`client/`, and e2e flow 10.
 
 ## Open questions
 - [NEEDS CLARIFICATION] (non-blocking) What per-source cap applies to blast callers before

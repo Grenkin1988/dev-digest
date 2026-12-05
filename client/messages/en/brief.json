@@ -3,7 +3,7 @@
   "block": {
     "intent": "Intent",
     "blast": "Blast radius",
-    "risks": "Risks",
+    "risks": "Risk areas",
     "history": "PR history"
   },
   "noRisks": "No notable risks flagged.",
@@ -11,6 +11,60 @@
   "overlap": "{count} overlap",
   "unavailable": "Brief not available yet.",
   "unavailableHint": "Run a review or open the PR to compute it.",
+  "generate": "Generate brief",
+  "refresh": "Refresh",
+  "generating": "Generating…",
+  "empty": "No brief yet for this PR.",
+  "aiGenerated": "AI-generated",
+  "focusTitle": "Review focus",
+  "focusCount": "Review focus ({count})",
+  "noFocus": "No review focus items.",
+  "severity": {
+    "high": "high",
+    "medium": "medium",
+    "low": "low"
+  },
+  "footer": "generated {time} at {sha} · {model} · {cost}",
+  "stale": "Stale: brief at {briefSha}, PR head is {headSha}",
+  "missing": {
+    "title": "Missing data",
+    "input": {
+      "intent": "intent",
+      "blast": "blast radius",
+      "issue": "issue {ref}",
+      "docs": "docs"
+    },
+    "reason": {
+      "not_derived": "not derived",
+      "no_clone": "no clone",
+      "flag_off": "feature off",
+      "index_failed": "index failed",
+      "index_partial": "index partial",
+      "repo_too_large": "repo too large",
+      "no_data": "no data",
+      "not_found": "not found",
+      "unreachable": "unreachable",
+      "no_token": "no token",
+      "timeout": "timed out",
+      "not_present_at_head": "not present at head",
+      "path_not_allowlisted": "path not allowed",
+      "too_large": "too large",
+      "host_not_allowlisted": "host not allowed"
+    },
+    "truncated": "PR body truncated",
+    "dropped": "{count} docs dropped"
+  },
+  "generateFailed": "Couldn't generate the brief.",
+  "configError": "{message}",
+  "openSettings": "Open Settings",
+  "loadFailed": "Couldn't load the brief.",
+  "retry": "Retry",
+  "expand": "Show details",
+  "collapse": "Hide details",
+  "diffNav": {
+    "lineOutside": "Line {line} is outside the shown diff.",
+    "fileNotInDiff": "File not in this PR's diff"
+  },
   "why": {
     "title": "git-why",
     "blame": "blame",

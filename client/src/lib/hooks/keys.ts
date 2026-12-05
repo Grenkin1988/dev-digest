@@ -42,6 +42,11 @@ export const intentKeys = {
   forPr: (prId: Id) => ["pr-intent", prId] as const,
 };
 
+export const briefKeys = {
+  /** Stored PR brief + staleness (Overview → PR Brief card). */
+  forPr: (prId: Id) => ["brief", prId] as const,
+};
+
 export const smartDiffKeys = {
   /** Role-grouped files of a PR (Files changed tab). */
   forPr: (prId: Id) => ["smart-diff", prId] as const,

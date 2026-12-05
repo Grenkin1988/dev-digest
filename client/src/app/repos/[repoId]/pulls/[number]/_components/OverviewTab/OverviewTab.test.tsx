@@ -13,17 +13,30 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-// The Overview now also hosts the Intent card, which reads through TanStack Query:
-// give it a client and a never-settling fetch so only the cost rows are asserted on.
+// The Overview also hosts the PR Brief, Intent and Blast cards, which read through
+// TanStack Query: give them a client. The brief route answers "no brief yet"; every other
+// fetch never settles, so only the cost rows are asserted on.
 function renderOverview(
-  pr: Omit<Parameters<typeof OverviewTab>[0]["pr"], "id" | "head_sha">,
+  pr: Omit<Parameters<typeof OverviewTab>[0]["pr"], "id" | "number" | "head_sha">,
 ) {
-  vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) =>
+      String(url).endsWith("/pulls/pr-1/brief")
+        ? Promise.resolve(
+            new Response(
+              JSON.stringify({ brief: null, current_head_sha: "abc1234", stale: false }),
+              { status: 200, headers: { "content-type": "application/json" } },
+            ),
+          )
+        : new Promise(() => {}),
+    ),
+  );
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <NextIntlClientProvider locale="en" messages={{ runCost, intent, brief, blast }}>
         <OverviewTab
-          pr={{ id: "pr-1", head_sha: "abc1234", ...pr }}
+          pr={{ id: "pr-1", number: 482, head_sha: "abc1234", ...pr }}
           repoId="repo-1"
           repoFullName="acme/payments-api"
         />

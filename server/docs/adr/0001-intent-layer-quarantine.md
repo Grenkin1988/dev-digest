@@ -27,10 +27,10 @@ Injection Prevention Cheat Sheet: "labeling alone does not enforce that boundary
    per list, ≤ 160 chars each (`classify.ts:16`, `clampIntent`).
 2. **The model only describes; code decides.**
    - Confidence is computed from which sources were available, never asked of the
-     model (`server/src/modules/intent/helpers.ts:362`, `computeConfidence`).
+     model (`server/src/modules/intent/helpers.ts:227`, `computeConfidence`).
    - Whether the scope filter runs is decided in code: only for an intent from the
      author's description, with `high` or `medium` confidence, that is not stale
-     (`helpers.ts:378`, `shouldFilterByScope`). An intent inferred from the changes
+     (`server/src/modules/intent/helpers.ts:238`, `shouldFilterByScope`). An intent inferred from the changes
      never filters, because "out of scope" judged against the same diff is circular.
 3. **Filtering is code, not an instruction.** The reviewer is never told to ignore
    anything. `SCOPE_RULE` (`reviewer-core/src/prompt.ts:42`) only asks it to tag each
@@ -46,12 +46,12 @@ Injection Prevention Cheat Sheet: "labeling alone does not enforce that boundary
 5. **No external fetches.** Only GitHub issues (through the existing GitHub client,
    `server/src/modules/intent/service.ts:376`) and allowlisted docs/specs files from
    the local clone are read. Any other URL is recorded as missing context
-   (`host_not_allowlisted`, `helpers.ts:201`) and never fetched. The file reader
+   (`host_not_allowlisted`, `server/src/modules/_shared/helpers.ts:144`) and never fetched. The file reader
    enforces the same allowlist itself (`server/src/adapters/git/file-at-ref.ts:26`).
 6. **Logs carry metadata only.** Source kinds, references, sizes, model and token
    counts; never description, issue, doc, hunk or added-line text. Error messages are
    cut to one line of ≤ 120 chars, since provider errors can quote model output
-   (`helpers.ts:502`, `safeErrorSummary`).
+   (`server/src/modules/_shared/helpers.ts:171`, `safeErrorSummary`).
 
 ## Consequences
 

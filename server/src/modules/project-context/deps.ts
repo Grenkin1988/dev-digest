@@ -24,6 +24,8 @@ export interface ProjectContextDeps {
   repoRef: (workspaceId: string, repoId: string) => Promise<ProjectRepoRef | undefined>;
   agentInWorkspace: (workspaceId: string, agentId: string) => Promise<boolean>;
   skillInWorkspace: (workspaceId: string, skillId: string) => Promise<boolean>;
+  /** Ids of the workspace's enabled agents, in the agents module's listing order. */
+  enabledAgentIds: (workspaceId: string) => Promise<string[]>;
   /** Skills linked to the agent AND enabled, in link order. */
   enabledLinkedSkills: (agentId: string) => Promise<{ id: string; name: string }[]>;
   /** Rejects when embeddings are disabled or unavailable. */

@@ -174,3 +174,42 @@ describe('ProjectContextService.resolveForRun (AC-28, AC-29, AC-32, AC-54)', () 
     expect(run.trace.map((t) => t.status)).toEqual(['injected', 'over_budget']);
   });
 });
+
+describe('ProjectContextService.resolveDocsForBrief (SI6, AC-18)', () => {
+  const input = { workspaceId: WS, repoId: REPO_ID, baseRef: 'origin/main' };
+
+  it('orders docs by enabled agent, own docs first then linked skill docs; the first path wins', async () => {
+    const { h, svc } = setup({ 'docs/bin.md': Buffer.from([0xff, 0xfe, 0x41]) });
+    h.deps.enabledAgentIds = async () => ['agent-1', 'agent-2'];
+    h.deps.enabledLinkedSkills = async (agentId) => (agentId === 'agent-1' ? [{ id: SKILL_ID, name: 'S' }] : []);
+    h.repo.agent.set(`agent-1|${REPO_ID}`, ['docs/b.md']);
+    h.repo.skill.set(`${SKILL_ID}|${REPO_ID}`, ['docs/a.md', 'docs/b.md']);
+    // agent-2 repeats a.md; it must not appear twice
+    h.repo.agent.set(`agent-2|${REPO_ID}`, ['docs/a.md', 'specs/c.md', 'docs/gone.md', 'docs/big.md', 'docs/bin.md']);
+
+    const docs = await svc.resolveDocsForBrief(input);
+    expect(docs.map((d) => d.path)).toEqual(['docs/b.md', 'docs/a.md', 'specs/c.md']);
+    expect(docs[0]).toEqual({ path: 'docs/b.md', content: '# B\nbeta' });
+    expect(h.docs.resolved.map((r) => r.ref)).toEqual(['origin/main']);
+  });
+
+  it('returns [] without touching the clone when no docs are attached', async () => {
+    const { h, svc } = setup();
+    expect(await svc.resolveDocsForBrief(input)).toEqual([]);
+    expect(h.docs.resolved).toHaveLength(0);
+  });
+
+  it('returns [] when no agent is enabled', async () => {
+    const { h, svc } = setup();
+    h.deps.enabledAgentIds = async () => [];
+    h.repo.agent.set(`${AGENT_ID}|${REPO_ID}`, ['docs/a.md']);
+    expect(await svc.resolveDocsForBrief(input)).toEqual([]);
+    expect(h.docs.resolved).toHaveLength(0);
+  });
+
+  it('throws when the ref is unreadable so the brief can record docs/no_clone', async () => {
+    const cold = makeHarness({ files, refs: [] });
+    cold.repo.agent.set(`${AGENT_ID}|${REPO_ID}`, ['docs/a.md']);
+    await expect(new ProjectContextService(cold.deps).resolveDocsForBrief(input)).rejects.toThrow(/origin\/main/);
+  });
+});

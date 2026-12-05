@@ -123,6 +123,7 @@ export function makeHarness(docOpts: MockProjectDocOptions = {}, config?: Partia
     repoRef: async (ws, id) => (ws === WS && id === REPO_ID ? repoRef : undefined),
     agentInWorkspace: async (ws, id) => ws === WS && id === AGENT_ID,
     skillInWorkspace: async (ws, id) => ws === WS && id === SKILL_ID,
+    enabledAgentIds: async (ws) => (ws === WS ? [AGENT_ID] : []),
     enabledLinkedSkills: async () => skills,
     embedder: () => embedder.impl(),
     now: () => Date.now(),

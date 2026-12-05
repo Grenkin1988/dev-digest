@@ -12,4 +12,4 @@ Each package a spec here touches also gets a pointer row in its own `specs/READM
 | Spec | Status | Packages | Read when |
 |------|--------|----------|-----------|
 | [SPEC-01 Project Context Folder](SPEC-01-project-context-folder.md) | implemented | client, server, reviewer-core | Attaching repo docs (specs/, docs/) to agents or skills, injecting `## Project context` into review runs, the Project Context page and doc index, or `specs_read` in the run trace |
-| [SPEC-02 PR Brief](SPEC-02-pr-brief.md) | approved | client, server, reviewer-core | Generating or showing the PR Brief (summary, Risk areas, Review focus) on the Overview tab, `GET/POST /pulls/:id/brief`, the `risk_brief` model call and its budget, or `?tab=diff&file=&line=` navigation |
+| [SPEC-02 PR Brief](SPEC-02-pr-brief.md) | implemented | client, server, reviewer-core | Generating or showing the PR Brief (summary, Risk areas, Review focus) on the Overview tab, `GET/POST /pulls/:id/brief`, the `risk_brief` model call and its budget, or `?tab=diff&file=&line=` navigation |

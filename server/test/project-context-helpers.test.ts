@@ -17,7 +17,7 @@ import {
   type DocTreeEntry,
 } from '../src/modules/project-context/helpers.js';
 import { DEFAULT_PROJECT_CONTEXT_GLOB } from '../src/platform/config.js';
-import { estimateTokens } from '../src/modules/skills/helpers.js';
+import { estimateTokens } from '../src/modules/_shared/helpers.js';
 
 const matcher = makeDocMatcher(DEFAULT_PROJECT_CONTEXT_GLOB);
 const entry = (path: string, over: Partial<DocTreeEntry> = {}): DocTreeEntry => ({

@@ -101,6 +101,32 @@ export {
   type IntentFileInput,
   type ReviewIntent,
 } from './intent/types.js';
+// PR brief: prompt, budget fit, grounding, one structured call.
+export { buildBriefPrompt } from './brief/prompt.js';
+export { fitBriefPrompt, type BriefFitResult } from './brief/fit.js';
+export { groundBrief, BriefOutputError } from './brief/ground.js';
+export {
+  generateBrief,
+  type GenerateBriefInput,
+  type GenerateBriefResult,
+} from './brief/generate.js';
+export {
+  BriefModelOutput,
+  type BriefPromptInput,
+  type BriefIssueInput,
+  type BriefDocInput,
+  type BriefFileInput,
+  type BriefIntentInput,
+  type BriefBlastInput,
+  type BriefFitInput,
+  type BriefFitInputKind,
+  type BriefGroundFacts,
+  type GroundedBrief,
+  type GroundedBriefRisk,
+  type GroundedBriefRef,
+  type GroundedBriefFocus,
+} from './brief/types.js';
+export { MAX_RISKS, MAX_FOCUS, SUMMARY_MAX_CHARS } from './brief/constants.js';
 export {
   applyScopeFilter,
   isSerious,

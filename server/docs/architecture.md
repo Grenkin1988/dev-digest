@@ -13,7 +13,7 @@ adapters are listed in [`../README.md`](../README.md).
 | `src/modules/<name>/routes.ts` | One Fastify plugin per feature (`settings`, `repos`, `pulls`, `polling`, `workspace`, `agents`, `skills`, `reviews`, `repoIntel`, `smartDiff`) |
 | `src/modules/index.ts` | Static module registry; `app.ts:188` registers each entry |
 | `src/modules/reviews/` | Review runs: `service.ts` (API-facing), `run-executor.ts` (background execution), `deps.ts` (their injected deps), `repository/*.repo.ts` (SQL), `cost.ts` (pure cost math) |
-| `src/modules/intent/` | PR intent: `routes.ts` (`GET /pulls/:id/intent`, `POST /pulls/:id/intent/derive`), `service.ts` (`get`, `derive`, `forReview`, per-PR single-flight), `repository.ts` (owns `pr_intent`), `helpers.ts` (pure caps, reference extraction, confidence, log lines), `constants.ts`, `deps.ts`, `ports.ts` (module-local port `RepoFileAtRef`) |
+| `src/modules/intent/` | PR intent: `routes.ts` (`GET /pulls/:id/intent`, `POST /pulls/:id/intent/derive`), `service.ts` (`get`, `derive`, `forReview`, per-PR single-flight), `repository.ts` (owns `pr_intent`), `helpers.ts` (pure files/hunks, confidence, scope filter, log lines), `constants.ts`, `deps.ts`, `ports.ts` (module-local port `RepoFileAtRef`). Helpers and caps shared with the PR Brief (`estimateTokens`, `capText`, `extractReferences`, `isStale`, `safeErrorSummary`, ...) live in `src/modules/_shared/{helpers,constants}.ts` |
 | `src/modules/project-context/` | Project Context folder (SPEC-01): `routes.ts` (8 routes + the `project-context.reindex` job handler), `service.ts` (`listDocs`, `previewDoc`, attachments, `resolveForRun`, `requestReindex`), `repository.ts` (owns `agent_context_docs`, `skill_context_docs`, `doc_index_state`, doc rows of `code_chunks`), `helpers.ts` (pure path rules, packing, chunking), `index-job.ts`, `ports.ts` (module-local port `ProjectDocSource`), `constants.ts`, `deps.ts` |
 | `src/modules/pulls/` | PR import + reads: `service.ts` (sync gate, detail TTL, comments), `repository.ts` (SQL, batched upsert, transactional detail replace), `helpers.ts` (DTO mapping, severity rollup) |
 | `src/modules/smart-diff/` | Role-grouped changed files: `routes.ts` (`GET /pulls/:id/smart-diff`, no LLM), `service.ts` (`get`), `helpers.ts` (pure `classifyFile`, `buildSmartDiff`, `latestActiveFindings`), `constants.ts` (`ROLE_RULES` in evaluation order, `SMART_DIFF_ROLE_ORDER` in display order), `deps.ts` (structural `SmartDiffDeps`) |
@@ -96,34 +96,34 @@ sequenceDiagram
 ```
 
 - **Step.** The executor runs the step "Resolving PR intent" once per run, before the agents, and logs its line (`src/modules/reviews/run-executor.ts:108-118`). It passes `intent.intent` to each agent run (`:228`). The reviews module sees the intent only through the structural `ReviewIntentResolution` (`src/modules/reviews/deps.ts:9`), wired in the container (`src/platform/container.ts:219`).
-- **Best effort.** `forReview` catches every error and returns `outcome: 'unavailable'` (`src/modules/intent/service.ts:151-159`). A failure never fails the review.
-- **Routes.** `GET` reads the stored row with no LLM call (`src/modules/intent/service.ts:83`). `POST .../derive` re-derives and is limited to 10 calls per minute (`src/modules/intent/routes.ts:26-31`).
-- **Single-flight.** Concurrent derives for one PR share one promise (`service.ts:179-185`).
-- **Staleness.** An intent is stale when its stored head SHA is missing or differs from the PR head (`src/modules/intent/helpers.ts:373`). A stale intent is reused as context only; it is not re-derived during a review (`service.ts:109-114`).
-- **Mode.** `inferred_from_changes` when the body is empty or only template scaffolding with fewer than `MIN_AUTHOR_CHARS` (40) real characters; otherwise `author_description` (`helpers.ts:61-90`, `constants.ts:7`, `service.ts:205-207`).
-- **Confidence is computed in code, never by the model** (`helpers.ts:362-370`). No in-scope items gives `low`. In changes-only mode it is `medium` only with no missing context and a descriptive commit subject, else `low`. With a description it is `high` when an issue or doc was fetched and nothing is missing, else `medium`.
-- **Filter on/off.** The filter is on only for `author_description`, confidence not `low`, and not stale (`helpers.ts:378-384`). When off, the executor logs `scope filter: off (<reason>)` (`run-executor.ts:238-240`; reasons at `helpers.ts:387-395`).
+- **Best effort.** `forReview` catches every error and returns `outcome: 'unavailable'` (`src/modules/intent/service.ts:143-153`). A failure never fails the review.
+- **Routes.** `GET` reads the stored row with no LLM call (`src/modules/intent/service.ts:77`). `POST .../derive` re-derives and is limited to 10 calls per minute (`src/modules/intent/routes.ts:26-31`).
+- **Single-flight.** Concurrent derives for one PR share one promise (`service.ts:172-177`).
+- **Staleness.** An intent is stale when its stored head SHA is missing or differs from the PR head (`src/modules/_shared/helpers.ts:160`, `isStale`). A stale intent is reused as context only; it is not re-derived during a review (`service.ts:109-114`).
+- **Mode.** `inferred_from_changes` when the body is empty or only template scaffolding with fewer than `MIN_AUTHOR_CHARS` (40) real characters; otherwise `author_description` (`intent/helpers.ts:48-76`, `intent/constants.ts:7`, `intent/service.ts:199`).
+- **Confidence is computed in code, never by the model** (`intent/helpers.ts:227-236`, `computeConfidence`). No in-scope items gives `low`. In changes-only mode it is `medium` only with no missing context and a descriptive commit subject, else `low`. With a description it is `high` when an issue or doc was fetched and nothing is missing, else `medium`.
+- **Filter on/off.** The filter is on only for `author_description`, confidence not `low`, and not stale (`intent/helpers.ts:238`, `shouldFilterByScope`). When off, the executor logs `scope filter: off (<reason>)` (`run-executor.ts:238-240`; reasons at `intent/helpers.ts:247`, `filterOffReason`).
 
 ### Data sources and caps
 
-Caps are in `src/modules/intent/constants.ts`.
+Caps shared with the PR Brief are in `src/modules/_shared/constants.ts`. Intent-only caps stay in `src/modules/intent/constants.ts`.
 
 | Source | Cap |
 |--------|-----|
-| Title | 300 chars (`:10`) |
-| Body | 10,000 chars (`:11`) |
-| Linked issues | 3, each body 10,000 chars (`:12-13`) |
-| Plan/spec docs | 3, each 10,000 chars (`:14-15`) |
-| Recorded but unfetched references | 10 (`:17`) |
-| Changed files | 150, largest changes first (`:18`, `helpers.ts:256-260`) |
-| Hunk headers | 5 per file, 160 chars each, 6,000 chars total (`:19-21`) |
-| Commits | 20, body 300 chars; merge commits skipped (`:22-23`, `helpers.ts:326-335`) |
-| PR template probe | 4 candidate paths, 10,000 chars (`:43-49`) |
-| Each GitHub or git read | 10 s timeout (`:26`) |
+| Title | 300 chars (`_shared/constants.ts:6`) |
+| Body | 10,000 chars (`_shared/constants.ts:7`) |
+| Linked issues | 3, each body 10,000 chars (`_shared/constants.ts:8-9`) |
+| Plan/spec docs | 3 (`_shared/constants.ts:10`), each 10,000 chars (`intent/constants.ts:10`, `DOC_MAX_CHARS`) |
+| Recorded but unfetched references | 10 (`_shared/constants.ts:12`) |
+| Changed files | 150, largest changes first (`_shared/constants.ts:13`, `intent/helpers.ts:121`, `prepareFiles`) |
+| Hunk headers | 5 per file, 6,000 chars total (`_shared/constants.ts:14-15`), 160 chars each (`intent/constants.ts:11`) |
+| Commits | 20, body 300 chars; merge commits skipped (`intent/constants.ts:12-13`, `intent/helpers.ts:191`, `prepareCommits`) |
+| PR template probe | 4 candidate paths, 10,000 chars (`intent/constants.ts:30-36`) |
+| Each GitHub or git read | 10 s timeout (`_shared/constants.ts:18`) |
 
-- **Docs.** Only repo-relative markdown under `docs/` or `specs/` is read, at the PR head, through `git show <sha>:<path>` (`constants.ts:53`, `helpers.ts:105-109`, `src/adapters/git/file-at-ref.ts:33-52`). The adapter re-checks sha and path, rejects files over 100 KB, takes no shell, and never reads the working tree (`file-at-ref.ts:5-23`).
-- **No external URL is ever fetched.** `extractReferences` only fetches issues through the GitHub client. Any other URL is recorded as `host_not_allowlisted` with its query string and fragment removed (`helpers.ts:92-102`, `:183-201`). Docs outside the allowlist are recorded as `path_not_allowlisted` (`:164-168`).
-- **Small-PR excerpt.** In changes-only mode only, and only when the PR changes fewer than 50 lines, the classifier also gets up to 40 added (`+`) lines, 200 chars each. Lines that look like credentials become `[redacted]` (`helpers.ts:293-316`, `constants.ts:30-40`, `service.ts:257-268`).
+- **Docs.** Only repo-relative markdown under `docs/` or `specs/` is read, at the PR head, through `git show <sha>:<path>` (`_shared/constants.ts:21`, `DOC_PATH_PATTERN`; `_shared/helpers.ts:40`, `isAllowlistedDocPath`; `src/adapters/git/file-at-ref.ts:33-52`). The adapter re-checks sha and path, rejects files over 100 KB, takes no shell, and never reads the working tree (`file-at-ref.ts:5-23`).
+- **No external URL is ever fetched.** `extractReferences` only fetches issues through the GitHub client. Any other URL is recorded as `host_not_allowlisted` with its query string and fragment removed (`src/modules/_shared/helpers.ts:74`, `extractReferences`; `:144`). Docs outside the allowlist are recorded as `path_not_allowlisted` (`_shared/helpers.ts:95`, `:110`).
+- **Small-PR excerpt.** In changes-only mode only, and only when the PR changes fewer than 50 lines, the classifier also gets up to 40 added (`+`) lines, 200 chars each. Lines that look like credentials become `[redacted]` (`intent/helpers.ts:158`, `addedLinesExcerpt`; `intent/constants.ts:15-27`).
 
 ### Ports and wiring
 
@@ -133,9 +133,9 @@ Caps are in `src/modules/intent/constants.ts`.
 
 ### Logging and redaction
 
-- The live run log gets one line from `formatIntentLogLine`: provider, model, mode, confidence, source kinds, refs and counts only (`helpers.ts:469-490`). It never contains body, issue, doc or commit text.
-- The structured log carries the same metadata (`service.ts:322-340`).
-- On failure, only `safeErrorSummary` reaches the log: the first line of the message, capped at 120 chars, because provider errors can quote model output (`helpers.ts:502-507`, `service.ts:154-155`).
+- The live run log gets one line from `formatIntentLogLine`: provider, model, mode, confidence, source kinds, refs and counts only (`intent/helpers.ts:329`). It never contains body, issue, doc or commit text.
+- The structured log carries the same metadata (`intent/service.ts:315`).
+- On failure, only `safeErrorSummary` reaches the log: the first line of the message, capped at 120 chars, because provider errors can quote model output (`src/modules/_shared/helpers.ts:171-177`, `safeErrorSummary`; `intent/service.ts:148`).
 
 ## Project context (SPEC-01)
 

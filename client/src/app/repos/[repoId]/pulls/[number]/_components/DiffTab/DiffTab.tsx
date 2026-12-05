@@ -4,12 +4,19 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { SectionLabel, Button } from "@devdigest/ui";
 import type { FindingRecord, PrFile, FindingActionKind } from "@devdigest/shared";
-import { DiffViewer, diffTotals, type DiffCommentApi, type DiffFindingApi } from "@/components/diff-viewer";
+import {
+  DiffViewer,
+  diffTotals,
+  type DiffCommentApi,
+  type DiffFindingApi,
+  type DiffNavTarget,
+} from "@/components/diff-viewer";
 import { activeLatestFindings, latestReviewPerAgent } from "@/components/severity-counters";
 import { usePrComments, useCreatePrComment, usePrReviews, useFindingAction } from "@/lib/hooks/reviews";
 import { useSmartDiff } from "@/lib/hooks/smart-diff";
 import { notify } from "@/lib/toast";
 import { OrderToggle, type DiffOrder } from "./_components/OrderToggle";
+import { s } from "./styles";
 
 interface DiffTabProps {
   prId: string | null;
@@ -19,9 +26,21 @@ interface DiffTabProps {
   /** For the "view on GitHub" links of finding cards. */
   repoFullName?: string | null;
   headSha?: string | null;
+  /** Deep-link target from `?file` / `?line` (a PR Brief link): open, scroll to, highlight. */
+  target?: DiffNavTarget | null;
 }
 
-export function DiffTab({ prId, files, canComment, repoFullName, headSha }: DiffTabProps) {
+/** Own component so the `brief` messages are read only when the notice shows. */
+function FileNotInDiffNotice() {
+  const t = useTranslations("brief.diffNav");
+  return (
+    <div role="status" style={s.targetNotice}>
+      {t("fileNotInDiff")}
+    </div>
+  );
+}
+
+export function DiffTab({ prId, files, canComment, repoFullName, headSha, target }: DiffTabProps) {
   const t = useTranslations("prReview.smartDiff");
   const { data: comments } = usePrComments(prId);
   const { data: reviews } = usePrReviews(prId);
@@ -37,6 +56,7 @@ export function DiffTab({ prId, files, canComment, repoFullName, headSha }: Diff
   const reviewNotRun = reviews !== undefined && latestReviewPerAgent(reviews).length === 0;
   const toggleCount = (comments?.length ?? 0) + findings.length;
   const totals = diffTotals(files);
+  const targetMissing = !!target && !files.some((f) => f.path === target.file);
 
   const commenting: DiffCommentApi = {
     comments: comments ?? [],
@@ -95,7 +115,14 @@ export function DiffTab({ prId, files, canComment, repoFullName, headSha }: Diff
       >
         {t(groups ? "reviewerOrdered" : "filesChanged")} · {t("summary", totals)}
       </SectionLabel>
-      <DiffViewer files={files} commenting={commenting} groups={groups} findings={findingApi} />
+      {targetMissing && <FileNotInDiffNotice />}
+      <DiffViewer
+        files={files}
+        commenting={commenting}
+        groups={groups}
+        findings={findingApi}
+        target={target}
+      />
     </section>
   );
 }

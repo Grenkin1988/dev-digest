@@ -112,11 +112,6 @@ export function formatSkillBlock(skill: { name: string; description: string; bod
   return parts.join('\n\n');
 }
 
-/** Rough token estimate (≈4 chars/token) for logs; the UI uses the same rule. */
-export function estimateTokens(text: string): number {
-  return Math.ceil(text.length / 4);
-}
-
 // ---- Import: markdown ------------------------------------------------------
 
 export interface ParsedSkill {

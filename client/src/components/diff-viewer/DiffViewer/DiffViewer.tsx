@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import type { SmartDiffGroup } from "@devdigest/shared";
 import type { PrFile } from "@/lib/types";
 import { type DiffCommentApi } from "../comments";
+import type { DiffNavTarget } from "../helpers";
 import { findingsOutsideFiles, groupFilesByRole, type DiffFindingApi } from "../smart-diff";
 import { s } from "../styles";
 import { FileCard } from "../FileCard";
@@ -23,11 +24,14 @@ export function DiffViewer({
   commenting,
   groups,
   findings,
+  target,
 }: {
   files: PrFile[];
   commenting?: DiffCommentApi;
   groups?: SmartDiffGroup[];
   findings?: DiffFindingApi;
+  /** Deep-link target (`?file` / `?line`): its group and card open, scroll and highlight. */
+  target?: DiffNavTarget | null;
 }) {
   const t = useTranslations("shell");
   const grouped = React.useMemo(
@@ -59,6 +63,7 @@ export function DiffViewer({
             files={g.files}
             commenting={commenting}
             findings={findings}
+            target={target}
           />
         ))}
         {orphanBlock}
@@ -68,7 +73,14 @@ export function DiffViewer({
   return (
     <div style={s.list}>
       {files.map((f) => (
-        <FileCard key={f.path} file={f} commenting={commenting} findings={findings} />
+        <FileCard
+          key={f.path}
+          file={f}
+          commenting={commenting}
+          findings={findings}
+          isTarget={target?.file === f.path}
+          targetLine={target?.file === f.path ? target.line : null}
+        />
       ))}
       {orphanBlock}
     </div>

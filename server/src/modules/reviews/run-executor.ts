@@ -8,7 +8,8 @@ import type { ReviewRepository, FindingRow, PullRow, ReviewRow } from './reposit
 import { REVIEW_STRATEGY } from './constants.js';
 import { taskLine } from './helpers.js';
 import { loadDiff } from './diff-loader.js';
-import { estimateTokens, formatSkillBlock } from '../skills/helpers.js';
+import { estimateTokens } from '../_shared/helpers.js';
+import { formatSkillBlock } from '../skills/helpers.js';
 
 /** Thrown by a run when the user cancels it mid-flight (between map chunks). */
 export class RunCancelledError extends Error {

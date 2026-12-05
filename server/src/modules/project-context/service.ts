@@ -8,7 +8,7 @@ import type {
   SkillProjectContext,
 } from '@devdigest/shared';
 import { AppError, NotFoundError } from '../../platform/errors.js';
-import { estimateTokens } from '../skills/helpers.js';
+import { estimateTokens } from '../_shared/helpers.js';
 import type { ProjectContextDeps, ProjectRepoRef } from './deps.js';
 import { LIST_CAP, MAX_ATTACHED_DOCS, REINDEX_JOB_KIND, INDEX_STALE_MS, TOKEN_CACHE_MAX } from './constants.js';
 import {
@@ -269,6 +269,61 @@ export class ProjectContextService {
 
     const packed = packProjectContext(reads, this.deps.config.budgetTokens, new Set(input.changedFiles));
     return { specs: packed.injected, trace: packed.trace, logLine: packed.logLine };
+  }
+
+  /**
+   * The docs the PR brief reads (SPEC-02 AC-18): the union of the docs attached to every
+   * enabled agent and to that agent's enabled skills, in agent order then link order, the
+   * first occurrence of a path wins (SI6). Read at `baseRef`. Unreadable, too-large and
+   * non-UTF-8 docs are skipped. Returns `[]` without touching the clone when nothing is
+   * attached; throws when the clone or ref cannot be read.
+   */
+  async resolveDocsForBrief(input: {
+    workspaceId: string;
+    repoId: string;
+    baseRef: string;
+  }): Promise<{ path: string; content: string }[]> {
+    const { workspaceId, repoId } = input;
+    const union: string[] = [];
+    const seen = new Set<string>();
+    for (const agentId of await this.deps.enabledAgentIds(workspaceId)) {
+      const agentPaths = await this.deps.repo.agentDocs(workspaceId, agentId, repoId);
+      const skills = await this.deps.enabledLinkedSkills(agentId);
+      const skillPaths = await this.deps.repo.skillDocsFor(
+        workspaceId,
+        skills.map((s) => s.id),
+        repoId,
+      );
+      const resolved = resolveEffectiveDocs(
+        agentPaths,
+        skills.map((s) => ({ name: s.name, paths: skillPaths.get(s.id) ?? [] })),
+      );
+      for (const r of resolved) {
+        if (seen.has(r.path)) continue;
+        seen.add(r.path);
+        union.push(r.path);
+      }
+    }
+    if (union.length === 0) return [];
+
+    const repo = await this.requireRepo(workspaceId, repoId);
+    const loaded = await loadDocsAtRef(this.deps, this.matcher, repo, input.baseRef);
+    if (!loaded) throw new Error(`cannot read ${input.baseRef} in the clone`);
+    const byPath = new Map(loaded.docs.map((d) => [d.path, d]));
+    const readable = union
+      .map((p) => byPath.get(p))
+      .filter((d): d is SelectedDoc => d !== undefined && !d.tooLarge);
+    const blobs = await this.deps.docs.readBlobs(
+      repo.ref,
+      readable.map((d) => ({ path: d.path, oid: d.oid })),
+    );
+    const out: { path: string; content: string }[] = [];
+    for (const d of readable) {
+      const bytes = blobs.get(d.path);
+      const content = bytes ? decodeUtf8(bytes) : null;
+      if (content !== null) out.push({ path: d.path, content });
+    }
+    return out;
   }
 
   // ---- Doc index -------------------------------------------------------------

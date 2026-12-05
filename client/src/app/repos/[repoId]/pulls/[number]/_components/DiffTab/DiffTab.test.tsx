@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { FindingRecord, PrFile, ReviewRecord } from "@devdigest/shared";
 import prReview from "../../../../../../../../messages/en/prReview.json";
 import shell from "../../../../../../../../messages/en/shell.json";
+import brief from "../../../../../../../../messages/en/brief.json";
 
 const h = vi.hoisted(() => ({
   usePrComments: vi.fn(),
@@ -73,11 +74,11 @@ const REVIEW: ReviewRecord = {
   findings: [FINDING],
 };
 
-function setup(reviews: ReviewRecord[]) {
+function setup(reviews: ReviewRecord[], target?: { file: string; line: number | null } | null) {
   h.usePrReviews.mockReturnValue({ data: reviews });
   render(
-    <NextIntlClientProvider locale="en" messages={{ prReview, shell }}>
-      <DiffTab prId="pr1" files={FILES} />
+    <NextIntlClientProvider locale="en" messages={{ prReview, shell, brief }}>
+      <DiffTab prId="pr1" files={FILES} target={target} />
     </NextIntlClientProvider>,
   );
 }
@@ -171,5 +172,55 @@ describe("DiffTab", () => {
     setup([REVIEW]);
     fireEvent.click(screen.getByRole("button", { name: /Dismiss/ }));
     expect(h.mutate).toHaveBeenCalledWith({ findingId: "f1", action: "dismiss", prId: "pr1" });
+  });
+});
+
+describe("DiffTab deep-link target (AC-47, AC-48)", () => {
+  const scrollIntoView = vi.fn();
+  beforeEach(() => {
+    scrollIntoView.mockReset();
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+  afterEach(() => {
+    // @ts-expect-error restore jsdom's lack of the method
+    delete Element.prototype.scrollIntoView;
+  });
+
+  it("a target file that is not in the diff shows a notice and scrolls nowhere", () => {
+    setup([REVIEW], { file: "src/gone.ts", line: 4 });
+    expect(screen.getByRole("status")).toHaveTextContent("File not in this PR's diff");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-diff-target="true"]')).toBeNull();
+    // the diff itself still renders
+    expect(screen.getByText("src/config.ts")).toBeInTheDocument();
+  });
+
+  it("a target that is in the diff shows no notice, opens its collapsed docs group and scrolls to the line", () => {
+    setup([], { file: "docs/guide.md", line: 2 });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Docs & specs/ })).toHaveAttribute("aria-expanded", "true");
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(document.querySelector('[data-new-line="2"]'));
+  });
+
+  it("keeps the smart order and the order toggle when there is a target", () => {
+    setup([REVIEW], { file: "docs/guide.md", line: null });
+    expect(screen.getByText(/Reviewer-ordered diff/)).toBeInTheDocument();
+    const groups = screen
+      .getAllByRole("button")
+      .map((b) => b.textContent ?? "")
+      .filter((t) => /^(Core logic|Docs & specs)/.test(t));
+    expect(groups[0]).toContain("Core logic");
+    expect(groups[1]).toContain("Docs & specs");
+
+    fireEvent.click(screen.getByRole("button", { name: "Original order" }));
+    expect(screen.getByText(/Files changed/)).toBeInTheDocument();
+    expect(screen.getByText("docs/guide.md")).toBeInTheDocument();
+  });
+
+  it("without a target nothing is highlighted or scrolled", () => {
+    setup([REVIEW]);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });

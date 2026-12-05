@@ -16,7 +16,10 @@ import {
   Settings,
   Repo,
   PrDetail,
+  PrBriefRecord,
+  PrBriefResponse,
 } from '@devdigest/shared';
+import { seedPrBrief } from '../src/db/seed.js';
 
 /**
  * Contract tests — parse/round-trip the fixtures from data.jsx/data2.jsx
@@ -214,5 +217,69 @@ describe('platform DTOs', () => {
         commits: [],
       }),
     ).not.toThrow();
+  });
+});
+
+describe('PR brief contracts (AC-22, AC-49)', () => {
+  const record = () => ({
+    summary: 'Adds a limiter.',
+    risks: [
+      {
+        kind: 'security',
+        title: 't',
+        explanation: 'e',
+        severity: 'high' as const,
+        refs: [{ file: 'src/a.ts', line_start: 1, line_end: 3 }],
+      },
+    ],
+    review_focus: [{ file: 'src/a.ts', line: 2, reason: 'r' }],
+    head_sha: 'abc',
+    generated_at: '2026-12-05T00:00:00.000Z',
+    provider: 'openrouter',
+    model: 'm',
+    tokens_in: 10,
+    tokens_out: 5,
+    cost_usd: 0.01,
+    inputs: [{ kind: 'title' as const, ref: 'pr-title', tokens: 3, truncated: false, dropped: false }],
+    missing: [{ input: 'intent' as const, reason: 'not_derived' as const }],
+    dropped: { risks: 0, review_focus: 0 },
+  });
+
+  it('PrBriefRecord and PrBriefResponse accept a valid record (and an absent brief)', () => {
+    expect(PrBriefRecord.parse(record())).toEqual(record());
+    expect(() => PrBriefResponse.parse({ brief: record(), current_head_sha: 'abc', stale: false })).not.toThrow();
+    expect(() => PrBriefResponse.parse({ brief: null, current_head_sha: 'abc', stale: false })).not.toThrow();
+  });
+
+  it('accepts null token and cost fields and refs without lines', () => {
+    const r = record();
+    r.risks[0]!.refs = [{ file: 'src/a.ts' } as never];
+    expect(() => PrBriefRecord.parse({ ...r, tokens_in: null, tokens_out: null, cost_usd: null })).not.toThrow();
+  });
+
+  it('rejects line_end < line_start', () => {
+    const r = record();
+    r.risks[0]!.refs = [{ file: 'src/a.ts', line_start: 5, line_end: 4 }];
+    expect(PrBriefRecord.safeParse(r).success).toBe(false);
+  });
+
+  it('rejects more than 8 risks, more than 10 focus items and an empty summary', () => {
+    const r = record();
+    expect(PrBriefRecord.safeParse({ ...r, risks: Array.from({ length: 9 }, () => r.risks[0]) }).success).toBe(false);
+    expect(PrBriefRecord.safeParse({ ...r, risks: Array.from({ length: 8 }, () => r.risks[0]) }).success).toBe(true);
+    expect(PrBriefRecord.safeParse({ ...r, review_focus: Array.from({ length: 11 }, () => r.review_focus[0]) }).success).toBe(false);
+    expect(PrBriefRecord.safeParse({ ...r, summary: '' }).success).toBe(false);
+    expect(PrBriefRecord.safeParse({ ...r, summary: 'x'.repeat(601) }).success).toBe(false);
+  });
+
+  it('rejects a risk without refs and an unknown missing reason', () => {
+    const r = record();
+    expect(PrBriefRecord.safeParse({ ...r, risks: [{ ...r.risks[0], refs: [] }] }).success).toBe(false);
+    expect(PrBriefRecord.safeParse({ ...r, missing: [{ input: 'intent', reason: 'because' }] }).success).toBe(false);
+  });
+
+  it('the seeded brief is a valid PrBriefRecord', () => {
+    expect(() => PrBriefRecord.parse(seedPrBrief('x'))).not.toThrow();
+    expect(seedPrBrief('x').head_sha).toBe('x');
   });
 });

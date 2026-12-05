@@ -15,6 +15,9 @@ in the DB). The canonical, reviewable copies live next to this file:
   [`skills/api-contract/`](./skills/api-contract/): `breaking-change`,
   `response-schema`, `semver-discipline`, `deprecation-policy`. A fresh `pnpm db:seed`
   creates this agent with all four skills linked (`server/src/db/seed-skills.ts`).
+- [`risk-brief.md`](./risk-brief.md) — not an agent prompt: the code-owned prompt of
+  the PR Brief (`risk_brief` model, SPEC-02): fenced sections, the 8,000-token budget
+  and cut order, the output schema and how the answer is grounded.
 
 > The DB is the source of truth at run time. These files are the human-readable
 > originals — when you change a prompt, edit the file here **and** push it to the

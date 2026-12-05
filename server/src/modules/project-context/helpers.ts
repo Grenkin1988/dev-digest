@@ -1,6 +1,6 @@
 import picomatch from 'picomatch';
 import type { AttachedDoc, ProjectDocTrace, ProjectDocType } from '@devdigest/shared';
-import { estimateTokens } from '../skills/helpers.js';
+import { estimateTokens } from '../_shared/helpers.js';
 import {
   CHUNK_MAX_TOKENS,
   DOC_EXTENSION,

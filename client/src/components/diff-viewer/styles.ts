@@ -12,6 +12,27 @@ export const s = {
     overflow: "hidden",
     background: "var(--bg-elevated)",
   } satisfies CSSProperties,
+  // Deep-link target: scroll below the sticky PR header, ring while highlighted.
+  // Replaces the `border` shorthand wholesale (no borderColor mixing).
+  fileCardTarget: {
+    scrollMarginTop: `var(${STICKY_OFFSET_VAR}, 0px)`,
+  } satisfies CSSProperties,
+  fileCardHighlight: {
+    border: "1px solid var(--accent)",
+    boxShadow: "0 0 0 2px var(--accent-bg)",
+  } satisfies CSSProperties,
+  lineHighlight: {
+    background: "var(--accent-bg)",
+    boxShadow: "inset 3px 0 0 var(--accent)",
+  } satisfies CSSProperties,
+  lineAnchor: {
+    scrollMarginTop: `var(${STICKY_OFFSET_VAR}, 0px)`,
+  } satisfies CSSProperties,
+  targetNotice: {
+    padding: "6px 14px",
+    fontSize: 12.5,
+    color: "var(--text-secondary)",
+  } satisfies CSSProperties,
   fileHeader: {
     display: "flex",
     alignItems: "center",

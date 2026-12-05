@@ -60,7 +60,7 @@ export interface ProjectContextDoc {
  * A label goes inside `source="..."`, so it must not be able to break out of the
  * attribute or the tag: no quotes, angle brackets, backslashes or control chars.
  */
-function isSafeLabel(label: string): boolean {
+export function isSafeLabel(label: string): boolean {
   return label.length > 0 && label.length <= 512 && /^[^"'<>`\\\u0000-\u001f\u007f]+$/.test(label);
 }
 

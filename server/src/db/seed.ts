@@ -3,6 +3,7 @@ import 'dotenv/config';
 import { createDb, type Db } from './client.js';
 import * as t from './schema.js';
 import { eq, and } from 'drizzle-orm';
+import type { PrBriefRecord } from '@devdigest/shared';
 import {
   GENERAL_REVIEWER_PROMPT,
   SECURITY_REVIEWER_PROMPT,
@@ -32,6 +33,56 @@ const DEFAULT_MODEL = 'deepseek/deepseek-v4-flash';
 
 export const DEFAULT_WORKSPACE_NAME = 'default';
 export const SYSTEM_USER_EMAIL = 'you@local';
+
+/** All-added patch of the seeded `src/config.ts` (4 additions): lets the diff view render lines 1-4. */
+export const SEED_CONFIG_PATCH = [
+  '@@ -0,0 +1,4 @@',
+  '+export const RATE_LIMIT_WINDOW_MS = 60_000;',
+  '+export const RATE_LIMIT_MAX = 100;',
+  '+export const RATE_LIMIT_BURST = 20;',
+  '+export const TRUST_PROXY = true;',
+].join('\n');
+
+/** The seeded brief of PR #482. Bound to the seeded head SHA, so it is not stale. */
+export function seedPrBrief(headSha: string): PrBriefRecord {
+  return {
+    summary:
+      'Adds a token-bucket rate limiter to the public API endpoints and wires it in through new config defaults.',
+    risks: [
+      {
+        kind: 'security',
+        title: 'Limiter can be bypassed behind a proxy',
+        explanation: 'The limiter key may come from a client-controlled header when the proxy is trusted.',
+        severity: 'high',
+        refs: [{ file: 'src/middleware/ratelimit.ts', line_start: 1, line_end: 20 }],
+      },
+      {
+        kind: 'configuration',
+        title: 'Default limit may be too permissive',
+        explanation: 'The new defaults allow bursts that could still overload the public endpoints.',
+        severity: 'medium',
+        refs: [{ file: 'src/config.ts', line_start: 2, line_end: 3 }],
+      },
+    ],
+    review_focus: [
+      { file: 'src/config.ts', line: 2, reason: 'default request limit' },
+      { file: 'src/api/public/webhooks.ts', line: 10, reason: 'limiter wiring on a public route' },
+    ],
+    head_sha: headSha,
+    generated_at: '2026-01-01T00:00:00.000Z',
+    provider: 'openrouter',
+    model: 'seed',
+    tokens_in: null,
+    tokens_out: null,
+    cost_usd: null,
+    inputs: [
+      { kind: 'title', ref: 'title', tokens: 12, truncated: false, dropped: false },
+      { kind: 'files', ref: '4', tokens: 60, truncated: false, dropped: false },
+    ],
+    missing: [{ input: 'intent', reason: 'not_derived' }],
+    dropped: { risks: 0, review_focus: 0 },
+  };
+}
 
 export async function seed(db: Db): Promise<{ workspaceId: string; userId: string }> {
   // ---- workspace + user (no-auth defaults) ----
@@ -125,7 +176,7 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     await db.insert(t.prFiles).values([
       { prId: pr!.id, path: 'src/middleware/ratelimit.ts', additions: 84, deletions: 0 },
       { prId: pr!.id, path: 'src/api/public/webhooks.ts', additions: 31, deletions: 6 },
-      { prId: pr!.id, path: 'src/config.ts', additions: 4, deletions: 0 },
+      { prId: pr!.id, path: 'src/config.ts', additions: 4, deletions: 0, patch: SEED_CONFIG_PATCH },
       { prId: pr!.id, path: 'src/api/users.ts', additions: 7, deletions: 2 },
     ]);
 
@@ -179,6 +230,12 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
       },
     ]);
   }
+
+  // ---- cached PR brief for PR #482 (SPEC-02; powers the e2e flow, no model call) ----
+  await db
+    .insert(t.prBrief)
+    .values({ prId: pr!.id, json: seedPrBrief(pr!.headSha) })
+    .onConflictDoNothing({ target: t.prBrief.prId });
 
   // ---- built-in agents (the five starter presets) ----
   // Prompt bodies live in ./seed-prompts.ts (mirrored in docs/agent-prompts/*.md).

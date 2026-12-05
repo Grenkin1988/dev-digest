@@ -1,7 +1,8 @@
 import { simpleGit } from 'simple-git';
 import type { RepoRef } from '@devdigest/shared';
 import { RepoFileError, type RepoFileAtRef } from '../../modules/intent/ports.js';
-import { DOC_PATH_PATTERN, PR_TEMPLATE_CANDIDATES } from '../../modules/intent/constants.js';
+import { DOC_PATH_PATTERN } from '../../modules/_shared/constants.js';
+import { PR_TEMPLATE_CANDIDATES } from '../../modules/intent/constants.js';
 
 /** Hard caps: a blob over MAX_BYTES is rejected before it is read; git gets TIMEOUT_MS. */
 export const FILE_AT_REF_MAX_BYTES = 100 * 1024;

@@ -7,8 +7,8 @@ import React from "react";
 import { useTranslations } from "next-intl";
 import { Icon } from "@devdigest/ui";
 import type { PrFile } from "@/lib/types";
-import { AUTO_EXPAND_MAX_LINES } from "../constants";
-import { parsePatch, type Line } from "../helpers";
+import { AUTO_EXPAND_MAX_LINES, TARGET_HIGHLIGHT_MS } from "../constants";
+import { lineInRendered, parsePatch, type Line } from "../helpers";
 import {
   buildThreads,
   keysForLine,
@@ -34,20 +34,65 @@ function threadsForLine(ln: Line, matched: Map<string, CommentThread[]>): Commen
   return out;
 }
 
+/** Own component so the `brief` messages are read only when the notice shows. */
+function LineOutsideNotice({ line }: { line: number }) {
+  const t = useTranslations("brief.diffNav");
+  return (
+    <div role="status" style={s.targetNotice}>
+      {t("lineOutside", { line })}
+    </div>
+  );
+}
+
 export function FileCard({
   file,
   commenting,
   findings,
+  isTarget = false,
+  targetLine = null,
 }: {
   file: PrFile;
   commenting?: DiffCommentApi;
   findings?: DiffFindingApi;
+  /** This file is the deep-link target: open, scroll to and highlight it. */
+  isTarget?: boolean;
+  /** New-side line of the target to scroll to and highlight (null = the whole card). */
+  targetLine?: number | null;
 }) {
   const t = useTranslations("shell");
   const [open, setOpen] = React.useState(
     (file.additions ?? 0) + (file.deletions ?? 0) <= AUTO_EXPAND_MAX_LINES
   );
+  const [highlight, setHighlight] = React.useState(false);
+  const cardRef = React.useRef<HTMLDivElement>(null);
+  const scrolledFor = React.useRef<string | null>(null);
   const lines = React.useMemo(() => parsePatch(file.patch), [file.patch]);
+  const lineMissing = isTarget && targetLine !== null && !lineInRendered(lines, targetLine);
+
+  // A new target opens the card and starts the ~2 s highlight (timer cleaned up).
+  React.useEffect(() => {
+    if (!isTarget) {
+      scrolledFor.current = null;
+      return;
+    }
+    setOpen(true);
+    setHighlight(true);
+    const timer = setTimeout(() => setHighlight(false), TARGET_HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [isTarget, targetLine]);
+
+  // Once the body is rendered, scroll the line (or the card) into view, once per target.
+  React.useEffect(() => {
+    if (!isTarget || !open) return;
+    const key = `${file.path}:${targetLine ?? ""}`;
+    if (scrolledFor.current === key) return;
+    scrolledFor.current = key;
+    const line =
+      targetLine !== null && !lineMissing
+        ? cardRef.current?.querySelector(`[data-new-line="${targetLine}"]`)
+        : null;
+    (line ?? cardRef.current)?.scrollIntoView?.({ block: "center" });
+  }, [isTarget, open, targetLine, lineMissing, file.path]);
 
   // Group this file's comments into threads, then split into ones we can anchor
   // to a rendered line vs. "outdated" (GitHub dropped the line / it's not here).
@@ -78,7 +123,15 @@ export function FileCard({
     : 0;
 
   return (
-    <div style={s.fileCard}>
+    <div
+      ref={cardRef}
+      style={{
+        ...s.fileCard,
+        ...(isTarget ? s.fileCardTarget : null),
+        ...(isTarget && highlight && (targetLine === null || lineMissing) ? s.fileCardHighlight : null),
+      }}
+      data-diff-target={isTarget ? "true" : undefined}
+    >
       <button
         type="button"
         aria-expanded={open}
@@ -104,6 +157,7 @@ export function FileCard({
       </button>
       {open && (
         <div style={s.fileBody}>
+          {lineMissing && targetLine !== null && <LineOutsideNotice line={targetLine} />}
           {lines.length === 0 ? (
             <div style={s.noDiff}>{t("diffViewer.noDiffText")}</div>
           ) : (
@@ -116,6 +170,13 @@ export function FileCard({
                 commenting={commenting}
                 lineFindings={findingsOnLine(ln, matchedFindings)}
                 findings={findings}
+                highlighted={
+                  isTarget &&
+                  highlight &&
+                  targetLine !== null &&
+                  ln.kind !== "del" &&
+                  ln.newNo === targetLine
+                }
               />
             ))
           )}
