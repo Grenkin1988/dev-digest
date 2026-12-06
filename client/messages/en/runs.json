@@ -34,7 +34,18 @@
       "memoryPulled": "Memory pulled",
       "specsRead": "Specs read",
       "items": "{count, plural, one {# item} other {# items}}",
-      "none": "none"
+      "none": "none",
+      "specTokens": "≈ {count, number} tok",
+      "fromSkill": "from skill: {name}",
+      "changedInPr": "(changed in PR)",
+      "docStatus": {
+        "injected": "injected",
+        "missing": "missing",
+        "too_large": "too_large",
+        "not_utf8": "not_utf8",
+        "invalid_path": "invalid_path",
+        "over_budget": "over_budget"
+      }
     },
     "stat": {
       "duration": "DURATION",
@@ -48,7 +59,7 @@
       "approxTokens": "≈{count} tok",
       "memory": "Memory (dynamic)",
       "repoMap": "Repo skeleton — repo-intel (dynamic)",
-      "specs": "Project context (dynamic)",
+      "specs": "Project context — attached docs (untrusted)",
       "callers": "Callers of changed symbols — repo-intel (dynamic)",
       "user": "User / diff (dynamic)",
       "copy": "Copy",

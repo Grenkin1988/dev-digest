@@ -24,6 +24,7 @@ export function CodeLine({
   commenting,
   lineFindings = NO_FINDINGS,
   findings,
+  highlighted = false,
 }: {
   ln: Line;
   path: string;
@@ -32,6 +33,8 @@ export function CodeLine({
   /** Review findings anchored to this line. */
   lineFindings?: FindingRecord[];
   findings?: DiffFindingApi;
+  /** This line is the deep-link target (briefly highlighted). */
+  highlighted?: boolean;
 }) {
   const t = useTranslations("shell.diffViewer");
   const [hover, setHover] = React.useState(false);
@@ -51,14 +54,17 @@ export function CodeLine({
   const topSev = topSeverity(lineFindings);
   // The bar spans the line and the finding cards under it.
   const wrapStyle = topSev ? { ...cs.rowWrap, ...findingBarFor(SEV[topSev].c) } : cs.rowWrap;
+  // New-side anchor for deep links (added and context lines only).
+  const newLine = ln.kind === "del" ? undefined : ln.newNo;
 
   return (
     <div
-      style={wrapStyle}
+      style={newLine === undefined ? wrapStyle : { ...wrapStyle, ...s.lineAnchor }}
+      data-new-line={newLine}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <div style={lineRowFor(ln.kind)}>
+      <div style={highlighted ? { ...lineRowFor(ln.kind), ...s.lineHighlight } : lineRowFor(ln.kind)}>
         <span className="mono tnum" style={{ ...s.lineNo, position: "relative" }}>
           {showAdd && target && (
             <button

@@ -13,3 +13,5 @@ The executable flows are `NN-name.flow.json` files in this folder (run by `../ru
 | `06-onboarding.flow.json` | Onboarding |
 | `07-settings.flow.json` | Settings |
 | `08-pr-smart-diff.flow.json` | PR Files changed: Smart order default, role group, switch to Original order |
+| `09-agent-context-not-cloned.flow.json` | Agent Context tab on the seeded, uncloned repo shows the "not cloned or synced yet" state (SPEC-01 AC-60) |
+| `10-pr-brief.flow.json` | PR Overview shows the seeded, cached PR Brief (summary, Risk areas); a Review focus link opens Files changed on that file via `?tab=diff&file=&line=` (SPEC-02 AC-30, AC-34, AC-44) |

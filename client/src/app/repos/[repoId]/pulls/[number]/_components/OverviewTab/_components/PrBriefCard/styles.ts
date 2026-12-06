@@ -1,0 +1,57 @@
+import type { CSSProperties } from "react";
+
+export const s = {
+  wrap: { display: "flex", flexDirection: "column", gap: 16, minWidth: 0 } satisfies CSSProperties,
+  panel: {
+    border: "1px solid var(--border)",
+    borderRadius: 8,
+    background: "var(--bg-elevated)",
+    padding: 16,
+    display: "flex",
+    flexDirection: "column",
+    gap: 14,
+    minWidth: 0,
+  } satisfies CSSProperties,
+  header: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
+  } satisfies CSSProperties,
+  spacer: { marginRight: "auto" } satisfies CSSProperties,
+  summary: {
+    margin: 0,
+    fontSize: 15,
+    lineHeight: 1.55,
+    fontWeight: 600,
+    color: "var(--text-primary)",
+    overflowWrap: "anywhere",
+  } satisfies CSSProperties,
+  section: { display: "flex", flexDirection: "column", gap: 8 } satisfies CSSProperties,
+  sectionTitle: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    margin: 0,
+    fontSize: 11,
+    fontWeight: 700,
+    letterSpacing: "0.08em",
+    textTransform: "uppercase",
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
+  list: {
+    margin: 0,
+    padding: 0,
+    listStyle: "none",
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+  } satisfies CSSProperties,
+  muted: { fontSize: 13, color: "var(--text-muted)", margin: 0 } satisfies CSSProperties,
+  footer: {
+    borderTop: "1px solid var(--border)",
+    paddingTop: 12,
+    fontSize: 11.5,
+    color: "var(--text-muted)",
+  } satisfies CSSProperties,
+} as const;

@@ -8,6 +8,17 @@ export interface Line {
   newNo?: number;
 }
 
+/** A deep-link target inside the diff: a file, and optionally a new-side line of it. */
+export interface DiffNavTarget {
+  file: string;
+  line: number | null;
+}
+
+/** True when `n` is the new-side number of a rendered added or context line. */
+export function lineInRendered(lines: readonly Line[], n: number): boolean {
+  return lines.some((l) => (l.kind === "add" || l.kind === "ctx") && l.newNo === n);
+}
+
 /** Parse unified-diff patch text into renderable lines with old/new line numbers. */
 export function parsePatch(patch: string | null | undefined): Line[] {
   if (!patch) return [];

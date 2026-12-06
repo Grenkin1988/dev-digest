@@ -775,3 +775,78 @@ describe('reviewPullRequest (map-reduce batching)', () => {
     });
   });
 });
+
+describe('reviewPullRequest (project-context specs, AC-56)', () => {
+  function twoFileDiff(): UnifiedDiff {
+    const paths = ['a.ts', 'b.ts'];
+    const raw = paths
+      .map((p) =>
+        [
+          `diff --git a/${p} b/${p}`,
+          `--- a/${p}`,
+          `+++ b/${p}`,
+          '@@ -0,0 +1,10 @@',
+          ...Array.from({ length: 10 }, (_, i) => `+line ${i + 1}`),
+        ].join('\n'),
+      )
+      .join('\n');
+    return {
+      raw,
+      files: paths.map((path) => ({
+        path,
+        additions: 10,
+        deletions: 0,
+        hunks: [
+          {
+            file: path,
+            oldStart: 0,
+            oldLines: 0,
+            newStart: 1,
+            newLines: 10,
+            newLineNumbers: Array.from({ length: 10 }, (_, i) => i + 1),
+          },
+        ],
+      })),
+    };
+  }
+  const empty = { verdict: 'approve', summary: 'ok', score: 100, findings: [] };
+  const userPrompts = (llm: MockLLMProvider) =>
+    llm.calls
+      .filter((c) => c.method === 'completeStructured')
+      .map(
+        (c) =>
+          (c.req as StructuredRequest<unknown>).messages.find((m) => m.role === 'user')!.content,
+      );
+
+  it('every map-reduce chunk call carries the same path-labelled Project context section', async () => {
+    const llm = new MockLLMProvider('openai', { structured: empty });
+    const outcome = await reviewPullRequest({
+      systemPrompt: 's',
+      model: 'm',
+      strategy: 'map-reduce',
+      mapChunkMaxLines: 5,
+      diff: twoFileDiff(),
+      llm,
+      specs: [{ path: 'docs/arch/layering.md', content: 'LAYERING-BODY' }],
+    });
+    expect(outcome.mode).toBe('map-reduce');
+    const prompts = userPrompts(llm);
+    expect(prompts).toHaveLength(2);
+    for (const p of prompts) {
+      expect(p).toContain('## Project context');
+      expect(p).toContain('<untrusted source="docs/arch/layering.md">\nLAYERING-BODY\n</untrusted>');
+    }
+    expect(outcome.assembly.specs).toContain('<untrusted source="docs/arch/layering.md">');
+  });
+
+  it('single-pass: one call, section present; with no specs the section is absent', async () => {
+    const llm = new MockLLMProvider('openai', { structured: empty });
+    const base = { systemPrompt: 's', model: 'm', strategy: 'single-pass' as const, diff: twoFileDiff(), llm };
+    await reviewPullRequest({ ...base, specs: [{ path: 'specs/a.md', content: 'X' }] });
+    await reviewPullRequest(base);
+    const prompts = userPrompts(llm);
+    expect(prompts).toHaveLength(2);
+    expect(prompts[0]).toContain('<untrusted source="specs/a.md">');
+    expect(prompts[1]).not.toContain('## Project context');
+  });
+});

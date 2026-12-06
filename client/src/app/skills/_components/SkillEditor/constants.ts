@@ -1,6 +1,6 @@
 import type { IconName } from "@devdigest/ui";
 
-export const TAB_KEYS = ["config", "preview", "stats", "versions"] as const;
+export const TAB_KEYS = ["config", "context", "preview", "stats", "versions"] as const;
 export type SkillTab = (typeof TAB_KEYS)[number];
 export const DEFAULT_TAB: SkillTab = "config";
 
@@ -13,6 +13,7 @@ export interface EditorTab {
 
 export const TABS: readonly EditorTab[] = [
   { key: "config", labelKey: "editor.tabs.config", icon: "Settings" },
+  { key: "context", labelKey: "editor.tabs.context", icon: "FileText" },
   { key: "preview", labelKey: "editor.tabs.preview", icon: "Eye" },
   { key: "stats", labelKey: "editor.tabs.stats", icon: "BarChart" },
   { key: "versions", labelKey: "editor.tabs.versions", icon: "History" },

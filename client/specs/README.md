@@ -2,5 +2,11 @@
 
 Index of feature specs for this module. Add a row whenever you add a spec here.
 
+Specs are written by the `spec-creator` agent as `SPEC-NN-<slug>.md`. `NN` is shared across
+the root `specs/` and `client/`, `server/`, `reviewer-core/specs/`. A spec that changes more than one package lives in the root [`specs/`](../../specs/README.md) and gets a pointer row here, marked "(cross-package)". Status: `draft` → `approved` (user) →
+`implemented` (doc-writer).
+
 | Spec | Status | Read when |
 |------|--------|-----------|
+| [SPEC-01 Project Context Folder](../../specs/SPEC-01-project-context-folder.md) (cross-package) | implemented | Agent/skill Context tabs, the Project Context page, or the trace drawer's Specs read / Project context block |
+| [SPEC-02 PR Brief](../../specs/SPEC-02-pr-brief.md) (cross-package) | implemented | The Overview PR Brief block (Generate/Refresh, Risk areas, Review focus, stale and missing-data states) or Files changed `file`/`line` URL navigation |

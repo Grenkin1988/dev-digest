@@ -30,7 +30,7 @@ export function PrDetailView({ repoId, number }: { repoId: string; number: strin
   const prId = pr?.id ?? null;
   const { data: reviews } = usePrReviews(prId);
   const invalidate = useInvalidateAfterRun(prId);
-  const { tab, setTab, traceRunId, setTrace } = usePrDetailParams(repoId, number);
+  const { tab, setTab, traceRunId, setTrace, diffTarget } = usePrDetailParams(repoId, number);
 
   // Reviews come newest-first; each is its own run (grouped into accordions).
   const runs = reviews ?? [];
@@ -108,6 +108,7 @@ export function PrDetailView({ repoId, number }: { repoId: string; number: strin
             canComment={pr.status === "open"}
             repoFullName={repoFullName}
             headSha={pr.head_sha}
+            target={diffTarget}
           />
         )}
       </div>

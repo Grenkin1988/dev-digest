@@ -15,6 +15,9 @@ in the DB). The canonical, reviewable copies live next to this file:
   [`skills/api-contract/`](./skills/api-contract/): `breaking-change`,
   `response-schema`, `semver-discipline`, `deprecation-policy`. A fresh `pnpm db:seed`
   creates this agent with all four skills linked (`server/src/db/seed-skills.ts`).
+- [`risk-brief.md`](./risk-brief.md) — not an agent prompt: the code-owned prompt of
+  the PR Brief (`risk_brief` model, SPEC-02): fenced sections, the 8,000-token budget
+  and cut order, the output schema and how the answer is grounded.
 
 > The DB is the source of truth at run time. These files are the human-readable
 > originals — when you change a prompt, edit the file here **and** push it to the
@@ -52,7 +55,7 @@ delimiter-wrapped (`prompt.ts:137-159`):
 ## Skills / rules        (the agent's linked + enabled skills, in link order; trusted, not wrapped)
 ## Relevant memory       (curated memory items)
 ## Repo skeleton         (untrusted, repo-derived)
-## Project context       (untrusted spec chunks)
+## Project context       (untrusted; one block per attached repo doc, labelled with its path)
 ## Callers of changed symbols  (untrusted, repo-derived)
 ## Diff to review        (untrusted)
 ```
@@ -60,6 +63,42 @@ delimiter-wrapped (`prompt.ts:137-159`):
 Sections with no content are omitted. Everything repo- or author-derived is wrapped
 in `<untrusted source="…">…</untrusted>` so the model can tell instructions
 (system) from data (user).
+
+## Project context
+
+An operator can attach repo docs (`.md` under `specs/` or `docs/`) to an agent or a
+skill, per repository, on the editor's Context tab. You write nothing in the agent
+prompt for this; this section explains what your agent will see.
+
+- **Shape.** Each doc becomes its own block under `## Project context`, in resolved
+  order, labelled with the doc's repo-relative path (`reviewer-core/src/prompt.ts:141-144`,
+  `:166`). Example:
+
+  ```
+  ## Project context
+  <untrusted source="specs/public-api.md">
+  ...doc text...
+  </untrusted>
+  ```
+
+  A `</untrusted>` inside a doc is escaped, so a doc can't close its block
+  (`prompt.ts:47`). The fixed injection guard applies to these blocks like any other.
+- **Which docs, in which order.** The agent's own attachments first, in their order;
+  then each enabled, linked skill's attachments in link order. A path seen twice
+  appears once (`server/src/modules/project-context/service.ts:229`, `helpers.ts:206`).
+- **Which version.** Docs are read at the PR's base (`origin/<base>`), never the head,
+  so a PR can't change the rules it is reviewed against
+  (`server/src/modules/reviews/run-executor.ts:477`).
+- **Limits.** At most `PROJECT_CONTEXT_BUDGET_TOKENS` (default 8,000) estimated tokens
+  per prompt; the first doc that doesn't fit and every later one is skipped, never cut.
+  Docs over `PROJECT_CONTEXT_MAX_DOC_BYTES` (default 100 KB), missing, or not UTF-8 are
+  skipped too (`helpers.ts:249`). With map-reduce, the same section goes into every
+  chunk call.
+- **Safe labels.** A path with a quote, `<`, `>`, backtick, backslash or control
+  character, or one over 512 characters, gets no block (`prompt.ts:63`, `isSafeLabel`).
+- **Always on.** It applies whatever the agent's `repo_intel` setting is.
+- **Where to look.** The run trace's "Specs read" row lists injected paths with token
+  costs and skipped ones with the reason; the run log has one `project context: ...` line.
 
 ## Stated intent and the scope filter
 

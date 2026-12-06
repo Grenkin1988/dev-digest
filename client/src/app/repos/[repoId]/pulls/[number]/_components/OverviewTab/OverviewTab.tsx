@@ -7,12 +7,14 @@ import type { PrDetail } from "@devdigest/shared";
 import { RunCostBadge } from "@/components/run-cost-badge";
 import { BlastRadiusCard } from "./_components/BlastRadiusCard";
 import { IntentCard } from "./_components/IntentCard";
+import { PrBriefCard } from "./_components/PrBriefCard";
 import { s } from "./styles";
 
 interface OverviewTabProps {
   pr: Pick<
     PrDetail,
     | "id"
+    | "number"
     | "head_sha"
     | "body"
     | "cost_usd"
@@ -32,7 +34,7 @@ export function OverviewTab({ pr, repoId, repoFullName }: OverviewTabProps) {
   const tBrief = useTranslations("brief");
   return (
     <>
-      {/* Preliminary PR Brief: only the cost rows for now; the verdict card lands here later. */}
+      {/* PR Brief header block: the review cost rows; the brief card follows below. */}
       <section>
         <SectionLabel icon="FileText">{tBrief("title")}</SectionLabel>
         <div style={s.briefCard} data-testid="pr-brief">
@@ -63,16 +65,19 @@ export function OverviewTab({ pr, repoId, repoFullName }: OverviewTabProps) {
           </div>
         </div>
       </section>
-      {/* Brief row: the Intent card first, the Blast radius card in the right slot. */}
-      <div style={s.briefRow}>
-        <IntentCard prId={pr.id} headSha={pr.head_sha} />
-        <BlastRadiusCard
-          prId={pr.id}
-          headSha={pr.head_sha}
-          repoId={repoId}
-          repoFullName={repoFullName}
-        />
-      </div>
+      {/* The AI brief (summary, risk areas, review focus), then the Intent card first and
+          the Blast radius card in the right slot. */}
+      <PrBriefCard prId={pr.id} headSha={pr.head_sha} repoId={repoId} number={pr.number}>
+        <div style={s.briefRow}>
+          <IntentCard prId={pr.id} headSha={pr.head_sha} />
+          <BlastRadiusCard
+            prId={pr.id}
+            headSha={pr.head_sha}
+            repoId={repoId}
+            repoFullName={repoFullName}
+          />
+        </div>
+      </PrBriefCard>
       {pr.body && (
         <section>
           <SectionLabel icon="MessageSquare">Description</SectionLabel>

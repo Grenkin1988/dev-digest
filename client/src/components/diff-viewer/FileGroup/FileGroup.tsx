@@ -10,6 +10,7 @@ import { DEFAULT_COLLAPSED_ROLES, ROLE_DOT_COLOR } from "../constants";
 import type { DiffCommentApi } from "../comments";
 import { dotFor, s, chevronFor } from "../styles";
 import { groupFindingFileCount, findingsByPath, type DiffFindingApi } from "../smart-diff";
+import type { DiffNavTarget } from "../helpers";
 import { FileCard } from "../FileCard";
 
 export function FileGroup({
@@ -17,14 +18,24 @@ export function FileGroup({
   files,
   commenting,
   findings,
+  target,
 }: {
   role: SmartDiffRole;
   files: PrFile[];
   commenting?: DiffCommentApi;
   findings?: DiffFindingApi;
+  /** Deep-link target; a group that contains its file is forced open. */
+  target?: DiffNavTarget | null;
 }) {
   const t = useTranslations("prReview.smartDiff");
   const [open, setOpen] = React.useState(!DEFAULT_COLLAPSED_ROLES.includes(role));
+  const forceOpen = !!target && files.some((f) => f.path === target.file);
+  const targetFile = target?.file;
+  const targetLine = target?.line;
+  // Syncs the DOM state with the URL target; the user can still collapse it afterwards.
+  React.useEffect(() => {
+    if (forceOpen) setOpen(true);
+  }, [forceOpen, targetFile, targetLine]);
   const findingFiles = findings
     ? groupFindingFileCount(files, findingsByPath(findings.findings))
     : 0;
@@ -52,7 +63,14 @@ export function FileGroup({
       {open && (
         <div style={s.groupList}>
           {files.map((f) => (
-            <FileCard key={f.path} file={f} commenting={commenting} findings={findings} />
+            <FileCard
+              key={f.path}
+              file={f}
+              commenting={commenting}
+              findings={findings}
+              isTarget={target?.file === f.path}
+              targetLine={target?.file === f.path ? target.line : null}
+            />
           ))}
         </div>
       )}

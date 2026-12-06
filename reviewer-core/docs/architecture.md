@@ -77,6 +77,7 @@ by both the server path and the CI path.
 
 - **Trusted:** the agent system prompt, linked skills, curated memory, `LANGUAGE_RULE` (`:34`, forces English output), and `INJECTION_GUARD` (`:16`).
 - **Untrusted:** the diff, PR description (capped at 4000 chars), specs, repo map and callers. Each is wrapped with `wrapUntrusted` (`:39`) in `<untrusted source="…">`, and any embedded closing tag is escaped.
+- **Project context** (`ReviewInput.specs`, `src/review/run.ts:126`) is a list of `ProjectContextDoc { path, content }` (`src/prompt.ts:54`). Each doc gets its own `<untrusted source="<path>">` block under `## Project context` (`prompt.ts:141-144`, `:166`), after the repo skeleton. A doc whose path isn't a safe label (empty, over 512 chars, or holding `"`, `'`, `<`, `>`, a backtick, a backslash or a control character) is dropped (`prompt.ts:63`, `isSafeLabel`). The server builds the list; the engine adds no call for it.
 - The guard says untrusted text can never descope the review ("test fixture", "ignore this", in any language). It names derived intent and scope as untrusted too (`:18`, `:26-27`).
 - The derived intent is wrapped as `<untrusted source="intent">` (`:143`). `SCOPE_RULE` (trusted) says scope never changes severity (`:42-45`).
 

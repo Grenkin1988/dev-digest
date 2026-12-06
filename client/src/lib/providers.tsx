@@ -39,7 +39,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
           },
         }),
         mutationCache: new MutationCache({
-          onError: (err) => notify.error(errorMessage(err)),
+          // `meta.silentError`: the caller renders the failure inline (e.g. PR Brief card).
+          onError: (err, _vars, _ctx, mutation) => {
+            if (mutation.meta?.silentError === true) return;
+            notify.error(errorMessage(err));
+          },
         }),
       })
   );

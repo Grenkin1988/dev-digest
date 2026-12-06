@@ -1,0 +1,17 @@
+{
+  "name": "PR Overview shows the cached PR Brief and a Review focus item opens Files changed on that file",
+  "description": "From PR #482, the Overview tab renders the seeded PR brief (summary, Risk areas, Review focus) straight from the pr_brief cache, with no model call (SPEC-02 AC-30, AC-1). Clicking the Review focus link src/config.ts:2 switches to Files changed with file/line in the URL (AC-34) and the target file renders (AC-44). Read-only seeded data. Assumes a freshly-seeded DB (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["find", "text", "Add rate limiting to public API endpoints", "click"], "label": "open the PR row" },
+    { "cmd": ["wait", "--url", "/pulls/482"], "label": "navigate to the PR detail route" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail and cached brief settle" },
+    { "cmd": ["wait", "--text", "Adds a token-bucket rate limiter to the public API endpoints"], "label": "the cached brief summary renders without generating" },
+    { "cmd": ["wait", "--text", "Default limit may be too permissive"], "label": "a seeded risk renders under Risk areas" },
+    { "cmd": ["find", "role", "link", "click", "--name", "src/config.ts:2", "--exact"], "label": "click the Review focus item src/config.ts:2" },
+    { "cmd": ["wait", "--url", "tab=diff"], "label": "the Files changed tab is active in the URL" },
+    { "cmd": ["wait", "--url", "file=src%2Fconfig.ts"], "label": "the target file is in the URL" },
+    { "cmd": ["wait", "--text", "src/config.ts"], "label": "the target file renders in Files changed" }
+  ]
+}

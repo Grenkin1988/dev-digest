@@ -1,24 +1,67 @@
 {
-  "title": "Project Context",
-  "chunks": "{count} chunks",
-  "reindex": "Re-index",
-  "indexing": "Indexing…",
-  "resync": "Resync",
-  "resyncing": "Resyncing…",
-  "indexStatus": "Index status: {status}",
-  "loadError": "Couldn’t load specs",
-  "kb": "{kb}kb",
-  "empty": {
-    "title": "No spec files yet",
-    "body": "Drop your PRDs, tech specs, and acceptance criteria under .devdigest/specs/. Every agent and the PR brief read them as grounding context."
+  "notCloned": "This repository isn’t cloned or synced yet.",
+  "empty": "No project docs found under {roots}",
+  "picker": {
+    "filterPlaceholder": "Filter docs…",
+    "loadError": "Couldn’t load project docs",
+    "noMatch": "No docs match.",
+    "reorder": "Reorder {path}",
+    "moved": "{name} moved to position {pos} of {total}",
+    "missing": "missing",
+    "detach": "Detach",
+    "detachAria": "Detach {path}",
+    "tooLarge": "too large",
+    "tokens": "≈ {count, number} tokens",
+    "preview": "Preview",
+    "previewAria": "Preview {path}",
+    "truncated": "List truncated at {shown} of {total} docs — type to search all."
   },
-  "mode": {
-    "preview": "preview",
-    "edit": "edit"
+  "preview": {
+    "title": "Preview: {path}",
+    "error": "Couldn’t load this doc"
   },
-  "editor": {
-    "loadError": "Couldn’t load spec",
-    "save": "Save",
-    "saving": "Saving…"
+  "page": {
+    "crumb": "Project Context",
+    "loadError": "Couldn’t load project docs",
+    "tree": "Docs",
+    "selectDoc": "Select a doc to preview it.",
+    "usedBy": "Used by {agents, plural, one {# agent} other {# agents}} · {skills, plural, one {# skill} other {# skills}}",
+    "truncated": "Showing {shown} of {total} docs.",
+    "preview": "Preview"
+  },
+  "index": {
+    "never": "Not indexed yet",
+    "running": "Indexing…",
+    "done": "Indexed: {files, plural, one {# file} other {# files}} · {chunks, plural, one {# chunk} other {# chunks}}",
+    "last": "last {when}",
+    "embeddingsOff": "embeddings off",
+    "failed": "Index failed: {message}",
+    "refresh": "Refresh",
+    "refreshFailed": "Couldn’t start the re-index."
+  },
+  "ago": {
+    "now": "just now",
+    "minutes": "{count, plural, one {# min ago} other {# min ago}}",
+    "hours": "{count, plural, one {# hour ago} other {# hours ago}}",
+    "days": "{count, plural, one {# day ago} other {# days ago}}"
+  },
+  "noRepo": {
+    "title": "No repository yet",
+    "body": "Project context is attached per repository. Add a repository first.",
+    "cta": "Add a repository"
+  },
+  "tab": {
+    "inheritedTitle": "Inherited from skills (read-only)",
+    "inheritedFrom": "from: {skill}",
+    "loadError": "Couldn’t load the attached docs",
+    "saveFailed": "Couldn’t save the attached docs.",
+    "saveInvalid": "Couldn’t save: {paths}",
+    "budget": "≈ {used, number} / {budget, number} tokens",
+    "overBudget": "Over budget: docs past {budget, number} tokens are skipped.",
+    "untrustedNote": "Injected as an untrusted block (## Project context) into every run.",
+    "repo": "repo: {name}"
+  },
+  "panel": {
+    "title": "Project context"
   }
 }

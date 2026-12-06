@@ -3,22 +3,24 @@ import type { PrFile } from '@devdigest/shared';
 import {
   addedLinesExcerpt,
   computeConfidence,
-  extractReferences,
   fileStatus,
   filterOffReason,
   formatIntentLogLine,
   hunkHeaders,
-  isAllowlistedDocPath,
   isDescriptiveCommit,
   isEffectivelyEmptyBody,
-  isStale,
-  issueFailureReason,
   prepareCommits,
   prepareFiles,
-  redactRef,
   renderIntentSection,
   shouldFilterByScope,
 } from '../src/modules/intent/helpers.js';
+import {
+  extractReferences,
+  isAllowlistedDocPath,
+  isStale,
+  issueFailureReason,
+  redactRef,
+} from '../src/modules/_shared/helpers.js';
 
 const repo = { owner: 'acme', name: 'widgets' };
 

@@ -270,12 +270,105 @@ export const SpecFile = z.object({
 export type SpecFile = z.infer<typeof SpecFile>;
 
 export const IndexStatus = z.object({
-  status: z.enum(['idle', 'cloning', 'parsing', 'embedding', 'done', 'error']),
+  // `never` = docs were never indexed; `running` = a doc-index job is in flight.
+  status: z.enum(['never', 'running', 'idle', 'cloning', 'parsing', 'embedding', 'done', 'error']),
   pct: z.number().min(0).max(100),
   message: z.string().nullish(),
   chunks_indexed: z.number().int().nullish(),
+  files_indexed: z.number().int().nullish(),
+  last_indexed_at: z.string().nullish(),
+  /** True when the last index stored chunks without embeddings. */
+  embeddings_off: z.boolean().optional(),
 });
 export type IndexStatus = z.infer<typeof IndexStatus>;
+
+// ---- Project Context folder (repo docs attached to agents / skills) ----
+export const ProjectDocType = z.enum(['specs', 'docs']);
+export type ProjectDocType = z.infer<typeof ProjectDocType>;
+
+export const ProjectDoc = z.object({
+  path: z.string(),
+  type: ProjectDocType,
+  /** Token estimate of the doc at the repo's default branch. */
+  tokens: z.number().int(),
+  too_large: z.boolean(),
+  used_by: z.object({
+    agents: z.number().int(),
+    skills: z.number().int(),
+  }),
+});
+export type ProjectDoc = z.infer<typeof ProjectDoc>;
+
+export const ProjectDocList = z.discriminatedUnion('state', [
+  z.object({
+    state: z.literal('available'),
+    docs: z.array(ProjectDoc),
+    /** True when the list was cut at the cap; `total` is the uncut count. */
+    truncated: z.boolean(),
+    total: z.number().int(),
+    /** The configured search glob(s), shown in the empty state. */
+    search_roots: z.array(z.string()),
+  }),
+  z.object({
+    state: z.literal('not_available'),
+    reason: z.string(),
+  }),
+]);
+export type ProjectDocList = z.infer<typeof ProjectDocList>;
+
+export const ProjectDocListQuery = z.object({
+  q: z.string().max(200).optional(),
+});
+export type ProjectDocListQuery = z.infer<typeof ProjectDocListQuery>;
+
+export const ProjectDocPreviewQuery = z.object({
+  path: z.string().min(1),
+});
+export type ProjectDocPreviewQuery = z.infer<typeof ProjectDocPreviewQuery>;
+
+export const ProjectDocPreview = z.object({
+  path: z.string(),
+  content: z.string(),
+});
+export type ProjectDocPreview = z.infer<typeof ProjectDocPreview>;
+
+/** One attached path. `missing` = no longer present at the default branch. */
+export const AttachedDoc = z.object({
+  path: z.string(),
+  missing: z.boolean(),
+  type: ProjectDocType.optional(),
+  tokens: z.number().int().optional(),
+  too_large: z.boolean().optional(),
+});
+export type AttachedDoc = z.infer<typeof AttachedDoc>;
+
+const ProjectContextState = z.enum(['available', 'not_available']);
+
+export const AgentProjectContext = z.object({
+  state: ProjectContextState,
+  attached: z.array(AttachedDoc),
+  /** Docs brought in by the agent's enabled linked skills (read-only). */
+  inherited: z.array(
+    z.object({
+      skill_id: z.string(),
+      skill_name: z.string(),
+      docs: z.array(AttachedDoc),
+    }),
+  ),
+});
+export type AgentProjectContext = z.infer<typeof AgentProjectContext>;
+
+export const SkillProjectContext = z.object({
+  state: ProjectContextState,
+  attached: z.array(AttachedDoc),
+});
+export type SkillProjectContext = z.infer<typeof SkillProjectContext>;
+
+/** Body of PUT /agents|skills/:id/repos/:repoId/context (ordered, replaces the list). */
+export const ProjectContextSave = z.object({
+  paths: z.array(z.string().min(1)).max(50),
+});
+export type ProjectContextSave = z.infer<typeof ProjectContextSave>;
 
 // ---- Run request (review trigger; owned by A2, contract lives here) ----
 export const RunRequest = z.object({

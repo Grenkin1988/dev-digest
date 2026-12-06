@@ -140,6 +140,22 @@ cd ../client && pnpm install && pnpm dev               # web on :3000
 `client/`: `dev` · `build` · `start` · `test` · `typecheck`
 `mcp-server/`: `start` · `mcp:inspect` · `test` · `typecheck` · `lint`
 
+## Project context settings
+
+Reviews can inject repo docs attached to an agent or skill ([SPEC-01](specs/SPEC-01-project-context-folder.md)).
+Three optional `server/.env` variables tune it (`server/src/platform/config.ts:35-46`). An empty or missing
+value uses the default. The server reads them at boot, so restart it after a change.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `PROJECT_CONTEXT_GLOB` | `**/{specs,docs}/**/*.md` | Which files of `origin/<default_branch>` count as project docs |
+| `PROJECT_CONTEXT_BUDGET_TOKENS` | `8000` | Most estimated tokens (`ceil(chars / 4)`) of project context in one prompt; later docs are skipped as "over budget" |
+| `PROJECT_CONTEXT_MAX_DOC_BYTES` | `102400` | Per-doc size cap in bytes; larger docs are listed as "too large" and never injected |
+
+The client still shows the budget as a fixed 8,000 (`client/src/components/project-context/constants.ts:2`),
+so a changed `PROJECT_CONTEXT_BUDGET_TOKENS` is not reflected in the tab footer. The variables are listed
+(empty = default) in `server/.env.example`.
+
 ## Use from Claude Code (devdigest-mcp)
 
 Run `cd mcp-server && pnpm install` once and start the stack (`./scripts/dev.sh`, which does not

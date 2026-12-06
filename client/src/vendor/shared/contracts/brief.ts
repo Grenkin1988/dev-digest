@@ -168,3 +168,111 @@ export const PrBrief = z.object({
   history: PrHistory,
 });
 export type PrBrief = z.infer<typeof PrBrief>;
+
+// ---- Stored PR Brief record (pr_brief row, GET/POST /pulls/:id/brief) ----
+export const BriefRiskRef = z
+  .object({
+    file: z.string().min(1),
+    line_start: z.number().int().min(1).optional(),
+    line_end: z.number().int().min(1).optional(),
+  })
+  .refine(
+    (r) => r.line_start === undefined || r.line_end === undefined || r.line_end >= r.line_start,
+    { message: 'line_end must be >= line_start', path: ['line_end'] },
+  );
+export type BriefRiskRef = z.infer<typeof BriefRiskRef>;
+
+export const BriefRisk = z.object({
+  kind: z.string(),
+  title: z.string(),
+  explanation: z.string(),
+  severity: RiskSeverity,
+  refs: z.array(BriefRiskRef).min(1),
+});
+export type BriefRisk = z.infer<typeof BriefRisk>;
+
+export const ReviewFocusItem = z.object({
+  file: z.string().min(1),
+  line: z.number().int().min(1),
+  reason: z.string(),
+});
+export type ReviewFocusItem = z.infer<typeof ReviewFocusItem>;
+
+export const BriefInputKind = z.enum([
+  'intent',
+  'blast',
+  'files',
+  'hunks',
+  'finding_lines',
+  'title',
+  'body',
+  'issue',
+  'doc',
+]);
+export type BriefInputKind = z.infer<typeof BriefInputKind>;
+
+/** One input that fed the brief: kind + reference + size. Never the content. */
+export const BriefInput = z.object({
+  kind: BriefInputKind,
+  ref: z.string(),
+  tokens: z.number().int().min(0),
+  truncated: z.boolean(),
+  dropped: z.boolean(),
+});
+export type BriefInput = z.infer<typeof BriefInput>;
+
+export const BriefMissingInput = z.enum(['intent', 'blast', 'issue', 'docs']);
+export type BriefMissingInput = z.infer<typeof BriefMissingInput>;
+
+export const BriefMissingReason = z.enum([
+  'not_derived',
+  'no_clone',
+  'flag_off',
+  'index_failed',
+  'index_partial',
+  'repo_too_large',
+  'no_data',
+  'not_found',
+  'unreachable',
+  'no_token',
+  'timeout',
+  'not_present_at_head',
+  'path_not_allowlisted',
+  'too_large',
+  'host_not_allowlisted',
+]);
+export type BriefMissingReason = z.infer<typeof BriefMissingReason>;
+
+export const BriefMissing = z.object({
+  input: BriefMissingInput,
+  ref: z.string().optional(),
+  reason: BriefMissingReason,
+});
+export type BriefMissing = z.infer<typeof BriefMissing>;
+
+export const PrBriefRecord = z.object({
+  summary: z.string().min(1).max(600),
+  risks: z.array(BriefRisk).max(8),
+  review_focus: z.array(ReviewFocusItem).max(10),
+  head_sha: z.string(),
+  generated_at: z.string(),
+  provider: z.string(),
+  model: z.string(),
+  tokens_in: z.number().int().min(0).nullable(),
+  tokens_out: z.number().int().min(0).nullable(),
+  cost_usd: z.number().nullable(),
+  inputs: z.array(BriefInput),
+  missing: z.array(BriefMissing),
+  dropped: z.object({
+    risks: z.number().int().min(0),
+    review_focus: z.number().int().min(0),
+  }),
+});
+export type PrBriefRecord = z.infer<typeof PrBriefRecord>;
+
+export const PrBriefResponse = z.object({
+  brief: PrBriefRecord.nullable(),
+  current_head_sha: z.string(),
+  stale: z.boolean(),
+});
+export type PrBriefResponse = z.infer<typeof PrBriefResponse>;

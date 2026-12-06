@@ -14,6 +14,9 @@ export const HUNK_HEADER_RE = /@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
  */
 export const STICKY_OFFSET_VAR = "--diff-sticky-offset";
 
+/** How long a deep-link target (file card or line) stays highlighted. */
+export const TARGET_HIGHLIGHT_MS = 2000;
+
 /** Role-group dot colours (CSS variables from the design tokens). */
 export const ROLE_DOT_COLOR = {
   core: "var(--accent)",

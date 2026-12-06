@@ -9,33 +9,27 @@ import type {
 } from '@devdigest/shared';
 import { buildIntentPrompt, classifyIntent, type IntentPromptInput } from '@devdigest/reviewer-core';
 import { AppError, ExternalServiceError, NotFoundError } from '../../platform/errors.js';
-import { estimateTokens } from '../skills/helpers.js';
+import { BODY_MAX_CHARS, ISSUE_BODY_MAX_CHARS, SOURCE_TIMEOUT_MS, TITLE_MAX_CHARS } from '../_shared/constants.js';
 import {
-  BODY_MAX_CHARS,
-  DOC_MAX_CHARS,
-  INTENT_FEATURE,
-  ISSUE_BODY_MAX_CHARS,
-  PR_TEMPLATE_CANDIDATES,
-  SOURCE_TIMEOUT_MS,
-  TEMPLATE_MAX_CHARS,
-  TITLE_MAX_CHARS,
-} from './constants.js';
-import type { IntentDeps, IntentPullRef } from './deps.js';
-import {
-  addedLinesExcerpt,
   capText,
-  computeConfidence,
+  estimateTokens,
   extractReferences,
-  filterOffReason,
-  formatIntentLogLine,
-  isEffectivelyEmptyBody,
   isStale,
   issueDisplayRef,
   issueFailureReason,
+  safeErrorSummary,
+} from '../_shared/helpers.js';
+import { DOC_MAX_CHARS, INTENT_FEATURE, PR_TEMPLATE_CANDIDATES, TEMPLATE_MAX_CHARS } from './constants.js';
+import type { IntentDeps, IntentPullRef } from './deps.js';
+import {
+  addedLinesExcerpt,
+  computeConfidence,
+  filterOffReason,
+  formatIntentLogLine,
+  isEffectivelyEmptyBody,
   prepareCommits,
   prepareFiles,
   renderIntentSection,
-  safeErrorSummary,
   shouldFilterByScope,
   type IntentLogEvent,
 } from './helpers.js';

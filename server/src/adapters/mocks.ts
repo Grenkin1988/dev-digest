@@ -34,6 +34,7 @@ import type {
 } from '@devdigest/shared';
 import { parseUnifiedDiff } from './git/diff-parser.js';
 import { RepoFileError, type RepoFileAtRef } from '../modules/intent/ports.js';
+import type { DocTreeEntry, ProjectDocSource } from '../modules/project-context/ports.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -266,6 +267,63 @@ export class MockRepoFileAtRef implements RepoFileAtRef {
     if (hit instanceof RepoFileError) throw hit;
     return hit;
   }
+}
+
+export interface MockProjectDocOptions {
+  /** Files in the fake tree: path → text or raw bytes. */
+  files?: Record<string, string | Buffer>;
+  /** Extra tree entries (e.g. a symlink `{ mode: '120000' }`) the listing returns as given. */
+  extraEntries?: DocTreeEntry[];
+  /** Refs that resolve; default: every ref resolves. Pass `[]` to model "not cloned". */
+  refs?: string[];
+}
+
+/**
+ * Hermetic double for the `ProjectDocSource` port (`ContainerOverrides.projectDocs`):
+ * an in-memory tree, no git. Records every ref it was asked to resolve so a test can
+ * check the run read at `origin/<base>` (AC-29).
+ */
+export class MockProjectDocSource implements ProjectDocSource {
+  public resolved: { repo: RepoRef; ref: string }[] = [];
+  private readonly blobs = new Map<string, Buffer>();
+
+  constructor(private opts: MockProjectDocOptions = {}) {
+    for (const [path, content] of Object.entries(opts.files ?? {})) {
+      this.blobs.set(oidOf(path), typeof content === 'string' ? Buffer.from(content, 'utf8') : content);
+    }
+  }
+
+  async resolveRef(repo: RepoRef, ref: string): Promise<string | null> {
+    this.resolved.push({ repo, ref });
+    if (this.opts.refs && !this.opts.refs.includes(ref)) return null;
+    return 'a'.repeat(40);
+  }
+
+  async listTree(): Promise<DocTreeEntry[]> {
+    const files = Object.keys(this.opts.files ?? {}).map((path) => ({
+      path,
+      mode: '100644',
+      size: this.blobs.get(oidOf(path))?.byteLength ?? 0,
+      oid: oidOf(path),
+    }));
+    return [...files, ...(this.opts.extraEntries ?? [])];
+  }
+
+  async readBlobs(_repo: RepoRef, entries: { path: string; oid: string }[]): Promise<Map<string, Buffer>> {
+    const out = new Map<string, Buffer>();
+    for (const e of entries) {
+      const bytes = this.blobs.get(e.oid);
+      if (bytes) out.set(e.path, bytes);
+    }
+    return out;
+  }
+}
+
+/** Deterministic 40-hex fake blob id for a path. */
+function oidOf(path: string): string {
+  let h = 0;
+  for (let i = 0; i < path.length; i++) h = (h * 31 + path.charCodeAt(i)) >>> 0;
+  return h.toString(16).padStart(8, '0').repeat(5);
 }
 
 export class MockGitClient implements GitClient {
