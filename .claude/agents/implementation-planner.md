@@ -217,6 +217,18 @@ Recommendation: <mode> — because <reason>
    full `pnpm test`, `pnpm typecheck` and `pnpm lint` run in every touched package. For a
    reviewer-core prompt or pipeline change, the plan also runs
    `cd server && pnpm exec vitest run test/prompt-structured.test.ts test/prompt-callers.test.ts`.
+6. **Self-check before returning the plan.** A plan-audit gap costs a full re-plan on this
+   model, so catch the usual ones yourself and fix them before you answer:
+   - **Lanes:** each lane holds steps of one package only; no file is in two lanes; every
+     step owned by `user` or `main session` (dependency gate, do-not-touch confirmation,
+     e2e, `db:migrate`) sits outside every lane and before the lane that needs it.
+   - **Scope is complete:** every path named in a step, in the *Tests* table and in *AC
+     traceability* is listed under Scope (new files marked new), and Scope lists no file
+     that no step or test touches.
+   - **Traceability:** every AC id of the spec appears in *AC traceability*, and every
+     SI/Q/IMP id from the Requirements Review has an outcome.
+   State the check in one line at the end of the plan: `Self-check: lanes ok · scope ok ·
+   ACs n/n · review ids n/n`.
 
 ## Skill coverage — plan with the implementer's skills
 

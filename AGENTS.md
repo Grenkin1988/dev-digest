@@ -31,6 +31,12 @@ Always search the relevant package's `docs/`, `specs/`, and `INSIGHTS.md` (and t
 user asks about FIRST — these are curated and may already answer it — then read code.
 
 ## Session protocol
+- **One SDD stage per session (cost):** every main-session turn re-sends the whole
+  conversation, so a long session gets more expensive with each turn. The stages are
+  spec (spec-creator → approval), plan (implementation-planner → plan-audit → approval)
+  and run (`/sdd-run` → PR). When a stage ends and its result is in a file (spec, plan,
+  committed code), tell the user to run `/clear` before the next one, and name the file
+  paths the next stage starts from. Don't carry a stage's discussion into the next one.
 - **Start:** before touching a package, read its `INSIGHTS.md` and summarize the top 3
   relevant points back — this forces an active read and catches a silently-failed load.
 - **Before recording an insight:** re-read that package's `INSIGHTS.md` and do not duplicate
