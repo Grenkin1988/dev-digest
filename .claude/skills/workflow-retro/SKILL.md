@@ -171,6 +171,14 @@ Each recommendation names a target, a change, and the expected payoff. Examples 
 ### Ledger
 Appended to `docs/retros/ledger.md` (row: <date> · <label> · agents · tokens · cost · parallelism).
 ```
+### Comparing pipelines (`/sdd-run` vs `/sdd-run-lite`)
+Label the run `sdd-<slug>` or `lite-<slug>` so the ledger shows which pipeline ran. Use `deep`
+for these runs: the in-context view has no cache split, and with prompt caching the cost is
+driven by cache reads vs cache writes, not by total tokens (earlier rows are `n/a` there for
+that reason). Put the agent-start count (Agent calls + resumes) in the *agents* column. A fair
+comparison runs both pipelines on plans of similar size, ideally the same approved plan replayed
+from its approval commit on a throwaway branch.
+
 ### Ledger row format (`docs/retros/ledger.md`)
 A single Markdown table; one row per retro so runs can be compared over time:
 ```

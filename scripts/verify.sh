@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+#
+# DevDigest verify — one command for lint + typecheck + tests, with a SHORT summary.
+#
+#   scripts/verify.sh                 # quick: only packages touched vs the base (+ uncommitted)
+#   scripts/verify.sh --full          # every package (the "run everything" check)
+#   scripts/verify.sh --full --e2e    # ...plus the hermetic e2e (Docker; slow)
+#   scripts/verify.sh server client   # just these packages
+#   scripts/verify.sh --base HEAD~3   # quick mode against another base
+#   scripts/verify.sh --dry-run       # print what would run, run nothing
+#
+# Why: agents that run `pnpm test` themselves pull the whole log into their context, and
+# every later turn re-sends it. This script keeps the full logs on disk in .verify/ and
+# prints only pass/fail per check plus the first failing lines. /sdd-run-lite runs it from
+# the main session and hands .verify/summary.md to the reviewer.
+#
+# Exit code: 0 when every check passed, 1 when any failed, 2 on bad usage.
+# Server *.it.test.ts need Docker Postgres; without it those tests fail (said in the summary).
+
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OUT="$ROOT/.verify"
+ALL_PKGS=(server client reviewer-core mcp-server e2e)
+
+full=0; e2e=0; dry=0; base=""; pkgs=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --full) full=1 ;;
+    --e2e) e2e=1 ;;
+    --dry-run) dry=1 ;;
+    --base) base="${2:-}"; shift ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    -*) echo "verify: unknown option $1" >&2; exit 2 ;;
+    *) pkgs+=("$1") ;;
+  esac
+  shift
+done
+
+cd "$ROOT" || exit 2
+
+# --- which packages -----------------------------------------------------------------
+run_claude_tests=0
+if [[ $full -eq 1 ]]; then
+  pkgs=("${ALL_PKGS[@]}"); run_claude_tests=1; mode="full"
+elif [[ ${#pkgs[@]} -gt 0 ]]; then
+  mode="packages"
+else
+  mode="quick"
+  if [[ -z "$base" ]]; then
+    base="$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null || echo HEAD)"
+  fi
+  changed="$( { git diff --name-only "$base"...HEAD 2>/dev/null; git status --porcelain | cut -c4-; } | sort -u)"
+  for p in "${ALL_PKGS[@]}"; do
+    grep -q "^$p/" <<<"$changed" && pkgs+=("$p")
+  done
+  grep -q '^\.claude/' <<<"$changed" && run_claude_tests=1
+fi
+
+for p in "${pkgs[@]}"; do
+  [[ -f "$p/package.json" ]] || { echo "verify: unknown package '$p'" >&2; exit 2; }
+done
+
+has_script() { node -e "process.exit(require('./$1/package.json').scripts?.['$2'] ? 0 : 1)"; }
+
+# Checks as "pkg|script" (e2e: typecheck only; its flows run only with --e2e).
+checks=()
+for p in "${pkgs[@]}"; do
+  for s in lint typecheck test; do
+    [[ $p == e2e && $s != typecheck ]] && continue
+    has_script "$p" "$s" && checks+=("$p|$s")
+  done
+done
+[[ $e2e -eq 1 ]] && checks+=("e2e|e2e:hermetic")
+[[ $run_claude_tests -eq 1 ]] && checks+=(".claude|node --test")
+
+if [[ ${#checks[@]} -eq 0 ]]; then
+  echo "verify ($mode${base:+, base ${base:0:12}}): nothing to check — no package changed."
+  exit 0
+fi
+
+if [[ $dry -eq 1 ]]; then
+  echo "verify ($mode${base:+, base ${base:0:12}}) would run:"
+  for c in "${checks[@]}"; do echo "  ${c%%|*}: ${c#*|}"; done
+  exit 0
+fi
+
+# --- run ------------------------------------------------------------------------------
+mkdir -p "$OUT"
+rm -f "$OUT"/*.log
+summary="$OUT/summary.md"
+failed=0
+rows=(); details=()
+
+for c in "${checks[@]}"; do
+  pkg="${c%%|*}"; script="${c#*|}"
+  log="$OUT/${pkg#.}-${script//[^a-z0-9]/-}.log"
+  start=$SECONDS
+  if [[ $pkg == .claude ]]; then
+    node --test $(find .claude -name '*.test.mjs' -not -path '*/node_modules/*' | sort) >"$log" 2>&1
+  else
+    (cd "$pkg" && pnpm run --silent "$script") >"$log" 2>&1
+  fi
+  rc=$?
+  secs=$((SECONDS - start))
+  if [[ $rc -eq 0 ]]; then
+    result="pass"
+    count="$(grep -Eo 'Tests +[0-9]+ passed|# pass [0-9]+' "$log" | tail -1 | sed 's/^# //')"
+    [[ -n "$count" ]] && result="pass ($count)"
+  else
+    failed=1; result="FAIL (exit $rc)"
+    # First failing lines only: vitest FAIL/×, tsc errors, eslint errors, node:test "not ok".
+    excerpt="$(grep -E -m 20 '(FAIL |✗|×| error |error TS|AssertionError|not ok |Error:|ECONNREFUSED)' "$log")"
+    [[ -z "$excerpt" ]] && excerpt="$(tail -n 15 "$log")"
+    details+=("### $pkg · $script" "Log: \`.verify/$(basename "$log")\`" '```' "$excerpt" '```' "")
+  fi
+  rows+=("| $pkg | \`$script\` | $result | ${secs}s |")
+  printf '%-14s %-16s %s\n' "$pkg" "$script" "$result"
+done
+
+{
+  echo "# Verify summary"
+  echo
+  echo "Mode: $mode${base:+ · base \`${base:0:12}\`} · $(date -u +%Y-%m-%dT%H:%M:%SZ) · HEAD \`$(git rev-parse --short HEAD)\`"
+  echo "Verdict: $([[ $failed -eq 0 ]] && echo 'all pass' || echo 'FAILURES')"
+  echo
+  echo "| Package | Check | Result | Time |"
+  echo "|---------|-------|--------|------|"
+  printf '%s\n' "${rows[@]}"
+  echo
+  if [[ ${#details[@]} -gt 0 ]]; then
+    echo "## Failures (first lines; full logs in .verify/)"
+    echo
+    printf '%s\n' "${details[@]}"
+  fi
+} >"$summary"
+
+echo "summary: .verify/summary.md"
+exit $failed

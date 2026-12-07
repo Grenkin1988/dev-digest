@@ -10,18 +10,19 @@ update this table in the same change.
 | Agent | Responsibility | Model | Tools | Explicitly denied | Preloaded skills | Max turns |
 |-------|----------------|-------|-------|-------------------|------------------|-----------|
 | [researcher](researcher.md) | Answers one concrete question about the repo or external docs, with cited evidence | `sonnet` | Read, Grep, Glob, Bash (read-only by rule), WebSearch, WebFetch | Write, Edit, NotebookEdit, Skill, Agent | — | default |
-| [implementation-planner](implementation-planner.md) | Turns an approved spec (or a small change with no new behaviour) into a Development Plan in two passes: requirements review (spec issues, questions, improvements, multi- vs single-agent mode) first, then the plan with AC traceability. Never writes requirements. Loads the other routed skills only in the plan pass, all in one turn | `opus` | Read, Grep, Glob, Bash (read-only by rule), Skill | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch | onion-architecture, frontend-architecture, security | 40 |
-| [implementer](implementer.md) | Executes an approved plan in client / server / reviewer-core, applies every relevant skill, writes production code only (no new tests), runs the existing tests of touched packages, records insights. Re-run with an Architecture Review for a fix round | `sonnet` | Read, Grep, Glob, Edit, Write, Bash (allow/deny list by rule), Skill | Agent, WebSearch, WebFetch, NotebookEdit | typescript-expert, engineering-insights | 120 |
+| [implementation-planner](implementation-planner.md) | Turns an approved spec (or a small change with no new behaviour) into a Development Plan in two passes: requirements review (spec issues, questions, improvements, multi- vs single-agent mode) first, then the plan with AC traceability. Never writes requirements. Loads the other routed skills only in the plan pass, all in one turn | `opus` | Read, Grep, Glob, Bash (read-only by rule), Skill | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch | onion-architecture, frontend-architecture (security on demand) | 40 |
+| [implementer](implementer.md) | Executes an approved plan in client / server / reviewer-core, applies every relevant skill, writes production code only (no new tests), runs the existing tests of touched packages, records insights. Re-run with an Architecture Review for a fix round. With `Pipeline: lite` (`/sdd-run-lite`) it also writes the plan's tests, first, from the AC text, and runs a self-review checklist | `sonnet` | Read, Grep, Glob, Edit, Write, Bash (allow/deny list by rule), Skill | Agent, WebSearch, WebFetch, NotebookEdit | typescript-expert, engineering-insights | 120 |
 | [test-writer](test-writer.md) | Writes the new tests and fixtures that a plan assigns to it (or an explicit file list), runs them, leaves a real bug as a red test | `sonnet` | Read, Grep, Glob, Edit, Write, Bash (allow/deny list by rule), Skill | Agent, WebSearch, WebFetch, NotebookEdit | typescript-expert | 80 |
 | [architecture-reviewer](architecture-reviewer.md) | Read-only architecture review of a diff, after implementer and before test-writer, and again on each fix diff: onion rings, frontend placement, do-not-touch paths, ESM and alias rules. Runs `pnpm lint` first as evidence | `sonnet` | Read, Grep, Glob, Bash (hook-guarded) | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch, Skill | onion-architecture, frontend-architecture | 30 |
 | [plan-verifier](plan-verifier.md) | Read-only, spec-aware traceability checker in two modes: `plan-audit` checks a `draft` plan against the spec, the Requirements Review and the repo before approval (no commands); `final` checks, after test-writer, that the approved plan and every spec AC were delivered, against the real diff and command output | `sonnet` | Read, Grep, Glob, Bash (hook-guarded) | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch, Skill | — | 40 |
 | [spec-creator](spec-creator.md) | Writes one SDD feature spec (`SPEC-NN`, EARS acceptance criteria) in two passes: design analysis and questions first, then the spec with `[NEEDS CLARIFICATION]` for every unanswered point. Skills inform its analysis (gaps, risks, contract rules) but never put implementation detail into the spec; on demand: zod, mermaid-diagram, frontend-architecture. May call `researcher` (max 3 per run) for external facts or broad repo questions | `opus` | Read, Grep, Glob, Edit, Write, Bash (read-only by rule), Skill, Agent (`researcher` only, by rule) | WebSearch, WebFetch, NotebookEdit | security, onion-architecture | 40 |
+| [reviewer](reviewer.md) | Lite pipeline only (`/sdd-run-lite`): one read-only pass over a change — every spec AC against code and a test that really pins it, test quality (mirrored or weakened tests), plan scope, architecture. Uses `.verify/summary.md` from `scripts/verify.sh --full` instead of re-running suites. Returns a Review Report with findings labelled by kind plus the AC map for the spec | `sonnet` | Read, Grep, Glob, Bash (hook-guarded) | Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch, Skill | onion-architecture, frontend-architecture | 40 |
 | [doc-writer](doc-writer.md) | Writes package docs (with Mermaid diagrams) from a plan and/or named sources, plus the index row; marks an existing feature spec `implemented` with AC-to-code references; proposes an ADR location but never creates one | `sonnet` | Read, Grep, Glob, Edit, Write, Bash | Agent, WebSearch, WebFetch, NotebookEdit, Skill | mermaid-diagram | 40 |
 
 "By rule" means the prompt restricts it and nothing technical enforces it. That still
 holds for researcher, implementation-planner, implementer, test-writer and spec-creator (its "write only
-`specs/` and `<pkg>/specs/`" limit is a prompt rule; no hook enforces it). The two read-only reviewers,
-architecture-reviewer and plan-verifier, are hook-guarded: each has a frontmatter
+`specs/` and `<pkg>/specs/`" limit is a prompt rule; no hook enforces it). The read-only reviewers,
+architecture-reviewer, plan-verifier and reviewer, are hook-guarded: each has a frontmatter
 `PreToolUse` hook on `Bash` that runs `.claude/hooks/readonly-bash.mjs`, which blocks any
 command that is not on a read-only allowlist. It tokenizes the command like bash (so a
 quoted flag is still a flag), checks each command's argv against per-command rules, and
@@ -35,8 +36,8 @@ take no args; `pnpm test` / `pnpm exec vitest run` take test paths plus `--exclu
 pnpm, vitest and `node --test` run code already in the repo. The do-not-touch paths (`*/vendor/shared`, `client/src/vendor/ui`,
 `server/src/db/migrations`) are guarded by prompt rules.
 
-Two agents are reviewers: architecture-reviewer (architecture only) and plan-verifier
-(plan traceability only). There is no security reviewer agent. Security review is done
+Two agents are reviewers in `/sdd-run`: architecture-reviewer (architecture only) and plan-verifier
+(plan traceability only). `/sdd-run-lite` uses one `reviewer` for both, plus AC-to-test quality. There is no security reviewer agent. Security review is done
 with Claude Code's built-in `/security-review` command on the branch's pending changes,
 before the PR. The user also runs `/pr-self-review`, which only the user can start.
 
@@ -50,6 +51,7 @@ before the PR. The user also runs `/pr-self-review`, which only the user can sta
 | test-writer | Plan path (`approved` or `done`): it writes the plan's *Tests* items owned by test-writer, **or** an explicit file list plus behaviours to pin; optional Implementation Report | A **Test Report**: Status, Target, Tests written, Skill coverage, Runs, Suspected production defects, Not covered, Insight candidates | only test files and fixtures (`client/src/**/*.test.{ts,tsx}`, `client/src/test/**`, `server/test/**`, `reviewer-core/test/**`, `*.test.ts` under `src`) |
 | architecture-reviewer | Diff base (default `main`) or an explicit file list (the fix diff in a re-run); optional plan path for intent | An **Architecture Review**: Scope reviewed, Tool evidence, Findings (with `file:line`), Checked and clean, Not checked | nothing |
 | plan-verifier | Mode (`plan-audit` or `final`; missing means `final`), plan path in `docs/plans/`, spec path (or "none"). `plan-audit`: the Requirements Review text (or its id list). `final`: optional Implementation Report, Test Report, extra requirements and diff base | `plan-audit`: a **Plan Audit Report**: Plan, Spec, Inputs, Verdict (`ready for approval` or gaps labelled `plan` / `spec`), Audit matrix, Not verifiable. `final`: a **Plan Verification Report**: Plan, Inputs, Verdict, Traceability matrix (incl. spec AC rows), Commands run, Not verifiable, Out-of-plan observations | nothing |
+| reviewer | Plan path, spec path, diff base, `.verify/summary.md`, condensed Implementation Reports; in a re-run the fix file list and previous finding ids | A **Review Report**: Verify evidence, AC matrix, Findings (kind `code`/`test`/`scope`/`plan`/`spec`/`env`/`verify`, blocking or not), Checked and clean, Not checked, AC map for the spec | nothing |
 | doc-writer | Plan path and/or named source paths, plus the target package(s) | A **Documentation Report**: Status, Docs written, Index rows added, Diagrams, Implemented vs Planned, Open questions, Insight candidates | only `client\|server\|reviewer-core\|e2e/docs/**`, the Status line and *Implementation* section of an existing `SPEC-NN-*.md` in `specs/` or `<pkg>/specs/`, and the index row(s) in the matching `README.md` |
 | spec-creator | Feature description, mode (`analysis`, `write` or `revise`), optional design paths (mockups/screenshots) and target package; in `write` mode, the user's answers to the pass-1 ids; in `revise` mode, a `draft` spec path plus the SI*/Q* ids to resolve with the user's decisions | Pass 1: a **Design Analysis** (module data flow, gaps G*, corner cases E*, UX proposals UX*, questions Q* in six categories), no files. Pass 2: a **Spec Report** (spec path, index row, traceability of every id, open questions marked blocking/non-blocking, ready for approval). Revise: a **Revision Report** (changes per id, AC ids kept stable, new questions) | write and revise only (revise edits a `draft` spec in place): one `SPEC-NN-<slug>.md` (`draft`) in `client\|server\|reviewer-core/specs/` when one package changes, or in the root `specs/` when two or more do, plus its index row (a root spec also gets a pointer row in each touched package's `specs/README.md`); optionally one `Superseded by` line in an old spec |
 
@@ -103,7 +105,32 @@ doc-writer (sonnet, docs + marks spec implemented) ──► Documentation Repor
                                            user runs /pr-self-review → gh pr create
 
 researcher: called at any point for one concrete question, by the main session or by spec-creator
-No other agent calls another (Agent denied in the other seven); the main session passes file paths between them.
+No other agent calls another (Agent denied in the other eight); the main session passes file paths between them.
+```
+
+### Lite execution (`/sdd-run-lite`)
+
+The same spec → plan → plan-audit → approval as above; only the execution after approval
+differs. Kept next to `/sdd-run` so the two can be compared (`docs/retros/ledger.md`,
+labels `sdd-…` vs `lite-…`).
+
+```
+approved multi-agent plan
+   │
+   ▼
+implementer per lane, "Pipeline: lite" (sonnet): per step tests from the AC text → see them fail
+   │  → code → focused tests; at the end self-review checklist ──► Implementation Report (+ Tests written)
+   ▼
+main session: scripts/verify.sh --full ──► .verify/summary.md (full logs stay in .verify/)
+   │
+   ▼
+reviewer (sonnet, read-only): ACs ↔ code ↔ tests, test quality, scope, architecture ──► Review Report
+   │   code/test/scope findings → implementer fix round (resume the lane if still warm)
+   │   → scripts/verify.sh → reviewer on the fix diff (max 2 rounds)
+   ▼
+main session: spec Status implemented + the reviewer's AC map (doc-writer only for <pkg>/docs/** in Scope)
+   ▼
+/workflow-retro deep → /security-review → user runs /pr-self-review → gh pr create
 ```
 
 ## Shared conventions
@@ -117,20 +144,22 @@ No other agent calls another (Agent denied in the other seven); the main session
   its own small routing table (*Skill coverage* in `spec-creator.md`), because it uses
   skills to analyse requirements, not to write code. A new skill that matters for specs
   (security, contracts, UI states) needs a row there too.
-- **No nesting, with one exception.** `Agent` is denied in seven of the eight agents.
+- **No nesting, with one exception.** `Agent` is denied in eight of the nine agents.
   spec-creator has it so it can call `researcher` (at most 3 calls per run). The limit to
   `researcher` is a prompt rule only. Whether a subagent can start another subagent in
   Claude Code is unverified here, so spec-creator falls back to listing *Research* requests
   as `requested` for the main session to run. researcher itself has `Agent` denied, so the
   chain stops there.
-- **Read-only agents are hook-guarded.** architecture-reviewer and plan-verifier carry a
+- **Read-only agents are hook-guarded.** architecture-reviewer, plan-verifier and reviewer carry a
   `PreToolUse` hook on `Bash` (`.claude/hooks/readonly-bash.mjs`, tested by
   `readonly-bash.test.mjs`). Hooks only run when the project folder is trusted in Claude
   Code. In an untrusted folder the guard is off and only the prompt rules remain. The hook
   is per agent, not per mode: plan-verifier's "no commands in `plan-audit`" rule is a
   prompt rule only.
-- **Test ownership is split.** implementer writes no new tests and runs the existing
-  ones. test-writer writes the new tests. A failing test outside the plan's named
+- **Test ownership is split** in `/sdd-run`: implementer writes no new tests and runs the existing
+  ones; test-writer writes the new tests. In `/sdd-run-lite` the lane's implementer owns
+  every Tests row of its package (`test-writer` rows included) and writes them before
+  the code, from the AC text; plans need no change for it. A failing test outside the plan's named
   behaviour changes is reported, never edited or weakened.
 - **Who may own a step.** This is the one definition; implementation-planner assigns
   owners from it and plan-verifier (`plan-audit`) checks them against it. An owner must be
@@ -166,6 +195,10 @@ No other agent calls another (Agent denied in the other seven); the main session
     architecture-reviewer on that diff, counted against architecture-reviewer's cap.
   - *Implementer blocked* because a fix crosses a package or needs a contract or migration
     change: re-plan (plan back to `draft`, plan-audit, user re-approves).
+  - *reviewer findings* (`/sdd-run-lite`): kinds `code`, `test` and `scope` go to one
+    implementer fix round (`Pipeline: lite`), then `scripts/verify.sh` and reviewer on the
+    fix diff. Max 2 rounds. Kinds `plan` and `spec` go to the user (re-plan or SI route);
+    `env` and `verify` to the main session.
   - Caps count per checker per plan run. Only the checker that found the gap re-runs
     (except the architecture re-check above). At any cap the main session stops and shows
     the remaining gaps to the user for a decision. It never loops silently.
