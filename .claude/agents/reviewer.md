@@ -96,7 +96,9 @@ as blocking, kind `verify`.
 1. **Scope.** `git diff --name-only <base>...HEAD` plus `git status --short` (untracked
    included), grouped by package. In a re-run: only the fix file list, plus the previous
    finding ids to re-check.
-2. **Verify evidence.** Read the summary. Every `FAIL` row becomes a blocking finding
+2. **Verify evidence.** Read the summary. Its *Failing tests* block lists each failing
+   test by file and name: cite those names in the findings (never only a count), one
+   finding per root cause. Every `FAIL` row becomes a blocking finding
    (kind `code`, or `test` when the failure is in a test the change added and the
    behaviour under it looks right). An excerpt that names Postgres or `ECONNREFUSED` is
    kind `env`, not a code gap: say that Docker was down.

@@ -43,13 +43,40 @@ Print one line: spec, plan, base, designs, extra requirements (short), then star
 rules of `/sdd-run` apply). Every implementer brief starts with the line
 **`Pipeline: lite`** — without it the implementer writes no tests.
 
+**Implementer brief (per lane), always in this shape.** Implementer turns are the main
+cost of a run (each turn re-sends the whole context; the SPEC-02 replay's server and
+client lanes took 77–91 turns), so hand each lane exactly what it needs and forbid the rest:
+
+```
+Pipeline: lite
+Plan: docs/plans/<file>.md — read only: steps <N, M> (full text), Constraints,
+  Skills for implementer, and these Tests rows: <T…>. Do not read the rest of the plan.
+Spec: <path> — read only AC <ids> (and the Edge cases they name).
+Files to edit (from the steps): <path>, <path>, …
+Files to read, as ranges (from the plan's path:NN citations, about ±40 lines):
+  <path:NN>, <path:NN>, …
+Line endings: <CRLF / LF per file to edit, from `git ls-files --eol`>
+Other lanes (do not touch their files): <lane → files>
+Batch your work: several edits per turn, one focused test run per step, no re-reads
+of a file you already have unless it changed.
+```
+
+Build the file lists from the steps and their `path:NN` citations before starting the
+lane; don't make the implementer discover them from *Scope*. For the line endings, run
+`git ls-files --eol <files to edit>` once for all lanes and put each file's `w/` value (the
+working copy: `w/crlf` or `w/lf`) in the briefs. The `i/` value doesn't help: git stores
+these files as LF, and on a Windows checkout most `server/src/**` files,
+`vendor/shared/contracts` included, are CRLF on disk (`server/INSIGHTS.md`). This matters
+most for a gate step on a do-not-touch path (`vendor/shared`, `vendor/ui`), where a
+`\n`-anchored edit silently misses.
+
 | # | Who | Input | Next |
 |---|-----|-------|------|
 | 1 | `implementer` per lane (parallel, same lane rules as `/sdd-run`) | `Pipeline: lite`; plan, spec; its step numbers; the AC ids those steps cover; the *Tests* rows of its package (owner `test-writer` or `implementer`); *Constraints* and *Skills for implementer* | any `blocked` → stop, show the report |
 | 1b | main session | steps owned by `main session` / `user` (e2e flows, deps, `db:migrate`), at the point the plan places them | — |
 | 2 | main session | `scripts/verify.sh --full` (add `--e2e` only if the plan adds or changes an e2e flow and Docker is up) | read only the printed summary, never the logs |
-| 3 | `reviewer` | plan, spec, base, `.verify/summary.md`, the Implementation Reports condensed into one scratchpad file | blocking `code`/`test`/`scope` → **3a**; non-blocking only → **3b**; `plan`/`spec`/`env`/`verify` → stop and ask the user; clean → 4 |
-| 3a | `implementer` fix round (`Pipeline: lite`) | the Review Report's finding ids (blocking, plus any the user picked in 3b). Prefer **resuming** the lane's implementer with SendMessage when it finished less than ~5 minutes ago (its context is still cached); otherwise start one fresh implementer for all findings | then `scripts/verify.sh` (quick) → `reviewer` re-run with the fix file list and the previous ids |
+| 3 | `reviewer` | plan, spec, base, `.verify/summary.md`, the Implementation Reports condensed into one scratchpad file. If the summary has failures, also paste its *Failing tests* lines (exact names, never just a count) into the brief | blocking `code`/`test`/`scope` → **3a**; non-blocking only → **3b**; `plan`/`spec`/`env`/`verify` → stop and ask the user; clean → 4 |
+| 3a | `implementer` fix round (`Pipeline: lite`) | the Review Report's finding ids (blocking, plus any the user picked in 3b), the exact failing test names from the summary, and the files each finding cites (same brief shape as step 1). Prefer **resuming** the lane's implementer with SendMessage when it finished less than ~5 minutes ago (its context is still cached); otherwise start one fresh implementer for all findings | then `scripts/verify.sh` (quick) → `reviewer` re-run with the fix file list and the previous ids |
 | 3b | **ask the user** | the non-blocking findings | "fix now" → 3a with those ids; "leave open" → 4, listed in the summary |
 | 4 | main session | the reviewer's *AC map for the spec* | set the spec `Status: implemented`, add or update its *Implementation* section with the map, update the Status cells of its index rows. If the plan's Scope lists `<pkg>/docs/**`, run `doc-writer` for those docs only |
 
