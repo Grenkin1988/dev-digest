@@ -39,6 +39,11 @@ only that:
   *Constraints*, *Skills for implementer* and the *Tests* rows owned by implementer. "Read
   the spec only for these AC ids; open other sections only if one of them is unclear."
 - test-writer: the *Tests* rows it owns and the AC ids they pin.
+- every agent, for code: start from the plan's `path:NN` citations and the files of its
+  own steps or tests. Read a cited range (about ±40 lines), not the whole file, unless
+  the agent is editing that file or the range doesn't answer the question. Each file read
+  stays in the agent's context and is re-sent on every later turn, so it is the main
+  cost of a run, not the brief.
 - architecture-reviewer: the diff (file list) and the plan's *Constraints*; it never needs
   the spec.
 - doc-writer: the *Scope* and *AC traceability* sections, plus the reports.

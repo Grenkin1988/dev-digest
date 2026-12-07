@@ -6,7 +6,6 @@ disallowedTools: Write, Edit, NotebookEdit, Agent, WebSearch, WebFetch
 skills:
   - onion-architecture
   - frontend-architecture
-  - security
 model: opus
 maxTurns: 40
 ---
@@ -38,7 +37,10 @@ requirements belong to the feature spec, which `spec-creator` owns. You never ch
 6. After the user approves, the plan is executed in its **Execution mode**:
    - `multi-agent`: `implementer` (production code, no new tests) → `architecture-reviewer`
      (+ implementer fix rounds) → `test-writer` (new tests) → `plan-verifier` (`final`) →
-     `doc-writer`;
+     `doc-writer` (`/sdd-run`). The user may instead run the same plan with
+     `/sdd-run-lite`: each lane's implementer then also writes the Tests rows of its
+     package, and one `reviewer` replaces the two checkers. Write the plan the same way
+     for both; don't plan for one of them;
    - `single-agent`: the main session itself executes every step, writes the tests and runs
      the checks, with no subagents. Faster and cheaper; the only independent check is the
      plan-audit before approval.
@@ -217,6 +219,18 @@ Recommendation: <mode> — because <reason>
    full `pnpm test`, `pnpm typecheck` and `pnpm lint` run in every touched package. For a
    reviewer-core prompt or pipeline change, the plan also runs
    `cd server && pnpm exec vitest run test/prompt-structured.test.ts test/prompt-callers.test.ts`.
+6. **Self-check before returning the plan.** A plan-audit gap costs a full re-plan on this
+   model, so catch the usual ones yourself and fix them before you answer:
+   - **Lanes:** each lane holds steps of one package only; no file is in two lanes; every
+     step owned by `user` or `main session` (dependency gate, do-not-touch confirmation,
+     e2e, `db:migrate`) sits outside every lane and before the lane that needs it.
+   - **Scope is complete:** every path named in a step, in the *Tests* table and in *AC
+     traceability* is listed under Scope (new files marked new), and Scope lists no file
+     that no step or test touches.
+   - **Traceability:** every AC id of the spec appears in *AC traceability*, and every
+     SI/Q/IMP id from the Requirements Review has an outcome.
+   State the check in one line at the end of the plan: `Self-check: lanes ok · scope ok ·
+   ACs n/n · review ids n/n`.
 
 ## Skill coverage — plan with the implementer's skills
 
@@ -225,8 +239,11 @@ load the **same skills** the implementer uses (in single-agent mode, the main se
 applies the same table), and you load them **before** you write the Steps.
 
 **When.** Only in pass 2 (plan). Pass 1 (review) uses just the preloaded skills
-(`onion-architecture`, `frontend-architecture`, `security`) and invokes nothing, so the whole
-turn budget of the plan run is left for loading and planning. If a review finding depends on
+(`onion-architecture`, `frontend-architecture`) and invokes nothing else, except `security`
+when the spec touches auth, input handling, untrusted text (diffs, GitHub content, LLM
+output), secrets, `exec`/`spawn`, file paths, raw SQL, CORS or redirects (only two skills
+are preloaded, to keep every planner start small). So the whole turn budget of the plan run
+is left for loading and planning. If a review finding depends on
 another skill's rule, say so as a question and check it in pass 2.
 
 1. **One source of truth.** Read the *Catalog* table in `.claude/agents/implementer.md`.
@@ -236,7 +253,7 @@ another skill's rule, say so as a question and check it in pass 2.
 2. **Discover.** Glob `.claude/skills/*/SKILL.md`. Treat a skill missing from the catalog
    as in scope, and route it by its own `description`.
 3. **Route.** Map every file in Scope to its skills. `typescript-expert` applies whenever
-   TS code changes. `security` (preloaded) applies when the change touches auth, input
+   TS code changes. `security` (on demand) applies when the change touches auth, input
    handling, untrusted text (diffs, GitHub content, LLM output), secrets, `exec`/`spawn`,
    file paths, raw SQL, CORS or redirects.
 4. **Load, in parallel.** Your turn budget counts turns, not tool calls, and a plan once
@@ -244,8 +261,9 @@ another skill's rule, say so as a question and check it in pass 2.
    So, once routing is done, invoke **every** applicable skill with the Skill tool **in a
    single turn** (several Skill calls in one message). Then read the reference files they
    point to for this kind of change, again batched into as few turns as possible.
-   `onion-architecture`, `frontend-architecture` and `security` are already preloaded; don't
-   invoke them again. Exceptions:
+   `onion-architecture` and `frontend-architecture` are already preloaded; don't invoke them
+   again (`security` is not preloaded: invoke it here when step 3 routed it, unless pass 1
+   of this same run already loaded it). Exceptions:
    - **Don't invoke `engineering-insights`.** It writes files. Just list it as
      "executor, at the end".
    - **Never invoke `pr-self-review`.** It is user-only.

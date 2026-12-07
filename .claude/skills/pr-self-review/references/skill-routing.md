@@ -59,7 +59,8 @@ like for `server`.
 - No skill, but still covered by rules: docs, markdown, root config, `.claude/**`. They are listed under
   `unreviewed` in the report.
 - Skills that are excluded on purpose (`EXCLUDED_SKILLS`): `mermaid-diagram` (authoring aid),
-  `engineering-insights` (session notes), `pr-self-review` (this skill).
+  `engineering-insights` (session notes), `pr-self-review` (this skill), `sdd-run` and
+  `sdd-run-lite` (pipeline orchestration), `workflow-retro` (run retrospectives).
 
 ## Drift check
 
