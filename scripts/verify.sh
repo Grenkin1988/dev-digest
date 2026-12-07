@@ -109,10 +109,24 @@ for c in "${checks[@]}"; do
     [[ -n "$count" ]] && result="pass ($count)"
   else
     failed=1; result="FAIL (exit $rc)"
-    # First failing lines only: vitest FAIL/×, tsc errors, eslint errors, node:test "not ok".
-    excerpt="$(grep -E -m 20 '(FAIL |✗|×| error |error TS|AssertionError|not ok |Error:|ECONNREFUSED)' "$log")"
-    [[ -z "$excerpt" ]] && excerpt="$(tail -n 15 "$log")"
-    details+=("### $pkg · $script" "Log: \`.verify/$(basename "$log")\`" '```' "$excerpt" '```' "")
+    # Failing test names first, every one (up to 60), so a caller can pass exact names on
+    # instead of a count: vitest "FAIL file > suite > test" and "× test", node:test "not ok".
+    # Prefer "FAIL file > test" (has the path); fall back to "×"/"✗" lines (other reporters).
+    names_re='^[[:space:]]*(FAIL |not ok [0-9])'
+    grep -qE "$names_re" "$log" || names_re='^[[:space:]]*(×|✗)'
+    tests="$(grep -E "$names_re" "$log" | sed -E 's/^[[:space:]]+//' | awk '!seen[$0]++')"
+    ntests="$(grep -c . <<<"$tests")"
+    tests="$(head -n 60 <<<"$tests")"
+    # Then the first error lines that are not test-name lines: tsc, eslint, assertion, env.
+    excerpt="$(grep -E '( error |error TS|AssertionError|Error:|ECONNREFUSED|Expected|Received)' "$log" | grep -vE '^[[:space:]]*(FAIL |×|✗|not ok [0-9])' | head -n 15)"
+    [[ -z "$tests" && -z "$excerpt" ]] && excerpt="$(tail -n 15 "$log")"
+    details+=("### $pkg · $script" "Log: \`.verify/$(basename "$log")\`")
+    if [[ -n "$tests" ]]; then
+      [[ $ntests -gt 60 ]] && tests+=$'\n'"… $((ntests - 60)) more in the log"
+      details+=("Failing tests:" '```' "$tests" '```')
+    fi
+    [[ -n "$excerpt" ]] && details+=("First errors:" '```' "$excerpt" '```')
+    details+=("")
   fi
   rows+=("| $pkg | \`$script\` | $result | ${secs}s |")
   printf '%-14s %-16s %s\n' "$pkg" "$script" "$result"
@@ -129,7 +143,7 @@ done
   printf '%s\n' "${rows[@]}"
   echo
   if [[ ${#details[@]} -gt 0 ]]; then
-    echo "## Failures (first lines; full logs in .verify/)"
+    echo "## Failures (failing test names, then first errors; full logs in .verify/)"
     echo
     printf '%s\n' "${details[@]}"
   fi

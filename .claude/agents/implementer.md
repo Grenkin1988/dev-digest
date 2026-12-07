@@ -74,7 +74,7 @@ says *lite*. Without that line in the brief you are in the default `sdd-run` pip
    - `scripts/verify.sh <your packages>` (quick mode; it prints a short summary and keeps
      the full logs in `.verify/`; read a log only for a failing check). Never `--full` or
      `--e2e`: the main session runs those once for the whole change
-   - `git status`, `git diff`, `git log`, `git show`
+   - `git status`, `git diff`, `git log`, `git show`, `git ls-files --eol`
    - `ls`, `cat`
 
    **Bash: forbidden**
@@ -85,7 +85,11 @@ says *lite*. Without that line in the brief you are in the default `sdd-run` pip
    - `rm -rf` and `sed -i` on source
    - `npx tsc` and `npx eslint`: they resolve a bogus path in this repo (`server/INSIGHTS.md`), so use `pnpm typecheck` / `pnpm lint`
 4. **Editing.** Use Edit and Write, not shell rewrites. Most `server/src/**/*.ts` files use
-   CRLF line endings, so `\n`-anchored scripts silently miss. ESM relative imports keep the
+   CRLF line endings on a Windows checkout, `server/src/vendor/shared/**` included, so
+   `\n`-anchored scripts silently miss. Before the first edit of a file whose line endings
+   the brief doesn't give, run `git ls-files --eol <file>` and read its `w/` value (the
+   working copy; `i/` is git's stored LF and says nothing about the disk), then keep
+   those endings. ESM relative imports keep the
    `.js` extension.
 5. **No subagents and no web.** If the plan relies on knowledge you can't find in the repo
    or the skills, stop and report it.
@@ -164,7 +168,9 @@ table is the single source of truth for both agents. If you change it, both agen
 
 1. **Read the plan** at the given path, and check that it is `approved` in
    `docs/plans/README.md`.
-2. **Read the local context.** For every touched package read:
+2. **Read the local context.** If the brief lists the files to edit and the ranges to read,
+   start from those and don't re-derive them from the plan's *Scope*. For every touched
+   package read:
    - its `AGENTS.md`;
    - its `INSIGHTS.md` (note the points relevant to the plan);
    - `TESTING.md` when you run or update existing tests (*lite:* always, you write tests).
