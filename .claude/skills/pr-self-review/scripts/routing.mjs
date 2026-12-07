@@ -23,6 +23,9 @@ export const EXCLUDED_SKILLS = {
   "mermaid-diagram": "authoring aid for diagrams, has no review rules",
   "engineering-insights": "session-notes workflow, not a review rubric",
   "pr-self-review": "this skill",
+  "sdd-run": "orchestration command for the SDD pipeline, has no review rules",
+  "sdd-run-lite": "orchestration command for the lite SDD pipeline, has no review rules",
+  "workflow-retro": "retrospective workflow for agent runs, not a review rubric",
 };
 
 const TESTS = ["**/*.test.{ts,tsx,mts,mjs}", "**/*.it.test.ts", "**/test/**", "**/__tests__/**"];
