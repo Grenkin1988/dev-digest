@@ -1,0 +1,16 @@
+{
+  "eval_name": "review-config-loader",
+  "prompt": "We have a small loader, review-config.ts, that reads .devdigest.json from a repo and lets DEVDIGEST_MAX_FINDINGS override maxFindings. Write unit tests for loadReviewConfig in review-config.test.ts (vitest) and confirm they pass.\n\nInput files: review-config.ts",
+  "assertions": [
+    "review-config.test.ts exists next to the source.",
+    "DEVDIGEST_MAX_FINDINGS is set with vi.stubEnv.",
+    "An afterEach calls vi.unstubAllEnvs.",
+    "mergeConfig is neither mocked (vi.mock of the module) nor spied on.",
+    "An afterEach removes the temp dir (rm/rmSync) or resets the fs mocks.",
+    "No snapshot matchers are used.",
+    "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+    "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+    "Tests cover a missing .devdigest.json (defaults), a valid file, invalid JSON (error), and a valid DEVDIGEST_MAX_FINDINGS override.",
+    "The vitest run reports all tests passed (Tests N passed (N))."
+  ]
+}

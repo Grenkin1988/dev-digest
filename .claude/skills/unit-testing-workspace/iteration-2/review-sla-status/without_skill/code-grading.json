@@ -1,0 +1,40 @@
+{
+  "expectations": [
+    {
+      "text": "review-sla.test.ts exists next to the source.",
+      "passed": true,
+      "evidence": "review-sla.test.ts found",
+      "grader": "code"
+    },
+    {
+      "text": "The tests freeze time with vi.useFakeTimers and vi.setSystemTime.",
+      "passed": true,
+      "evidence": "regex contains on files: 1 match(es) - first: \"vi.useFakeTimers(); vi.setSystemTime(\"",
+      "grader": "code"
+    },
+    {
+      "text": "An afterEach restores real timers.",
+      "passed": true,
+      "evidence": "regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.useRealTimers(\"",
+      "grader": "code"
+    },
+    {
+      "text": "No snapshot matchers are used.",
+      "passed": true,
+      "evidence": "regex not_contains on files: 0 match(es)",
+      "grader": "code"
+    },
+    {
+      "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+      "passed": false,
+      "evidence": "regex not_contains on files: 7 match(es) - first: \" describe('custom SLA', () => { it('applies thresholds relative to slaHours', ()\"",
+      "grader": "code"
+    },
+    {
+      "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+      "passed": true,
+      "evidence": "regex contains on trace: 1 match(es) - first: \"Tests 16 passed (16)\"",
+      "grader": "code"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": true,
+      "evidence": "Every assertion group is preceded by a behaviour+reason comment, e.g. L26 '10h of a 24h SLA is under the 75% at-risk line, so the PR is on-track.'; L61 'A review ends the clock: state is reviewed (not breached)...'",
+      "grader": "llm"
+    },
+    {
+      "text": "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+      "passed": true,
+      "evidence": "reportId only shape-matched (L34 toMatch UUID regex, comment 'its value is random, so only its shape is pinned'); clock frozen via vi.setSystemTime(new Date(NOW)); L32 checkedAt toBe(NOW); L31 dueAt '2026-01-16T00:00:00.000Z' = makePr(10) (NOW-10h)+24h",
+      "grader": "llm"
+    }
+  ]
+}

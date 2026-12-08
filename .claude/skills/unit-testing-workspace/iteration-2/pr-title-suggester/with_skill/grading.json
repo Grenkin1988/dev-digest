@@ -1,0 +1,58 @@
+{
+  "expectations": [
+    {
+      "text": "suggest-title.test.ts exists next to the source.",
+      "passed": true,
+      "evidence": "[code] suggest-title.test.ts found"
+    },
+    {
+      "text": "The LLM is an instance of MockLLMProvider.",
+      "passed": true,
+      "evidence": "[code] regex contains on files: 6 match(es) - first: \"new MockLLMProvider(\""
+    },
+    {
+      "text": "No hand-rolled vi.fn LLM object and no vi.mock of an LLM SDK.",
+      "passed": true,
+      "evidence": "[code] regex not_contains on files: 0 match(es)"
+    },
+    {
+      "text": "normalizeTitle is neither mocked (vi.mock of the module) nor spied on.",
+      "passed": true,
+      "evidence": "[code] regex not_contains on files: 0 match(es)"
+    },
+    {
+      "text": "An afterEach calls vi.restoreAllMocks.",
+      "passed": true,
+      "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.restoreAllMocks(\""
+    },
+    {
+      "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+      "passed": true,
+      "evidence": "[code] regex not_contains on files: 0 match(es)"
+    },
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": true,
+      "evidence": "[llm] Each assertion block has a behaviour comment, e.g. L60 'A provider error is swallowed and the branch name is returned instead of throwing.'; L49 'With nothing to summarize, the branch name is used and no model call is spent.'"
+    },
+    {
+      "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+      "passed": true,
+      "evidence": "[llm] L54-61: vi.spyOn(llm,'complete').mockRejectedValueOnce(new Error('rate limited')); expect(result).toEqual({ title: BRANCH, source: 'fallback' }) (BRANCH is already normalized form)"
+    },
+    {
+      "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+      "passed": true,
+      "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 6 passed (6)\""
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "pass_rate": 1.0
+  },
+  "timing": {
+    "total_duration_seconds": 56.6
+  }
+}

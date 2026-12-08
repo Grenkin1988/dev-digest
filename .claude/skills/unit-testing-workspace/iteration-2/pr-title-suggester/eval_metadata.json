@@ -1,0 +1,15 @@
+{
+  "eval_name": "pr-title-suggester",
+  "prompt": "suggest-title.ts asks the LLM for a PR title and falls back to the branch name when something goes wrong. Please cover suggestPrTitle with vitest unit tests (suggest-title.test.ts next to it) and run them.\n\nInput files: suggest-title.ts",
+  "assertions": [
+    "suggest-title.test.ts exists next to the source.",
+    "The LLM is an instance of MockLLMProvider.",
+    "No hand-rolled vi.fn LLM object and no vi.mock of an LLM SDK.",
+    "normalizeTitle is neither mocked (vi.mock of the module) nor spied on.",
+    "An afterEach calls vi.restoreAllMocks.",
+    "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+    "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+    "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+    "The vitest run reports all tests passed (Tests N passed (N))."
+  ]
+}

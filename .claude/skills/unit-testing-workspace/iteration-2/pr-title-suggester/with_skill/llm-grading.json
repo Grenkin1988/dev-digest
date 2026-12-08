@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": true,
+      "evidence": "Each assertion block has a behaviour comment, e.g. L60 'A provider error is swallowed and the branch name is returned instead of throwing.'; L49 'With nothing to summarize, the branch name is used and no model call is spent.'",
+      "grader": "llm"
+    },
+    {
+      "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+      "passed": true,
+      "evidence": "L54-61: vi.spyOn(llm,'complete').mockRejectedValueOnce(new Error('rate limited')); expect(result).toEqual({ title: BRANCH, source: 'fallback' }) (BRANCH is already normalized form)",
+      "grader": "llm"
+    }
+  ]
+}
