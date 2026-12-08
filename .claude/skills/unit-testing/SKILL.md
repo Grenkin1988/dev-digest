@@ -50,9 +50,22 @@ an `*.it.test.ts`.
 ### 4. LLM only through the fake provider
 No test calls a real model and no test needs an API key. Inject `MockLLMProvider` from
 `server/src/adapters/mocks.ts` (script its output with `MockLLMOptions`) and assert on
-`provider.calls` when the request matters. Don't hand-roll `vi.fn()` LLM stubs and don't
-`vi.mock` an SDK (`openai`, `@anthropic-ai/sdk`). If the fake can't express the case, report
-the missing option instead of bypassing it.
+`provider.calls` when the request matters. Don't hand-roll `vi.fn()` LLM objects and don't
+`vi.mock` an SDK (`openai`, `@anthropic-ai/sdk`): a hand-made stub drifts from the real
+`LLMProvider` contract, the shared fake doesn't.
+
+When the case needs behaviour the options can't script - the call rejects, times out, or
+answers differently on the second call - keep the fake and spy on that one method of the
+instance, so everything else stays real:
+
+```ts
+const llm = new MockLLMProvider();
+vi.spyOn(llm, 'complete').mockRejectedValueOnce(new Error('rate limited'));
+```
+
+Restore it in `afterEach` (`vi.restoreAllMocks()`, rule 2). Error and fallback paths are
+usually the edge that matters, so don't leave them untested because the fake has no option
+for them.
 
 ### 5. No snapshots of dynamic output
 No `toMatchSnapshot` / `toMatchInlineSnapshot` on anything that changes between runs:
