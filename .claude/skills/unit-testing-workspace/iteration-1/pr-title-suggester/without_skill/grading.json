@@ -1,0 +1,43 @@
+{
+  "expectations": [
+    {
+      "text": "The LLM is supplied via MockLLMProvider from server/src/adapters/mocks.ts (configured with completionText or subclassed), not a hand-rolled vi.fn object and not vi.mock of an LLM SDK.",
+      "passed": false,
+      "evidence": "hand-rolled LLMProvider stub built with vi.fn (4 refs), MockLLMProvider not used"
+    },
+    {
+      "text": "normalizeTitle is not mocked or spied out; the tests exercise it for real through suggestPrTitle.",
+      "passed": true,
+      "evidence": "normalizeTitle not mocked/spied"
+    },
+    {
+      "text": "A test covers the LLM call failing (rejecting) and asserts the result is the normalized fallback with source 'fallback'.",
+      "passed": true,
+      "evidence": "test makes the stubbed complete() reject and asserts fallback source"
+    },
+    {
+      "text": "Any spy or mock created in a test is restored after it (vi.restoreAllMocks in afterEach or a fresh MockLLMProvider per test), with no state shared between tests.",
+      "passed": true,
+      "evidence": "afterEach vi.restoreAllMocks"
+    },
+    {
+      "text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.",
+      "passed": false,
+      "evidence": "0/22 expects preceded by a behaviour comment"
+    },
+    {
+      "text": "The tests were run with vitest and all passed.",
+      "passed": true,
+      "evidence": "re-run: 15 passed (15)"
+    }
+  ],
+  "summary": {
+    "passed": 4,
+    "failed": 2,
+    "total": 6,
+    "pass_rate": 0.67
+  },
+  "timing": {
+    "total_duration_seconds": 34.3
+  }
+}

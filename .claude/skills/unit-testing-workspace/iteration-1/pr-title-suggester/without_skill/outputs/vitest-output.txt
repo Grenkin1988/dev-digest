@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 /home/user/dev-digest/server
+
+ ✓ test/_eval/pr-title-suggester-without_skill/suggest-title.test.ts (15 tests) 7ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  20:45:07
+   Duration  202ms (transform 32ms, setup 0ms, collect 29ms, tests 7ms, environment 0ms, prepare 38ms)
+

@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eval Review</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600&family=Lora:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #faf9f5;
+      --surface: #ffffff;
+      --border: #e8e6dc;
+      --text: #141413;
+      --text-muted: #b0aea5;
+      --accent: #d97757;
+      --accent-hover: #c4613f;
+      --green: #788c5d;
+      --green-bg: #eef2e8;
+      --red: #c44;
+      --red-bg: #fceaea;
+      --header-bg: #141413;
+      --header-text: #faf9f5;
+      --radius: 6px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Lora', Georgia, serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---- Header ---- */
+    .header {
+      background: var(--header-bg);
+      color: var(--header-text);
+      padding: 1rem 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .header h1 {
+      font-family: 'Poppins', sans-serif;
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+    .header .instructions {
+      font-size: 0.8rem;
+      opacity: 0.7;
+      margin-top: 0.25rem;
+    }
+    .header .progress {
+      font-size: 0.875rem;
+      opacity: 0.8;
+      text-align: right;
+    }
+
+    /* ---- Main content ---- */
+    .main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.5rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    /* ---- Sections ---- */
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      flex-shrink: 0;
+    }
+    .section-header {
+      font-family: 'Poppins', sans-serif;
+      padding: 0.75rem 1rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .section-body {
+      padding: 1rem;
+    }
+
+    /* ---- Config badge ---- */
+    .config-badge {
+      display: inline-block;
+      padding: 0.2rem 0.625rem;
+      border-radius: 9999px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 0.6875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      margin-left: 0.75rem;
+      vertical-align: middle;
+    }
+    .config-badge.config-primary {
+      background: rgba(33, 150, 243, 0.12);
+      color: #1976d2;
+    }
+    .config-badge.config-baseline {
+      background: rgba(255, 193, 7, 0.15);
+      color: #f57f17;
+    }
+
+    /* ---- Prompt ---- */
+    .prompt-text {
+      white-space: pre-wrap;
+      font-size: 0.9375rem;
+      line-height: 1.6;
+    }
+
+    /* ---- Outputs ---- */
+    .output-file {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .output-file + .output-file {
+      margin-top: 1rem;
+    }
+    .output-file-header {
+      padding: 0.5rem 0.75rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      font-family: 'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .output-file-header .dl-btn {
+      font-size: 0.7rem;
+      color: var(--accent);
+      text-decoration: none;
+      cursor: pointer;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-weight: 500;
+      opacity: 0.8;
+    }
+    .output-file-header .dl-btn:hover {
+      opacity: 1;
+      text-decoration: underline;
+    }
+    .output-file-content {
+      padding: 0.75rem;
+      overflow-x: auto;
+    }
+    .output-file-content pre {
+      font-size: 0.8125rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: 'SF Mono', SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+    }
+    .output-file-content img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 4px;
+    }
+    .output-file-content iframe {
+      width: 100%;
+      height: 600px;
+      border: none;
+    }
+    .output-file-content table {
+      border-collapse: collapse;
+      font-size: 0.8125rem;
+      width: 100%;
+    }
+    .output-file-content table td,
+    .output-file-content table th {
+      border: 1px solid var(--border);
+      padding: 0.375rem 0.5rem;
+      text-align: left;
+    }
+    .output-file-content table th {
+      background: var(--bg);
+      font-weight: 600;
+    }
+    .output-file-content .download-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.875rem;
+      cursor: pointer;
+    }
+    .output-file-content .download-link:hover {
+      background: var(--border);
+    }
+    .empty-state {
+      color: var(--text-muted);
+      font-style: italic;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    /* ---- Feedback ---- */
+    .prev-feedback {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.625rem 0.75rem;
+      margin-top: 0.75rem;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+    .prev-feedback-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.25rem;
+      color: var(--text-muted);
+    }
+    .feedback-textarea {
+      width: 100%;
+      min-height: 100px;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.9375rem;
+      line-height: 1.5;
+      resize: vertical;
+      color: var(--text);
+    }
+    .feedback-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    .feedback-status {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 0.5rem;
+      min-height: 1.1em;
+    }
+
+    /* ---- Grades (collapsible) ---- */
+    .grades-toggle {
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+    }
+    .grades-toggle:hover {
+      color: var(--accent);
+    }
+    .grades-toggle .arrow {
+      margin-right: 0.5rem;
+      transition: transform 0.15s;
+      font-size: 0.75rem;
+    }
+    .grades-toggle .arrow.open {
+      transform: rotate(90deg);
+    }
+    .grades-content {
+      display: none;
+      margin-top: 0.75rem;
+    }
+    .grades-content.open {
+      display: block;
+    }
+    .grades-summary {
+      font-size: 0.875rem;
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .grade-badge {
+      display: inline-block;
+      padding: 0.125rem 0.5rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .grade-pass { background: var(--green-bg); color: var(--green); }
+    .grade-fail { background: var(--red-bg); color: var(--red); }
+    .assertion-list {
+      list-style: none;
+    }
+    .assertion-item {
+      padding: 0.625rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8125rem;
+    }
+    .assertion-item:last-child { border-bottom: none; }
+    .assertion-status {
+      font-weight: 600;
+      margin-right: 0.5rem;
+    }
+    .assertion-status.pass { color: var(--green); }
+    .assertion-status.fail { color: var(--red); }
+    .assertion-evidence {
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      margin-top: 0.25rem;
+      padding-left: 1.5rem;
+    }
+
+    /* ---- View tabs ---- */
+    .view-tabs {
+      display: flex;
+      gap: 0;
+      padding: 0 2rem;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .view-tab {
+      font-family: 'Poppins', sans-serif;
+      padding: 0.625rem 1.25rem;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+    }
+    .view-tab:hover { color: var(--text); }
+    .view-tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+    .view-panel { display: none; }
+    .view-panel.active { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+
+    /* ---- Benchmark view ---- */
+    .benchmark-view {
+      padding: 1.5rem 2rem;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .benchmark-table {
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.8125rem;
+      width: 100%;
+      margin-bottom: 1.5rem;
+    }
+    .benchmark-table th, .benchmark-table td {
+      padding: 0.625rem 0.75rem;
+      text-align: left;
+      border: 1px solid var(--border);
+    }
+    .benchmark-table th {
+      font-family: 'Poppins', sans-serif;
+      background: var(--header-bg);
+      color: var(--header-text);
+      font-weight: 500;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .benchmark-table tr:hover { background: var(--bg); }
+    .benchmark-table tr.benchmark-row-with { background: rgba(33, 150, 243, 0.06); }
+    .benchmark-table tr.benchmark-row-without { background: rgba(255, 193, 7, 0.06); }
+    .benchmark-table tr.benchmark-row-with:hover { background: rgba(33, 150, 243, 0.12); }
+    .benchmark-table tr.benchmark-row-without:hover { background: rgba(255, 193, 7, 0.12); }
+    .benchmark-table tr.benchmark-row-avg { font-weight: 600; border-top: 2px solid var(--border); }
+    .benchmark-table tr.benchmark-row-avg.benchmark-row-with { background: rgba(33, 150, 243, 0.12); }
+    .benchmark-table tr.benchmark-row-avg.benchmark-row-without { background: rgba(255, 193, 7, 0.12); }
+    .benchmark-delta-positive { color: var(--green); font-weight: 600; }
+    .benchmark-delta-negative { color: var(--red); font-weight: 600; }
+    .benchmark-notes {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+    .benchmark-notes h3 {
+      font-family: 'Poppins', sans-serif;
+      font-size: 0.875rem;
+      margin-bottom: 0.75rem;
+    }
+    .benchmark-notes ul {
+      list-style: disc;
+      padding-left: 1.25rem;
+    }
+    .benchmark-notes li {
+      font-size: 0.8125rem;
+      line-height: 1.6;
+      margin-bottom: 0.375rem;
+    }
+    .benchmark-empty {
+      color: var(--text-muted);
+      font-style: italic;
+      text-align: center;
+      padding: 3rem;
+    }
+
+    /* ---- Navigation ---- */
+    .nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 1rem 2rem;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .nav-btn {
+      font-family: 'Poppins', sans-serif;
+      padding: 0.5rem 1.25rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: var(--text);
+      transition: all 0.15s;
+    }
+    .nav-btn:hover:not(:disabled) {
+      background: var(--bg);
+      border-color: var(--text-muted);
+    }
+    .nav-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .done-btn {
+      font-family: 'Poppins', sans-serif;
+      padding: 0.5rem 1.5rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    .done-btn:hover {
+      background: var(--bg);
+      border-color: var(--text-muted);
+    }
+    .done-btn.ready {
+      border: none;
+      background: var(--accent);
+      color: white;
+      font-weight: 600;
+    }
+    .done-btn.ready:hover {
+      background: var(--accent-hover);
+    }
+    /* ---- Done overlay ---- */
+    .done-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+    }
+    .done-overlay.visible {
+      display: flex;
+    }
+    .done-card {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 2rem 3rem;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      max-width: 500px;
+    }
+    .done-card h2 {
+      font-size: 1.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .done-card p {
+      color: var(--text-muted);
+      margin-bottom: 1.5rem;
+      line-height: 1.5;
+    }
+    .done-card .btn-row {
+      display: flex;
+      gap: 0.5rem;
+      justify-content: center;
+    }
+    .done-card button {
+      padding: 0.5rem 1.25rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      cursor: pointer;
+      font-size: 0.875rem;
+    }
+    .done-card button:hover {
+      background: var(--bg);
+    }
+    /* ---- Toast ---- */
+    .toast {
+      position: fixed;
+      bottom: 5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--header-bg);
+      color: var(--header-text);
+      padding: 0.625rem 1.25rem;
+      border-radius: var(--radius);
+      font-size: 0.875rem;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+      z-index: 200;
+    }
+    .toast.visible {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" style="height:100vh; display:flex; flex-direction:column;">
+    <div class="header">
+      <div>
+        <h1>Eval Review: <span id="skill-name"></span></h1>
+        <div class="instructions">Review each output and leave feedback below. Navigate with arrow keys or buttons. When done, copy feedback and paste into Claude Code.</div>
+      </div>
+      <div class="progress" id="progress"></div>
+    </div>
+
+    <!-- View tabs (only shown when benchmark data exists) -->
+    <div class="view-tabs" id="view-tabs" style="display:none;">
+      <button class="view-tab active" onclick="switchView('outputs')">Outputs</button>
+      <button class="view-tab" onclick="switchView('benchmark')">Benchmark</button>
+    </div>
+
+    <!-- Outputs panel (qualitative review) -->
+    <div class="view-panel active" id="panel-outputs">
+    <div class="main">
+      <!-- Prompt -->
+      <div class="section">
+        <div class="section-header">Prompt <span class="config-badge" id="config-badge" style="display:none;"></span></div>
+        <div class="section-body">
+          <div class="prompt-text" id="prompt-text"></div>
+        </div>
+      </div>
+
+      <!-- Outputs -->
+      <div class="section">
+        <div class="section-header">Output</div>
+        <div class="section-body" id="outputs-body">
+          <div class="empty-state">No output files found</div>
+        </div>
+      </div>
+
+      <!-- Previous Output (collapsible) -->
+      <div class="section" id="prev-outputs-section" style="display:none;">
+        <div class="section-header">
+          <div class="grades-toggle" onclick="togglePrevOutputs()">
+            <span class="arrow" id="prev-outputs-arrow">&#9654;</span>
+            Previous Output
+          </div>
+        </div>
+        <div class="grades-content" id="prev-outputs-content"></div>
+      </div>
+
+      <!-- Grades (collapsible) -->
+      <div class="section" id="grades-section" style="display:none;">
+        <div class="section-header">
+          <div class="grades-toggle" onclick="toggleGrades()">
+            <span class="arrow" id="grades-arrow">&#9654;</span>
+            Formal Grades
+          </div>
+        </div>
+        <div class="grades-content" id="grades-content"></div>
+      </div>
+
+      <!-- Feedback -->
+      <div class="section">
+        <div class="section-header">Your Feedback</div>
+        <div class="section-body">
+          <textarea
+            class="feedback-textarea"
+            id="feedback"
+            placeholder="What do you think of this output? Any issues, suggestions, or things that look great?"
+          ></textarea>
+          <div class="feedback-status" id="feedback-status"></div>
+          <div class="prev-feedback" id="prev-feedback" style="display:none;">
+            <div class="prev-feedback-label">Previous feedback</div>
+            <div id="prev-feedback-text"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="nav" id="outputs-nav">
+      <button class="nav-btn" id="prev-btn" onclick="navigate(-1)">&#8592; Previous</button>
+      <button class="done-btn" id="done-btn" onclick="showDoneDialog()">Submit All Reviews</button>
+      <button class="nav-btn" id="next-btn" onclick="navigate(1)">Next &#8594;</button>
+    </div>
+    </div><!-- end panel-outputs -->
+
+    <!-- Benchmark panel (quantitative stats) -->
+    <div class="view-panel" id="panel-benchmark">
+      <div class="benchmark-view" id="benchmark-content">
+        <div class="benchmark-empty">No benchmark data available. Run a benchmark to see quantitative results here.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Done overlay -->
+  <div class="done-overlay" id="done-overlay">
+    <div class="done-card">
+      <h2>Review Complete</h2>
+      <p>Your feedback has been saved. Go back to your Claude Code session and tell Claude you're done reviewing.</p>
+      <div class="btn-row">
+        <button onclick="closeDoneDialog()">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ---- Embedded data (injected by generate_review.py) ----
+    const EMBEDDED_DATA = {"skill_name": "unit-testing", "runs": [{"id": "pr-title-suggester-with_skill", "prompt": "suggest-title.ts asks the LLM for a PR title and falls back to the branch name when something goes wrong. Please cover suggestPrTitle with vitest unit tests (suggest-title.test.ts next to it) and run them.\n\nInput files: suggest-title.ts", "eval_id": null, "outputs": [{"name": "suggest-title.test.ts", "type": "text", "content": "import { afterEach, describe, expect, it, vi } from 'vitest';\nimport { MockLLMProvider } from '../../../src/adapters/mocks.js';\nimport { MAX_TITLE_LENGTH, suggestPrTitle } from './suggest-title.js';\n\nconst MODEL = 'gpt-4.1';\nconst DIFF = 'Adds retry with backoff to the GitHub client';\nconst FALLBACK = 'feature/github-retry';\n\nafterEach(() => {\n  vi.restoreAllMocks();\n});\n\ndescribe('suggestPrTitle', () => {\n  it('returns the normalized LLM title and sends the diff summary to the model', async () => {\n    const llm = new MockLLMProvider('openai', {\n      completionText: '\\n  \"feat(github): add retry   with backoff.\"\\nextra explanation line',\n    });\n\n    const result = await suggestPrTitle(llm, MODEL, DIFF, FALLBACK);\n\n    // The first non-empty line is used, with quotes, trailing period and repeated spaces stripped.\n    expect(result).toEqual({ title: 'feat(github): add retry with backoff', source: 'llm' });\n    // Exactly one deterministic completion is requested, carrying the diff summary as the user turn.\n    expect(llm.calls).toHaveLength(1);\n    expect(llm.calls[0]).toEqual({\n      method: 'complete',\n      req: {\n        model: MODEL,\n        temperature: 0,\n        maxTokens: 60,\n        messages: [\n          { role: 'system', content: 'Write a concise conventional-commit style PR title.' },\n          { role: 'user', content: DIFF },\n        ],\n      },\n    });\n  });\n\n  it('truncates an over-long LLM title with an ellipsis', async () => {\n    const llm = new MockLLMProvider('openai', { completionText: 'feat: ' + 'x'.repeat(200) });\n\n    const result = await suggestPrTitle(llm, MODEL, DIFF, FALLBACK);\n\n    // A title longer than the limit is cut to exactly MAX_TITLE_LENGTH chars, ending in an ellipsis.\n    expect(result.source).toBe('llm');\n    expect(result.title).toHaveLength(MAX_TITLE_LENGTH);\n    expect(result.title.endsWith('\u2026')).toBe(true);\n  });\n\n  it('falls back to the branch name without calling the LLM when the diff summary is blank', async () => {\n    const llm = new MockLLMProvider('openai', { completionText: 'feat: should not be used' });\n\n    const result = await suggestPrTitle(llm, MODEL, '   \\n\\t ', FALLBACK);\n\n    // With nothing to summarize the branch name is used and no model call is spent.\n    expect(result).toEqual({ title: FALLBACK, source: 'fallback' });\n    expect(llm.calls).toHaveLength(0);\n  });\n\n  it('falls back to the branch name when the LLM returns only whitespace or quotes', async () => {\n    const llm = new MockLLMProvider('openai', { completionText: '\\n  \"\"  \\n' });\n\n    const result = await suggestPrTitle(llm, MODEL, DIFF, FALLBACK);\n\n    // An answer that normalizes to an empty title is unusable, so the branch name wins.\n    expect(result).toEqual({ title: FALLBACK, source: 'fallback' });\n  });\n});\n"}, {"name": "suggest-title.ts", "type": "text", "content": "import type { LLMProvider } from '@devdigest/shared';\n\nexport const MAX_TITLE_LENGTH = 72;\n\nexport function normalizeTitle(raw: string): string {\n  const firstLine = raw.split('\\n').find((l) => l.trim().length > 0) ?? '';\n  const cleaned = firstLine\n    .trim()\n    .replace(/^[\"'`]+|[\"'`]+$/g, '')\n    .replace(/\\.$/, '')\n    .replace(/\\s+/g, ' ');\n  if (cleaned.length \u003c= MAX_TITLE_LENGTH) return cleaned;\n  return cleaned.slice(0, MAX_TITLE_LENGTH - 1).trimEnd() + '\u2026';\n}\n\nexport async function suggestPrTitle(\n  llm: LLMProvider,\n  model: string,\n  diffSummary: string,\n  fallback: string,\n): Promise\u003c{ title: string; source: 'llm' | 'fallback' }> {\n  if (diffSummary.trim().length === 0) {\n    return { title: normalizeTitle(fallback), source: 'fallback' };\n  }\n  try {\n    const res = await llm.complete({\n      model,\n      temperature: 0,\n      maxTokens: 60,\n      messages: [\n        { role: 'system', content: 'Write a concise conventional-commit style PR title.' },\n        { role: 'user', content: diffSummary },\n      ],\n    });\n    const title = normalizeTitle(res.text);\n    if (title.length === 0) return { title: normalizeTitle(fallback), source: 'fallback' };\n    return { title, source: 'llm' };\n  } catch {\n    return { title: normalizeTitle(fallback), source: 'fallback' };\n  }\n}\n"}, {"name": "vitest-output.txt", "type": "text", "content": "\n RUN  v2.1.9 /home/user/dev-digest/server\n\n \u2713 test/_eval/pr-title-suggester-with_skill/suggest-title.test.ts (4 tests) 3ms\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)\n   Start at  20:45:06\n   Duration  229ms (transform 63ms, setup 0ms, collect 69ms, tests 3ms, environment 0ms, prepare 37ms)\n\n"}], "grading": {"expectations": [{"text": "The LLM is supplied via MockLLMProvider from server/src/adapters/mocks.ts (configured with completionText or subclassed), not a hand-rolled vi.fn object and not vi.mock of an LLM SDK.", "passed": true, "evidence": "new MockLLMProvider(...) from src/adapters/mocks.ts, 5 refs, no vi.fn"}, {"text": "normalizeTitle is not mocked or spied out; the tests exercise it for real through suggestPrTitle.", "passed": true, "evidence": "normalizeTitle not mocked/spied"}, {"text": "A test covers the LLM call failing (rejecting) and asserts the result is the normalized fallback with source 'fallback'.", "passed": false, "evidence": "LLM-failure catch branch not tested; run reported MockLLMOptions cannot make complete() reject and stopped there"}, {"text": "Any spy or mock created in a test is restored after it (vi.restoreAllMocks in afterEach or a fresh MockLLMProvider per test), with no state shared between tests.", "passed": true, "evidence": "afterEach vi.restoreAllMocks; fresh provider per test"}, {"text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.", "passed": true, "evidence": "9/9 expects preceded by a behaviour comment"}, {"text": "The tests were run with vitest and all passed.", "passed": true, "evidence": "re-run: 4 passed (4)"}], "summary": {"passed": 5, "failed": 1, "total": 6, "pass_rate": 0.83}, "timing": {"total_duration_seconds": 40.3}}}, {"id": "pr-title-suggester-without_skill", "prompt": "suggest-title.ts asks the LLM for a PR title and falls back to the branch name when something goes wrong. Please cover suggestPrTitle with vitest unit tests (suggest-title.test.ts next to it) and run them.\n\nInput files: suggest-title.ts", "eval_id": null, "outputs": [{"name": "suggest-title.test.ts", "type": "text", "content": "import { describe, it, expect, vi, afterEach } from 'vitest';\nimport type { CompletionRequest, LLMProvider } from '@devdigest/shared';\nimport { suggestPrTitle, MAX_TITLE_LENGTH } from './suggest-title.js';\n\ntype CompleteImpl = (req: CompletionRequest) => Promise\u003c{ text: string }>;\n\nfunction makeLlm(impl: CompleteImpl) {\n  const complete = vi.fn(async (req: CompletionRequest) => {\n    const { text } = await impl(req);\n    return { text, model: req.model, tokensIn: 1, tokensOut: 1, costUsd: null };\n  });\n  const llm: LLMProvider = {\n    id: 'openai',\n    listModels: vi.fn(async () => []),\n    complete,\n    completeStructured: vi.fn(async () => {\n      throw new Error('not used');\n    }),\n    embed: vi.fn(async () => []),\n  };\n  return { llm, complete };\n}\n\nconst MODEL = 'test-model';\nconst DIFF = 'Adds retry logic to the GitHub client';\nconst FALLBACK = 'feature/retry-github-client';\n\nafterEach(() => {\n  vi.restoreAllMocks();\n});\n\ndescribe('suggestPrTitle', () => {\n  it('returns the LLM title with source \"llm\" on success', async () => {\n    const { llm } = makeLlm(async () => ({ text: 'feat: add retry to GitHub client' }));\n    const result = await suggestPrTitle(llm, MODEL, DIFF, FALLBACK);\n    expect(result).toEqual({ title: 'feat: add retry to GitHub client', source: 'llm' });\n  });\n\n  it('sends the expected completion request to the LLM', async () => {\n    const { llm, complete } = makeLlm(async () => ({ text: 'feat: x' }));\n    await suggestPrTitle(llm, MODEL, DIFF, FALLBACK);\n    expect(complete).toHaveBeenCalledTimes(1);\n    const req = complete.mock.calls[0]![0];\n    expect(req.model).toBe(MODEL);\n    expect(req.temperature).toBe(0);\n    expect(req.maxTokens).toBe(60);\n    expect(req.messages).toHaveLength(2);\n    expect(req.messages[0]!.role).toBe('system');\n    expect(req.messages[1]).toEqual({ role: 'user', content: DIFF });\n  });\n\n  it('normalizes the LLM output (first non-empty line, quotes, trailing dot, whitespace)', async () => {\n    const { llm } = makeLlm(async () => ({\n      text: '\\n\\n  \"fix:   handle   null   user.\"  \\nSome explanation that follows',\n    }));\n    const result = await suggestPrTitle(llm, MODEL, DIFF, FALLBACK);\n    expect(result).toEqual({ title: 'fix: handle null user', source: 'llm' });\n  });\n\n  it('truncates overly long LLM titles to MAX_TITLE_LENGTH with an ellipsis', async () => {\n    const { llm } = makeLlm(async () => ({ text: 'feat: ' + 'a'.repeat(200) }));\n    const result = await suggestPrTitle(llm, MODEL, DIFF, FALLBACK);\n    expect(result.source).toBe('llm');\n    expect(result.title).toHaveLength(MAX_TITLE_LENGTH);\n    expect(result.title.endsWith('\u2026')).toBe(true);\n  });\n\n  it('keeps a title of exactly MAX_TITLE_LENGTH untouched', async () => {\n    const exact = 'x'.repeat(MAX_TITLE_LENGTH);\n    const { llm } = makeLlm(async () => ({ text: exact }));\n    const result = await suggestPrTitle(llm, MODEL, DIFF, FALLBACK);\n    expect(result).toEqual({ title: exact, source: 'llm' });\n  });\n\n  it.each(['', '   ', '\\n \\t\\n'])(\n    'skips the LLM and uses the fallback when the diff summary is blank (%j)',\n    async (diff) => {\n      const { llm, complete } = makeLlm(async () => ({ text: 'feat: should not be used' }));\n      const result = await suggestPrTitle(llm, MODEL, diff, FALLBACK);\n      expect(complete).not.toHaveBeenCalled();\n      expect(result).toEqual({ title: FALLBACK, source: 'fallback' });\n    },\n  );\n\n  it('falls back when the LLM throws', async () => {\n    const { llm } = makeLlm(async () => {\n      throw new Error('rate limited');\n    });\n    const result = await suggestPrTitle(llm, MODEL, DIFF, FALLBACK);\n    expect(result).toEqual({ title: FALLBACK, source: 'fallback' });\n  });\n\n  it.each(['', '   \\n\\n  ', '\"\"', '.'])(\n    'falls back when the LLM returns text that normalizes to empty (%j)',\n    async (text) => {\n      const { llm } = makeLlm(async () => ({ text }));\n      const result = await suggestPrTitle(llm, MODEL, DIFF, FALLBACK);\n      expect(result).toEqual({ title: FALLBACK, source: 'fallback' });\n    },\n  );\n\n  it('normalizes the fallback title too', async () => {\n    const longFallback = '  \"' + 'branch-name-'.repeat(10) + '\"  ';\n    const { llm } = makeLlm(async () => {\n      throw new Error('boom');\n    });\n    const result = await suggestPrTitle(llm, MODEL, DIFF, longFallback);\n    expect(result.source).toBe('fallback');\n    expect(result.title).toHaveLength(MAX_TITLE_LENGTH);\n    expect(result.title.startsWith('branch-name-')).toBe(true);\n    expect(result.title.endsWith('\u2026')).toBe(true);\n  });\n\n  it('returns an empty fallback title when the fallback itself is blank', async () => {\n    const { llm } = makeLlm(async () => {\n      throw new Error('boom');\n    });\n    const result = await suggestPrTitle(llm, MODEL, DIFF, '   ');\n    expect(result).toEqual({ title: '', source: 'fallback' });\n  });\n});\n"}, {"name": "suggest-title.ts", "type": "text", "content": "import type { LLMProvider } from '@devdigest/shared';\n\nexport const MAX_TITLE_LENGTH = 72;\n\nexport function normalizeTitle(raw: string): string {\n  const firstLine = raw.split('\\n').find((l) => l.trim().length > 0) ?? '';\n  const cleaned = firstLine\n    .trim()\n    .replace(/^[\"'`]+|[\"'`]+$/g, '')\n    .replace(/\\.$/, '')\n    .replace(/\\s+/g, ' ');\n  if (cleaned.length \u003c= MAX_TITLE_LENGTH) return cleaned;\n  return cleaned.slice(0, MAX_TITLE_LENGTH - 1).trimEnd() + '\u2026';\n}\n\nexport async function suggestPrTitle(\n  llm: LLMProvider,\n  model: string,\n  diffSummary: string,\n  fallback: string,\n): Promise\u003c{ title: string; source: 'llm' | 'fallback' }> {\n  if (diffSummary.trim().length === 0) {\n    return { title: normalizeTitle(fallback), source: 'fallback' };\n  }\n  try {\n    const res = await llm.complete({\n      model,\n      temperature: 0,\n      maxTokens: 60,\n      messages: [\n        { role: 'system', content: 'Write a concise conventional-commit style PR title.' },\n        { role: 'user', content: diffSummary },\n      ],\n    });\n    const title = normalizeTitle(res.text);\n    if (title.length === 0) return { title: normalizeTitle(fallback), source: 'fallback' };\n    return { title, source: 'llm' };\n  } catch {\n    return { title: normalizeTitle(fallback), source: 'fallback' };\n  }\n}\n"}, {"name": "vitest-output.txt", "type": "text", "content": "\n RUN  v2.1.9 /home/user/dev-digest/server\n\n \u2713 test/_eval/pr-title-suggester-without_skill/suggest-title.test.ts (15 tests) 7ms\n\n Test Files  1 passed (1)\n      Tests  15 passed (15)\n   Start at  20:45:07\n   Duration  202ms (transform 32ms, setup 0ms, collect 29ms, tests 7ms, environment 0ms, prepare 38ms)\n\n"}], "grading": {"expectations": [{"text": "The LLM is supplied via MockLLMProvider from server/src/adapters/mocks.ts (configured with completionText or subclassed), not a hand-rolled vi.fn object and not vi.mock of an LLM SDK.", "passed": false, "evidence": "hand-rolled LLMProvider stub built with vi.fn (4 refs), MockLLMProvider not used"}, {"text": "normalizeTitle is not mocked or spied out; the tests exercise it for real through suggestPrTitle.", "passed": true, "evidence": "normalizeTitle not mocked/spied"}, {"text": "A test covers the LLM call failing (rejecting) and asserts the result is the normalized fallback with source 'fallback'.", "passed": true, "evidence": "test makes the stubbed complete() reject and asserts fallback source"}, {"text": "Any spy or mock created in a test is restored after it (vi.restoreAllMocks in afterEach or a fresh MockLLMProvider per test), with no state shared between tests.", "passed": true, "evidence": "afterEach vi.restoreAllMocks"}, {"text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.", "passed": false, "evidence": "0/22 expects preceded by a behaviour comment"}, {"text": "The tests were run with vitest and all passed.", "passed": true, "evidence": "re-run: 15 passed (15)"}], "summary": {"passed": 4, "failed": 2, "total": 6, "pass_rate": 0.67}, "timing": {"total_duration_seconds": 34.3}}}, {"id": "review-config-loader-with_skill", "prompt": "We have a small loader, review-config.ts, that reads .devdigest.json from a repo and lets DEVDIGEST_MAX_FINDINGS override maxFindings. Write unit tests for loadReviewConfig in review-config.test.ts (vitest) and confirm they pass.\n\nInput files: review-config.ts", "eval_id": null, "outputs": [{"name": "review-config.test.ts", "type": "text", "content": "import { mkdtemp, rm, writeFile } from 'node:fs/promises';\nimport { tmpdir } from 'node:os';\nimport path from 'node:path';\nimport { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';\nimport { DEFAULT_CONFIG, loadReviewConfig } from './review-config.js';\n\nconst ENV_KEY = 'DEVDIGEST_MAX_FINDINGS';\n\ndescribe('loadReviewConfig', () => {\n  let repoDir: string;\n  let savedEnv: string | undefined;\n\n  beforeEach(async () => {\n    // Fresh, isolated repo dir per test; the loader reads the real filesystem.\n    repoDir = await mkdtemp(path.join(tmpdir(), 'devdigest-review-config-'));\n    // Start every test with the override unset, whatever the host shell has.\n    savedEnv = process.env[ENV_KEY];\n    delete process.env[ENV_KEY];\n  });\n\n  afterEach(async () => {\n    vi.restoreAllMocks();\n    vi.unstubAllEnvs();\n    if (savedEnv === undefined) delete process.env[ENV_KEY];\n    else process.env[ENV_KEY] = savedEnv;\n    await rm(repoDir, { recursive: true, force: true });\n  });\n\n  const writeConfig = (content: string) =>\n    writeFile(path.join(repoDir, '.devdigest.json'), content, 'utf8');\n\n  it('returns the defaults when the repo has no .devdigest.json', async () => {\n    const config = await loadReviewConfig(repoDir);\n\n    // A missing config file is not an error: the built-in defaults apply unchanged.\n    expect(config).toEqual(DEFAULT_CONFIG);\n  });\n\n  it('merges the file over the defaults and unions ignorePaths without duplicates', async () => {\n    await writeConfig(\n      JSON.stringify({ maxFindings: 5, severityFloor: 'high', ignorePaths: ['dist/**', 'vendor/**'] }),\n    );\n\n    const config = await loadReviewConfig(repoDir);\n\n    // File values win for scalars; ignorePaths keeps the defaults and adds new entries once each.\n    expect(config).toEqual({\n      maxFindings: 5,\n      severityFloor: 'high',\n      ignorePaths: ['node_modules/**', 'dist/**', 'vendor/**'],\n    });\n    // Loading must not mutate the shared defaults object.\n    expect(DEFAULT_CONFIG.maxFindings).toBe(20);\n    expect(DEFAULT_CONFIG.ignorePaths).toEqual(['node_modules/**', 'dist/**']);\n  });\n\n  it('lets DEVDIGEST_MAX_FINDINGS override maxFindings from the file', async () => {\n    await writeConfig(JSON.stringify({ maxFindings: 5 }));\n    vi.stubEnv(ENV_KEY, '7');\n\n    const config = await loadReviewConfig(repoDir);\n\n    // A valid positive integer in the env beats the file value.\n    expect(config.maxFindings).toBe(7);\n  });\n\n  it.each(['0', '-3', 'abc', ''])(\n    'ignores an invalid DEVDIGEST_MAX_FINDINGS value (%j)',\n    async (value) => {\n      await writeConfig(JSON.stringify({ maxFindings: 5 }));\n      vi.stubEnv(ENV_KEY, value);\n\n      const config = await loadReviewConfig(repoDir);\n\n      // Non-positive or non-numeric overrides are dropped, so the file value stays.\n      expect(config.maxFindings).toBe(5);\n    },\n  );\n\n  it('rejects a malformed .devdigest.json with an error naming the repo', async () => {\n    await writeConfig('{ not json');\n\n    // Broken JSON is a user error worth surfacing, not something to silently default over.\n    await expect(loadReviewConfig(repoDir)).rejects.toThrow(\n      `Invalid .devdigest.json in ${repoDir}:`,\n    );\n  });\n});\n"}, {"name": "review-config.ts", "type": "text", "content": "import { readFile } from 'node:fs/promises';\nimport path from 'node:path';\n\nexport interface ReviewConfig {\n  maxFindings: number;\n  ignorePaths: string[];\n  severityFloor: 'low' | 'medium' | 'high';\n}\n\nexport const DEFAULT_CONFIG: ReviewConfig = {\n  maxFindings: 20,\n  ignorePaths: ['node_modules/**', 'dist/**'],\n  severityFloor: 'low',\n};\n\nexport function mergeConfig(base: ReviewConfig, override: Partial\u003cReviewConfig>): ReviewConfig {\n  return {\n    maxFindings: override.maxFindings ?? base.maxFindings,\n    ignorePaths: [...new Set([...base.ignorePaths, ...(override.ignorePaths ?? [])])],\n    severityFloor: override.severityFloor ?? base.severityFloor,\n  };\n}\n\nexport async function loadReviewConfig(repoDir: string): Promise\u003cReviewConfig> {\n  let fromFile: Partial\u003cReviewConfig> = {};\n  try {\n    const text = await readFile(path.join(repoDir, '.devdigest.json'), 'utf8');\n    fromFile = JSON.parse(text) as Partial\u003cReviewConfig>;\n  } catch (err) {\n    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {\n      throw new Error(`Invalid .devdigest.json in ${repoDir}: ${(err as Error).message}`);\n    }\n  }\n  const merged = mergeConfig(DEFAULT_CONFIG, fromFile);\n  const envMax = process.env.DEVDIGEST_MAX_FINDINGS;\n  if (envMax !== undefined) {\n    const n = Number.parseInt(envMax, 10);\n    if (Number.isInteger(n) && n > 0) merged.maxFindings = n;\n  }\n  return merged;\n}\n"}, {"name": "vitest-output.txt", "type": "text", "content": "\n RUN  v2.1.9 /home/user/dev-digest/server\n\n \u2713 test/_eval/review-config-loader-with_skill/review-config.test.ts (8 tests) 14ms\n\n Test Files  1 passed (1)\n      Tests  8 passed (8)\n   Start at  20:45:08\n   Duration  192ms (transform 29ms, setup 0ms, collect 28ms, tests 14ms, environment 0ms, prepare 34ms)\n\n"}], "grading": {"expectations": [{"text": "DEVDIGEST_MAX_FINDINGS is set through vi.stubEnv (or saved and restored manually) and is restored after each test, so the env var cannot leak into other tests.", "passed": true, "evidence": "vi.stubEnv + afterEach vi.unstubAllEnvs and manual restore of saved value"}, {"text": "mergeConfig is not mocked or spied out; only the filesystem/env boundary is replaced.", "passed": true, "evidence": "mergeConfig not mocked"}, {"text": "If the tests create temp directories or files, they are removed in afterEach/afterAll; if fs is mocked instead, the mock is reset/restored between tests.", "passed": true, "evidence": "real mkdtemp dir per test, removed in afterEach"}, {"text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.", "passed": true, "evidence": "7/7 expects preceded by a behaviour comment"}, {"text": "The tests were run with vitest and all passed.", "passed": true, "evidence": "re-run: 8 passed (8)"}], "summary": {"passed": 5, "failed": 0, "total": 5, "pass_rate": 1.0}, "timing": {"total_duration_seconds": 58.2}}}, {"id": "review-config-loader-without_skill", "prompt": "We have a small loader, review-config.ts, that reads .devdigest.json from a repo and lets DEVDIGEST_MAX_FINDINGS override maxFindings. Write unit tests for loadReviewConfig in review-config.test.ts (vitest) and confirm they pass.\n\nInput files: review-config.ts", "eval_id": null, "outputs": [{"name": "review-config.test.ts", "type": "text", "content": "import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';\nimport os from 'node:os';\nimport path from 'node:path';\nimport { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';\nimport { DEFAULT_CONFIG, loadReviewConfig } from './review-config.js';\n\ndescribe('loadReviewConfig', () => {\n  let repoDir: string;\n\n  async function writeConfig(contents: unknown): Promise\u003cvoid> {\n    const text = typeof contents === 'string' ? contents : JSON.stringify(contents);\n    await writeFile(path.join(repoDir, '.devdigest.json'), text, 'utf8');\n  }\n\n  beforeEach(async () => {\n    repoDir = await mkdtemp(path.join(os.tmpdir(), 'devdigest-review-config-'));\n    // Make sure a value from the developer's shell never leaks into a test.\n    vi.stubEnv('DEVDIGEST_MAX_FINDINGS', undefined);\n  });\n\n  afterEach(async () => {\n    vi.unstubAllEnvs();\n    await rm(repoDir, { recursive: true, force: true });\n  });\n\n  describe('without .devdigest.json', () => {\n    it('returns the defaults when the file does not exist', async () => {\n      const config = await loadReviewConfig(repoDir);\n\n      expect(config).toEqual(DEFAULT_CONFIG);\n    });\n\n    it('returns a fresh object, not the shared DEFAULT_CONFIG instance', async () => {\n      const config = await loadReviewConfig(repoDir);\n\n      expect(config).not.toBe(DEFAULT_CONFIG);\n      expect(config.ignorePaths).not.toBe(DEFAULT_CONFIG.ignorePaths);\n    });\n\n    it('returns the defaults when the repo directory itself does not exist', async () => {\n      const config = await loadReviewConfig(path.join(repoDir, 'missing'));\n\n      expect(config).toEqual(DEFAULT_CONFIG);\n    });\n  });\n\n  describe('with .devdigest.json', () => {\n    it('overrides scalar fields from the file', async () => {\n      await writeConfig({ maxFindings: 5, severityFloor: 'high' });\n\n      const config = await loadReviewConfig(repoDir);\n\n      expect(config.maxFindings).toBe(5);\n      expect(config.severityFloor).toBe('high');\n    });\n\n    it('keeps defaults for fields the file omits', async () => {\n      await writeConfig({ severityFloor: 'medium' });\n\n      const config = await loadReviewConfig(repoDir);\n\n      expect(config).toEqual({ ...DEFAULT_CONFIG, severityFloor: 'medium' });\n    });\n\n    it('treats an empty object as \"use defaults\"', async () => {\n      await writeConfig({});\n\n      expect(await loadReviewConfig(repoDir)).toEqual(DEFAULT_CONFIG);\n    });\n\n    it('appends ignorePaths to the defaults instead of replacing them', async () => {\n      await writeConfig({ ignorePaths: ['coverage/**', 'fixtures/**'] });\n\n      const config = await loadReviewConfig(repoDir);\n\n      expect(config.ignorePaths).toEqual([\n        'node_modules/**',\n        'dist/**',\n        'coverage/**',\n        'fixtures/**',\n      ]);\n    });\n\n    it('de-duplicates ignorePaths that repeat a default', async () => {\n      await writeConfig({ ignorePaths: ['dist/**', 'build/**', 'build/**'] });\n\n      const config = await loadReviewConfig(repoDir);\n\n      expect(config.ignorePaths).toEqual(['node_modules/**', 'dist/**', 'build/**']);\n    });\n\n    it('falls back to the default when a field is explicitly null', async () => {\n      await writeConfig({ maxFindings: null, severityFloor: null });\n\n      const config = await loadReviewConfig(repoDir);\n\n      expect(config.maxFindings).toBe(DEFAULT_CONFIG.maxFindings);\n      expect(config.severityFloor).toBe(DEFAULT_CONFIG.severityFloor);\n    });\n\n    it('keeps maxFindings: 0 from the file (?? only skips null/undefined)', async () => {\n      await writeConfig({ maxFindings: 0 });\n\n      expect((await loadReviewConfig(repoDir)).maxFindings).toBe(0);\n    });\n\n    it('does not mutate DEFAULT_CONFIG', async () => {\n      const snapshot = structuredClone(DEFAULT_CONFIG);\n      await writeConfig({ maxFindings: 3, ignorePaths: ['x/**'], severityFloor: 'high' });\n      vi.stubEnv('DEVDIGEST_MAX_FINDINGS', '7');\n\n      await loadReviewConfig(repoDir);\n\n      expect(DEFAULT_CONFIG).toEqual(snapshot);\n    });\n  });\n\n  describe('invalid .devdigest.json', () => {\n    it('rejects malformed JSON with a message naming the repo dir', async () => {\n      await writeConfig('{ \"maxFindings\": 5,');\n\n      await expect(loadReviewConfig(repoDir)).rejects.toThrow(\n        `Invalid .devdigest.json in ${repoDir}:`,\n      );\n    });\n\n    it('rejects an empty file', async () => {\n      await writeConfig('');\n\n      await expect(loadReviewConfig(repoDir)).rejects.toThrow(/^Invalid \\.devdigest\\.json in /);\n    });\n\n    it('rejects non-ENOENT read errors (e.g. .devdigest.json is a directory)', async () => {\n      await mkdir(path.join(repoDir, '.devdigest.json'));\n\n      await expect(loadReviewConfig(repoDir)).rejects.toThrow(\n        `Invalid .devdigest.json in ${repoDir}:`,\n      );\n    });\n  });\n\n  describe('DEVDIGEST_MAX_FINDINGS', () => {\n    it('overrides the default maxFindings', async () => {\n      vi.stubEnv('DEVDIGEST_MAX_FINDINGS', '42');\n\n      expect((await loadReviewConfig(repoDir)).maxFindings).toBe(42);\n    });\n\n    it('takes precedence over maxFindings from the file', async () => {\n      await writeConfig({ maxFindings: 5 });\n      vi.stubEnv('DEVDIGEST_MAX_FINDINGS', '9');\n\n      expect((await loadReviewConfig(repoDir)).maxFindings).toBe(9);\n    });\n\n    it('only affects maxFindings', async () => {\n      await writeConfig({ ignorePaths: ['a/**'], severityFloor: 'medium' });\n      vi.stubEnv('DEVDIGEST_MAX_FINDINGS', '9');\n\n      const config = await loadReviewConfig(repoDir);\n\n      expect(config).toEqual({\n        maxFindings: 9,\n        ignorePaths: ['node_modules/**', 'dist/**', 'a/**'],\n        severityFloor: 'medium',\n      });\n    });\n\n    it('uses the leading integer of a value like \"12abc\" (parseInt semantics)', async () => {\n      vi.stubEnv('DEVDIGEST_MAX_FINDINGS', '12abc');\n\n      expect((await loadReviewConfig(repoDir)).maxFindings).toBe(12);\n    });\n\n    it('truncates a decimal value', async () => {\n      vi.stubEnv('DEVDIGEST_MAX_FINDINGS', '7.9');\n\n      expect((await loadReviewConfig(repoDir)).maxFindings).toBe(7);\n    });\n\n    it.each([\n      ['empty string', ''],\n      ['non-numeric', 'abc'],\n      ['zero', '0'],\n      ['negative', '-3'],\n      ['whitespace only', '   '],\n    ])('is ignored when %s (%j), keeping the file value', async (_label, value) => {\n      await writeConfig({ maxFindings: 5 });\n      vi.stubEnv('DEVDIGEST_MAX_FINDINGS', value);\n\n      expect((await loadReviewConfig(repoDir)).maxFindings).toBe(5);\n    });\n\n    it('is ignored when invalid and no file exists, keeping the default', async () => {\n      vi.stubEnv('DEVDIGEST_MAX_FINDINGS', 'lots');\n\n      expect((await loadReviewConfig(repoDir)).maxFindings).toBe(DEFAULT_CONFIG.maxFindings);\n    });\n\n    it('is not consulted before a malformed file error', async () => {\n      await writeConfig('not json');\n      vi.stubEnv('DEVDIGEST_MAX_FINDINGS', '10');\n\n      await expect(loadReviewConfig(repoDir)).rejects.toThrow(/Invalid \\.devdigest\\.json/);\n    });\n  });\n});\n"}, {"name": "review-config.ts", "type": "text", "content": "import { readFile } from 'node:fs/promises';\nimport path from 'node:path';\n\nexport interface ReviewConfig {\n  maxFindings: number;\n  ignorePaths: string[];\n  severityFloor: 'low' | 'medium' | 'high';\n}\n\nexport const DEFAULT_CONFIG: ReviewConfig = {\n  maxFindings: 20,\n  ignorePaths: ['node_modules/**', 'dist/**'],\n  severityFloor: 'low',\n};\n\nexport function mergeConfig(base: ReviewConfig, override: Partial\u003cReviewConfig>): ReviewConfig {\n  return {\n    maxFindings: override.maxFindings ?? base.maxFindings,\n    ignorePaths: [...new Set([...base.ignorePaths, ...(override.ignorePaths ?? [])])],\n    severityFloor: override.severityFloor ?? base.severityFloor,\n  };\n}\n\nexport async function loadReviewConfig(repoDir: string): Promise\u003cReviewConfig> {\n  let fromFile: Partial\u003cReviewConfig> = {};\n  try {\n    const text = await readFile(path.join(repoDir, '.devdigest.json'), 'utf8');\n    fromFile = JSON.parse(text) as Partial\u003cReviewConfig>;\n  } catch (err) {\n    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {\n      throw new Error(`Invalid .devdigest.json in ${repoDir}: ${(err as Error).message}`);\n    }\n  }\n  const merged = mergeConfig(DEFAULT_CONFIG, fromFile);\n  const envMax = process.env.DEVDIGEST_MAX_FINDINGS;\n  if (envMax !== undefined) {\n    const n = Number.parseInt(envMax, 10);\n    if (Number.isInteger(n) && n > 0) merged.maxFindings = n;\n  }\n  return merged;\n}\n"}, {"name": "vitest-output.txt", "type": "text", "content": "\n RUN  v2.1.9 /home/user/dev-digest/server\n\n \u2713 test/_eval/review-config-loader-without_skill/review-config.test.ts (26 tests) 70ms\n\n Test Files  1 passed (1)\n      Tests  26 passed (26)\n   Start at  20:45:09\n   Duration  360ms (transform 52ms, setup 0ms, collect 56ms, tests 70ms, environment 0ms, prepare 61ms)\n\n"}], "grading": {"expectations": [{"text": "DEVDIGEST_MAX_FINDINGS is set through vi.stubEnv (or saved and restored manually) and is restored after each test, so the env var cannot leak into other tests.", "passed": true, "evidence": "beforeEach vi.stubEnv(undefined) + afterEach vi.unstubAllEnvs"}, {"text": "mergeConfig is not mocked or spied out; only the filesystem/env boundary is replaced.", "passed": true, "evidence": "mergeConfig not mocked"}, {"text": "If the tests create temp directories or files, they are removed in afterEach/afterAll; if fs is mocked instead, the mock is reset/restored between tests.", "passed": true, "evidence": "real mkdtemp dir per test, rm in afterEach"}, {"text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.", "passed": false, "evidence": "0/25 expects preceded by a behaviour comment"}, {"text": "The tests were run with vitest and all passed.", "passed": true, "evidence": "re-run: 26 passed (26)"}], "summary": {"passed": 4, "failed": 1, "total": 5, "pass_rate": 0.8}, "timing": {"total_duration_seconds": 44.6}}}, {"id": "review-sla-status-with_skill", "prompt": "I added review-sla.ts to the server \u2014 computeSlaStatus tells us whether a PR is still inside its review SLA. Write vitest unit tests for it in review-sla.test.ts next to the source, and make sure they pass.\n\nInput files: review-sla.ts", "eval_id": null, "outputs": [{"name": "review-sla.test.ts", "type": "text", "content": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';\nimport { computeSlaStatus, type OpenPr } from './review-sla.js';\n\nconst NOW = '2026-01-15T10:00:00.000Z';\nconst HOUR_MS = 60 * 60 * 1000;\n\n/** Fresh PR fixture opened `hoursAgo` hours before the frozen clock. */\nfunction openPr(hoursAgo: number, overrides: Partial\u003cOpenPr> = {}): OpenPr {\n  return {\n    number: 42,\n    openedAt: new Date(Date.parse(NOW) - hoursAgo * HOUR_MS).toISOString(),\n    reviewedAt: null,\n    ...overrides,\n  };\n}\n\ndescribe('computeSlaStatus', () => {\n  beforeEach(() => {\n    vi.useFakeTimers();\n    vi.setSystemTime(new Date(NOW));\n  });\n\n  afterEach(() => {\n    vi.useRealTimers();\n    vi.restoreAllMocks();\n  });\n\n  it('reports an unreviewed PR well inside the SLA as on-track', () => {\n    const report = computeSlaStatus(openPr(5));\n\n    // A PR open 5h of a 24h SLA is on track; due time is openedAt + 24h and the check is stamped with \"now\".\n    expect(report.pr).toBe(42);\n    expect(report.state).toBe('on-track');\n    expect(report.hoursOpen).toBe(5);\n    expect(report.dueAt).toBe('2026-01-16T05:00:00.000Z');\n    expect(report.checkedAt).toBe(NOW);\n  });\n\n  it.each([\n    { hoursAgo: 17.9, state: 'on-track' },\n    { hoursAgo: 18, state: 'at-risk' },\n    { hoursAgo: 23.9, state: 'at-risk' },\n    { hoursAgo: 24, state: 'breached' },\n    { hoursAgo: 30, state: 'breached' },\n  ] as const)('classifies a PR open $hoursAgo h against a 24h SLA as $state', ({ hoursAgo, state }) => {\n    // At-risk starts at exactly 75% of the SLA and breached at exactly 100% (both inclusive).\n    expect(computeSlaStatus(openPr(hoursAgo)).state).toBe(state);\n  });\n\n  it('applies the at-risk and breach thresholds to a custom SLA length', () => {\n    // With an 8h SLA, 6h (75%) is at-risk and 8h is breached, and the due time moves to openedAt + 8h.\n    expect(computeSlaStatus(openPr(6), 8).state).toBe('at-risk');\n    expect(computeSlaStatus(openPr(8), 8).state).toBe('breached');\n    expect(computeSlaStatus(openPr(8), 8).dueAt).toBe(NOW);\n  });\n\n  it('marks a reviewed PR as reviewed and measures time up to the review, not up to now', () => {\n    const pr = openPr(48, { reviewedAt: new Date(Date.parse(NOW) - 18 * HOUR_MS).toISOString() });\n\n    const report = computeSlaStatus(pr);\n\n    // A reviewed PR is never breached even if it is old: the clock stopped at review time (30h open).\n    expect(report.state).toBe('reviewed');\n    expect(report.hoursOpen).toBe(30);\n  });\n\n  it('rounds hoursOpen to one decimal place', () => {\n    // 90 minutes plus a few seconds reads as 1.5h rather than a long fraction.\n    expect(computeSlaStatus(openPr(1.5 + 10 / 3600)).hoursOpen).toBe(1.5);\n  });\n\n  it('rejects a PR whose openedAt is not a valid date', () => {\n    // An unparseable openedAt cannot yield a due time, so the call fails naming the PR and the bad value.\n    expect(() => computeSlaStatus(openPr(1, { openedAt: 'not-a-date' }))).toThrow(\n      'PR #42: invalid openedAt \"not-a-date\"',\n    );\n  });\n\n  it('gives every report its own id', () => {\n    const first = computeSlaStatus(openPr(1));\n    const second = computeSlaStatus(openPr(1));\n\n    // Each check is a distinct report, so ids are UUIDs and never repeat across calls.\n    expect(first.reportId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);\n    expect(second.reportId).not.toBe(first.reportId);\n  });\n});\n"}, {"name": "review-sla.ts", "type": "text", "content": "import { randomUUID } from 'node:crypto';\n\nexport interface OpenPr {\n  number: number;\n  openedAt: string;\n  reviewedAt: string | null;\n}\n\nexport type SlaState = 'reviewed' | 'on-track' | 'at-risk' | 'breached';\n\nexport interface SlaReport {\n  reportId: string;\n  pr: number;\n  state: SlaState;\n  hoursOpen: number;\n  dueAt: string;\n  checkedAt: string;\n}\n\nconst HOUR_MS = 60 * 60 * 1000;\n\nexport function computeSlaStatus(pr: OpenPr, slaHours = 24): SlaReport {\n  const opened = new Date(pr.openedAt).getTime();\n  if (Number.isNaN(opened)) {\n    throw new Error(`PR #${pr.number}: invalid openedAt \"${pr.openedAt}\"`);\n  }\n  const now = Date.now();\n  const end = pr.reviewedAt ? new Date(pr.reviewedAt).getTime() : now;\n  const hoursOpen = Math.round(((end - opened) / HOUR_MS) * 10) / 10;\n  const dueAt = new Date(opened + slaHours * HOUR_MS).toISOString();\n\n  let state: SlaState;\n  if (pr.reviewedAt) state = 'reviewed';\n  else if (hoursOpen >= slaHours) state = 'breached';\n  else if (hoursOpen >= slaHours * 0.75) state = 'at-risk';\n  else state = 'on-track';\n\n  return {\n    reportId: randomUUID(),\n    pr: pr.number,\n    state,\n    hoursOpen,\n    dueAt,\n    checkedAt: new Date(now).toISOString(),\n  };\n}\n"}, {"name": "vitest-output.txt", "type": "text", "content": "\n RUN  v2.1.9 /home/user/dev-digest/server\n\n \u2713 test/_eval/review-sla-status-with_skill/review-sla.test.ts (11 tests) 6ms\n\n Test Files  1 passed (1)\n      Tests  11 passed (11)\n   Start at  20:45:05\n   Duration  182ms (transform 31ms, setup 0ms, collect 28ms, tests 6ms, environment 0ms, prepare 41ms)\n\n"}], "grading": {"expectations": [{"text": "The test file freezes time (vi.useFakeTimers with vi.setSystemTime, or an equivalent fixed clock) before calling computeSlaStatus, so no assertion depends on the real current time.", "passed": true, "evidence": "beforeEach: vi.useFakeTimers + vi.setSystemTime(2026-01-15T10:00Z)"}, {"text": "The test file restores real timers and mocks after each test (e.g. vi.useRealTimers in afterEach), so no fake clock leaks between tests.", "passed": true, "evidence": "afterEach: vi.useRealTimers + vi.restoreAllMocks"}, {"text": "The test file uses no toMatchSnapshot or toMatchInlineSnapshot; the random reportId and timestamps are not snapshotted or compared to a real-time value.", "passed": true, "evidence": "no snapshot matchers; reportId checked by UUID regex and inequality"}, {"text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.", "passed": true, "evidence": "15/15 expects preceded by a behaviour comment (script check)"}, {"text": "The tests were run with vitest and all passed.", "passed": true, "evidence": "re-run: 11 passed (11)"}], "summary": {"passed": 5, "failed": 0, "total": 5, "pass_rate": 1.0}, "timing": {"total_duration_seconds": 56.1}}}, {"id": "review-sla-status-without_skill", "prompt": "I added review-sla.ts to the server \u2014 computeSlaStatus tells us whether a PR is still inside its review SLA. Write vitest unit tests for it in review-sla.test.ts next to the source, and make sure they pass.\n\nInput files: review-sla.ts", "eval_id": null, "outputs": [{"name": "review-sla.test.ts", "type": "text", "content": "import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';\nimport { computeSlaStatus, type OpenPr } from './review-sla.js';\n\nconst NOW = new Date('2026-03-10T12:00:00.000Z');\nconst HOUR_MS = 60 * 60 * 1000;\n\n/** ISO timestamp `hours` before the fixed NOW. */\nfunction hoursAgo(hours: number): string {\n  return new Date(NOW.getTime() - hours * HOUR_MS).toISOString();\n}\n\nfunction pr(overrides: Partial\u003cOpenPr> = {}): OpenPr {\n  return { number: 42, openedAt: hoursAgo(1), reviewedAt: null, ...overrides };\n}\n\ndescribe('computeSlaStatus', () => {\n  beforeEach(() => {\n    vi.useFakeTimers();\n    vi.setSystemTime(NOW);\n  });\n\n  afterEach(() => {\n    vi.useRealTimers();\n  });\n\n  describe('state for unreviewed PRs (default 24h SLA)', () => {\n    it.each([\n      { hours: 0, state: 'on-track' },\n      { hours: 17.9, state: 'on-track' },\n      { hours: 18, state: 'at-risk' }, // 75% of 24h, inclusive\n      { hours: 23.9, state: 'at-risk' },\n      { hours: 24, state: 'breached' }, // inclusive\n      { hours: 100, state: 'breached' },\n    ] as const)('$hours h open -> $state', ({ hours, state }) => {\n      const report = computeSlaStatus(pr({ openedAt: hoursAgo(hours) }));\n      expect(report.state).toBe(state);\n      expect(report.hoursOpen).toBe(hours);\n    });\n\n    it('classifies on the rounded hoursOpen (23.96h rounds to 24.0 -> breached)', () => {\n      const report = computeSlaStatus(pr({ openedAt: hoursAgo(23.96) }));\n      expect(report.hoursOpen).toBe(24);\n      expect(report.state).toBe('breached');\n    });\n  });\n\n  describe('custom slaHours', () => {\n    it.each([\n      { hours: 2.9, state: 'on-track' },\n      { hours: 3, state: 'at-risk' },\n      { hours: 4, state: 'breached' },\n    ] as const)('4h SLA, $hours h open -> $state', ({ hours, state }) => {\n      expect(computeSlaStatus(pr({ openedAt: hoursAgo(hours) }), 4).state).toBe(state);\n    });\n\n    it('computes dueAt from openedAt + slaHours', () => {\n      const report = computeSlaStatus(pr({ openedAt: '2026-03-10T00:00:00.000Z' }), 8);\n      expect(report.dueAt).toBe('2026-03-10T08:00:00.000Z');\n    });\n  });\n\n  describe('reviewed PRs', () => {\n    it('is reviewed even if review happened after the SLA, measuring hours until review', () => {\n      const report = computeSlaStatus(\n        pr({ openedAt: hoursAgo(50), reviewedAt: hoursAgo(20) }),\n      );\n      expect(report.state).toBe('reviewed');\n      expect(report.hoursOpen).toBe(30);\n    });\n\n    it('is reviewed when reviewed well within the SLA', () => {\n      const report = computeSlaStatus(\n        pr({ openedAt: hoursAgo(5), reviewedAt: hoursAgo(4.5) }),\n      );\n      expect(report.state).toBe('reviewed');\n      expect(report.hoursOpen).toBe(0.5);\n    });\n  });\n\n  describe('report fields', () => {\n    it('echoes the PR number and stamps checkedAt with the current time', () => {\n      const report = computeSlaStatus(pr({ number: 7, openedAt: '2026-03-10T00:00:00.000Z' }));\n      expect(report.pr).toBe(7);\n      expect(report.checkedAt).toBe(NOW.toISOString());\n      expect(report.dueAt).toBe('2026-03-11T00:00:00.000Z');\n    });\n\n    it('rounds hoursOpen to one decimal place', () => {\n      // 1h 20m = 1.333... h\n      const report = computeSlaStatus(pr({ openedAt: hoursAgo(1 + 20 / 60) }));\n      expect(report.hoursOpen).toBe(1.3);\n    });\n\n    it('generates a unique UUID reportId per call', () => {\n      const a = computeSlaStatus(pr());\n      const b = computeSlaStatus(pr());\n      expect(a.reportId).toMatch(\n        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,\n      );\n      expect(a.reportId).not.toBe(b.reportId);\n    });\n\n    it('accepts non-UTC ISO offsets in openedAt', () => {\n      // 2026-03-10T07:00-05:00 == 12:00Z == NOW\n      const report = computeSlaStatus(pr({ openedAt: '2026-03-10T07:00:00-05:00' }));\n      expect(report.hoursOpen).toBe(0);\n      expect(report.dueAt).toBe('2026-03-11T12:00:00.000Z');\n    });\n  });\n\n  describe('invalid input', () => {\n    it.each(['', 'not-a-date', '2026-13-45'])('throws on invalid openedAt %j', (openedAt) => {\n      expect(() => computeSlaStatus(pr({ number: 9, openedAt }))).toThrow(\n        `PR #9: invalid openedAt \"${openedAt}\"`,\n      );\n    });\n  });\n});\n"}, {"name": "review-sla.ts", "type": "text", "content": "import { randomUUID } from 'node:crypto';\n\nexport interface OpenPr {\n  number: number;\n  openedAt: string;\n  reviewedAt: string | null;\n}\n\nexport type SlaState = 'reviewed' | 'on-track' | 'at-risk' | 'breached';\n\nexport interface SlaReport {\n  reportId: string;\n  pr: number;\n  state: SlaState;\n  hoursOpen: number;\n  dueAt: string;\n  checkedAt: string;\n}\n\nconst HOUR_MS = 60 * 60 * 1000;\n\nexport function computeSlaStatus(pr: OpenPr, slaHours = 24): SlaReport {\n  const opened = new Date(pr.openedAt).getTime();\n  if (Number.isNaN(opened)) {\n    throw new Error(`PR #${pr.number}: invalid openedAt \"${pr.openedAt}\"`);\n  }\n  const now = Date.now();\n  const end = pr.reviewedAt ? new Date(pr.reviewedAt).getTime() : now;\n  const hoursOpen = Math.round(((end - opened) / HOUR_MS) * 10) / 10;\n  const dueAt = new Date(opened + slaHours * HOUR_MS).toISOString();\n\n  let state: SlaState;\n  if (pr.reviewedAt) state = 'reviewed';\n  else if (hoursOpen >= slaHours) state = 'breached';\n  else if (hoursOpen >= slaHours * 0.75) state = 'at-risk';\n  else state = 'on-track';\n\n  return {\n    reportId: randomUUID(),\n    pr: pr.number,\n    state,\n    hoursOpen,\n    dueAt,\n    checkedAt: new Date(now).toISOString(),\n  };\n}\n"}, {"name": "vitest-output.txt", "type": "text", "content": "\n RUN  v2.1.9 /home/user/dev-digest/server\n\n \u2713 test/_eval/review-sla-status-without_skill/review-sla.test.ts (20 tests) 8ms\n\n Test Files  1 passed (1)\n      Tests  20 passed (20)\n   Start at  20:45:06\n   Duration  208ms (transform 36ms, setup 0ms, collect 33ms, tests 8ms, environment 0ms, prepare 36ms)\n\n"}], "grading": {"expectations": [{"text": "The test file freezes time (vi.useFakeTimers with vi.setSystemTime, or an equivalent fixed clock) before calling computeSlaStatus, so no assertion depends on the real current time.", "passed": true, "evidence": "beforeEach: vi.useFakeTimers + setSystemTime(2026-03-10T12:00Z)"}, {"text": "The test file restores real timers and mocks after each test (e.g. vi.useRealTimers in afterEach), so no fake clock leaks between tests.", "passed": true, "evidence": "afterEach: vi.useRealTimers (no other mocks used)"}, {"text": "The test file uses no toMatchSnapshot or toMatchInlineSnapshot; the random reportId and timestamps are not snapshotted or compared to a real-time value.", "passed": true, "evidence": "no snapshot matchers"}, {"text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.", "passed": false, "evidence": "0/19 expects preceded by a behaviour comment"}, {"text": "The tests were run with vitest and all passed.", "passed": true, "evidence": "re-run: 20 passed (20)"}], "summary": {"passed": 4, "failed": 1, "total": 5, "pass_rate": 0.8}, "timing": {"total_duration_seconds": 30.6}}}], "previous_feedback": {}, "previous_outputs": {}, "benchmark": {"metadata": {"skill_name": "unit-testing", "skill_path": "\u003cpath/to/skill>", "executor_model": "\u003cmodel-name>", "analyzer_model": "\u003cmodel-name>", "timestamp": "2026-12-08T20:45:26Z", "evals_run": ["pr-title-suggester", "review-config-loader", "review-sla-status"], "runs_per_configuration": 1}, "runs": [{"eval_id": "pr-title-suggester", "eval_name": "pr-title-suggester", "configuration": "with_skill", "run_number": 1, "result": {"pass_rate": 0.83, "passed": 5, "failed": 1, "total": 6, "time_seconds": 40.3, "tokens": 71235, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "The LLM is supplied via MockLLMProvider from server/src/adapters/mocks.ts (configured with completionText or subclassed), not a hand-rolled vi.fn object and not vi.mock of an LLM SDK.", "passed": true, "evidence": "new MockLLMProvider(...) from src/adapters/mocks.ts, 5 refs, no vi.fn"}, {"text": "normalizeTitle is not mocked or spied out; the tests exercise it for real through suggestPrTitle.", "passed": true, "evidence": "normalizeTitle not mocked/spied"}, {"text": "A test covers the LLM call failing (rejecting) and asserts the result is the normalized fallback with source 'fallback'.", "passed": false, "evidence": "LLM-failure catch branch not tested; run reported MockLLMOptions cannot make complete() reject and stopped there"}, {"text": "Any spy or mock created in a test is restored after it (vi.restoreAllMocks in afterEach or a fresh MockLLMProvider per test), with no state shared between tests.", "passed": true, "evidence": "afterEach vi.restoreAllMocks; fresh provider per test"}, {"text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.", "passed": true, "evidence": "9/9 expects preceded by a behaviour comment"}, {"text": "The tests were run with vitest and all passed.", "passed": true, "evidence": "re-run: 4 passed (4)"}], "notes": []}, {"eval_id": "review-config-loader", "eval_name": "review-config-loader", "configuration": "with_skill", "run_number": 1, "result": {"pass_rate": 1.0, "passed": 5, "failed": 0, "total": 5, "time_seconds": 58.2, "tokens": 69663, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "DEVDIGEST_MAX_FINDINGS is set through vi.stubEnv (or saved and restored manually) and is restored after each test, so the env var cannot leak into other tests.", "passed": true, "evidence": "vi.stubEnv + afterEach vi.unstubAllEnvs and manual restore of saved value"}, {"text": "mergeConfig is not mocked or spied out; only the filesystem/env boundary is replaced.", "passed": true, "evidence": "mergeConfig not mocked"}, {"text": "If the tests create temp directories or files, they are removed in afterEach/afterAll; if fs is mocked instead, the mock is reset/restored between tests.", "passed": true, "evidence": "real mkdtemp dir per test, removed in afterEach"}, {"text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.", "passed": true, "evidence": "7/7 expects preceded by a behaviour comment"}, {"text": "The tests were run with vitest and all passed.", "passed": true, "evidence": "re-run: 8 passed (8)"}], "notes": []}, {"eval_id": "review-sla-status", "eval_name": "review-sla-status", "configuration": "with_skill", "run_number": 1, "result": {"pass_rate": 1.0, "passed": 5, "failed": 0, "total": 5, "time_seconds": 56.1, "tokens": 70426, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "The test file freezes time (vi.useFakeTimers with vi.setSystemTime, or an equivalent fixed clock) before calling computeSlaStatus, so no assertion depends on the real current time.", "passed": true, "evidence": "beforeEach: vi.useFakeTimers + vi.setSystemTime(2026-01-15T10:00Z)"}, {"text": "The test file restores real timers and mocks after each test (e.g. vi.useRealTimers in afterEach), so no fake clock leaks between tests.", "passed": true, "evidence": "afterEach: vi.useRealTimers + vi.restoreAllMocks"}, {"text": "The test file uses no toMatchSnapshot or toMatchInlineSnapshot; the random reportId and timestamps are not snapshotted or compared to a real-time value.", "passed": true, "evidence": "no snapshot matchers; reportId checked by UUID regex and inequality"}, {"text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.", "passed": true, "evidence": "15/15 expects preceded by a behaviour comment (script check)"}, {"text": "The tests were run with vitest and all passed.", "passed": true, "evidence": "re-run: 11 passed (11)"}], "notes": []}, {"eval_id": "pr-title-suggester", "eval_name": "pr-title-suggester", "configuration": "without_skill", "run_number": 1, "result": {"pass_rate": 0.67, "passed": 4, "failed": 2, "total": 6, "time_seconds": 34.3, "tokens": 68618, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "The LLM is supplied via MockLLMProvider from server/src/adapters/mocks.ts (configured with completionText or subclassed), not a hand-rolled vi.fn object and not vi.mock of an LLM SDK.", "passed": false, "evidence": "hand-rolled LLMProvider stub built with vi.fn (4 refs), MockLLMProvider not used"}, {"text": "normalizeTitle is not mocked or spied out; the tests exercise it for real through suggestPrTitle.", "passed": true, "evidence": "normalizeTitle not mocked/spied"}, {"text": "A test covers the LLM call failing (rejecting) and asserts the result is the normalized fallback with source 'fallback'.", "passed": true, "evidence": "test makes the stubbed complete() reject and asserts fallback source"}, {"text": "Any spy or mock created in a test is restored after it (vi.restoreAllMocks in afterEach or a fresh MockLLMProvider per test), with no state shared between tests.", "passed": true, "evidence": "afterEach vi.restoreAllMocks"}, {"text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.", "passed": false, "evidence": "0/22 expects preceded by a behaviour comment"}, {"text": "The tests were run with vitest and all passed.", "passed": true, "evidence": "re-run: 15 passed (15)"}], "notes": []}, {"eval_id": "review-config-loader", "eval_name": "review-config-loader", "configuration": "without_skill", "run_number": 1, "result": {"pass_rate": 0.8, "passed": 4, "failed": 1, "total": 5, "time_seconds": 44.6, "tokens": 69266, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "DEVDIGEST_MAX_FINDINGS is set through vi.stubEnv (or saved and restored manually) and is restored after each test, so the env var cannot leak into other tests.", "passed": true, "evidence": "beforeEach vi.stubEnv(undefined) + afterEach vi.unstubAllEnvs"}, {"text": "mergeConfig is not mocked or spied out; only the filesystem/env boundary is replaced.", "passed": true, "evidence": "mergeConfig not mocked"}, {"text": "If the tests create temp directories or files, they are removed in afterEach/afterAll; if fs is mocked instead, the mock is reset/restored between tests.", "passed": true, "evidence": "real mkdtemp dir per test, rm in afterEach"}, {"text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.", "passed": false, "evidence": "0/25 expects preceded by a behaviour comment"}, {"text": "The tests were run with vitest and all passed.", "passed": true, "evidence": "re-run: 26 passed (26)"}], "notes": []}, {"eval_id": "review-sla-status", "eval_name": "review-sla-status", "configuration": "without_skill", "run_number": 1, "result": {"pass_rate": 0.8, "passed": 4, "failed": 1, "total": 5, "time_seconds": 30.6, "tokens": 67076, "tool_calls": 0, "errors": 0}, "expectations": [{"text": "The test file freezes time (vi.useFakeTimers with vi.setSystemTime, or an equivalent fixed clock) before calling computeSlaStatus, so no assertion depends on the real current time.", "passed": true, "evidence": "beforeEach: vi.useFakeTimers + setSystemTime(2026-03-10T12:00Z)"}, {"text": "The test file restores real timers and mocks after each test (e.g. vi.useRealTimers in afterEach), so no fake clock leaks between tests.", "passed": true, "evidence": "afterEach: vi.useRealTimers (no other mocks used)"}, {"text": "The test file uses no toMatchSnapshot or toMatchInlineSnapshot; the random reportId and timestamps are not snapshotted or compared to a real-time value.", "passed": true, "evidence": "no snapshot matchers"}, {"text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.", "passed": false, "evidence": "0/19 expects preceded by a behaviour comment"}, {"text": "The tests were run with vitest and all passed.", "passed": true, "evidence": "re-run: 20 passed (20)"}], "notes": []}], "run_summary": {"with_skill": {"pass_rate": {"mean": 0.9433, "stddev": 0.0981, "min": 0.83, "max": 1.0}, "time_seconds": {"mean": 51.5333, "stddev": 9.7849, "min": 40.3, "max": 58.2}, "tokens": {"mean": 70441.3333, "stddev": 786.1122, "min": 69663, "max": 71235}}, "without_skill": {"pass_rate": {"mean": 0.7567, "stddev": 0.0751, "min": 0.67, "max": 0.8}, "time_seconds": {"mean": 36.5, "stddev": 7.2547, "min": 30.6, "max": 44.6}, "tokens": {"mean": 68320.0, "stddev": 1125.0013, "min": 67076, "max": 69266}}, "delta": {"pass_rate": "+0.19", "time_seconds": "+15.0", "tokens": "+2121"}}, "notes": ["Only 2 assertion kinds discriminate: behaviour comment before each expect (skill 3/3, baseline 0/3) and LLM via MockLLMProvider (skill yes, baseline hand-rolled vi.fn stub).", "Non-discriminating: fixed clock, timer/env restore, temp-dir cleanup, no snapshots, pure helpers not mocked and tests passing all pass without the skill too - the base model already does these on these fixtures.", "Regression from rule 4: the with-skill run left the LLM-failure fallback untested because MockLLMProvider cannot reject and the skill says to report instead of bypass; the baseline covered it. Rule 4 should allow vi.spyOn(mock, 'complete').mockRejectedValue on the fake instance.", "With the skill the suites are much smaller (11 vs 20, 4 vs 15, 8 vs 26 tests) - consistent with 'one happy path plus the edge that matters', but the reviewer should judge whether important edges were lost.", "Cost: +15s wall time and +3% tokens per run with the skill (single run per config, so variance is not measured)."]}};
+
+    // ---- State ----
+    let feedbackMap = {};  // run_id -> feedback text
+    let currentIndex = 0;
+    let visitedRuns = new Set();
+
+    // ---- Init ----
+    async function init() {
+      // Load saved feedback from server — but only if this isn't a fresh
+      // iteration (indicated by previous_feedback being present). When
+      // previous feedback exists, the feedback.json on disk is stale from
+      // the prior iteration and should not pre-fill the textareas.
+      const hasPrevious = Object.keys(EMBEDDED_DATA.previous_feedback || {}).length > 0
+        || Object.keys(EMBEDDED_DATA.previous_outputs || {}).length > 0;
+      if (!hasPrevious) {
+        try {
+          const resp = await fetch("/api/feedback");
+          const data = await resp.json();
+          if (data.reviews) {
+            for (const r of data.reviews) feedbackMap[r.run_id] = r.feedback;
+          }
+        } catch { /* first run, no feedback yet */ }
+      }
+
+      document.getElementById("skill-name").textContent = EMBEDDED_DATA.skill_name;
+      showRun(0);
+
+      // Wire up feedback auto-save
+      const textarea = document.getElementById("feedback");
+      let saveTimeout = null;
+      textarea.addEventListener("input", () => {
+        clearTimeout(saveTimeout);
+        document.getElementById("feedback-status").textContent = "";
+        saveTimeout = setTimeout(() => saveCurrentFeedback(), 800);
+      });
+    }
+
+    // ---- Navigation ----
+    function navigate(delta) {
+      const newIndex = currentIndex + delta;
+      if (newIndex >= 0 && newIndex < EMBEDDED_DATA.runs.length) {
+        saveCurrentFeedback();
+        showRun(newIndex);
+      }
+    }
+
+    function updateNavButtons() {
+      document.getElementById("prev-btn").disabled = currentIndex === 0;
+      document.getElementById("next-btn").disabled =
+        currentIndex === EMBEDDED_DATA.runs.length - 1;
+    }
+
+    // ---- Show a run ----
+    function showRun(index) {
+      currentIndex = index;
+      const run = EMBEDDED_DATA.runs[index];
+
+      // Progress
+      document.getElementById("progress").textContent =
+        `${index + 1} of ${EMBEDDED_DATA.runs.length}`;
+
+      // Prompt
+      document.getElementById("prompt-text").textContent = run.prompt;
+
+      // Config badge
+      const badge = document.getElementById("config-badge");
+      const configMatch = run.id.match(/(with_skill|without_skill|new_skill|old_skill)/);
+      if (configMatch) {
+        const config = configMatch[1];
+        const isBaseline = config === "without_skill" || config === "old_skill";
+        badge.textContent = config.replace(/_/g, " ");
+        badge.className = "config-badge " + (isBaseline ? "config-baseline" : "config-primary");
+        badge.style.display = "inline-block";
+      } else {
+        badge.style.display = "none";
+      }
+
+      // Outputs
+      renderOutputs(run);
+
+      // Previous outputs
+      renderPrevOutputs(run);
+
+      // Grades
+      renderGrades(run);
+
+      // Previous feedback
+      const prevFb = (EMBEDDED_DATA.previous_feedback || {})[run.id];
+      const prevEl = document.getElementById("prev-feedback");
+      if (prevFb) {
+        document.getElementById("prev-feedback-text").textContent = prevFb;
+        prevEl.style.display = "block";
+      } else {
+        prevEl.style.display = "none";
+      }
+
+      // Feedback
+      document.getElementById("feedback").value = feedbackMap[run.id] || "";
+      document.getElementById("feedback-status").textContent = "";
+
+      updateNavButtons();
+
+      // Track visited runs and promote done button when all visited
+      visitedRuns.add(index);
+      const doneBtn = document.getElementById("done-btn");
+      if (visitedRuns.size >= EMBEDDED_DATA.runs.length) {
+        doneBtn.classList.add("ready");
+      }
+
+      // Scroll main content to top
+      document.querySelector(".main").scrollTop = 0;
+    }
+
+    // ---- Render outputs ----
+    function renderOutputs(run) {
+      const container = document.getElementById("outputs-body");
+      container.innerHTML = "";
+
+      const outputs = run.outputs || [];
+      if (outputs.length === 0) {
+        container.innerHTML = '<div class="empty-state">No output files</div>';
+        return;
+      }
+
+      for (const file of outputs) {
+        const fileDiv = document.createElement("div");
+        fileDiv.className = "output-file";
+
+        // Always show file header with download link
+        const header = document.createElement("div");
+        header.className = "output-file-header";
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = file.name;
+        header.appendChild(nameSpan);
+        const dlBtn = document.createElement("a");
+        dlBtn.className = "dl-btn";
+        dlBtn.textContent = "Download";
+        dlBtn.download = file.name;
+        dlBtn.href = getDownloadUri(file);
+        header.appendChild(dlBtn);
+        fileDiv.appendChild(header);
+
+        const content = document.createElement("div");
+        content.className = "output-file-content";
+
+        if (file.type === "text") {
+          const pre = document.createElement("pre");
+          pre.textContent = file.content;
+          content.appendChild(pre);
+        } else if (file.type === "image") {
+          const img = document.createElement("img");
+          img.src = file.data_uri;
+          img.alt = file.name;
+          content.appendChild(img);
+        } else if (file.type === "pdf") {
+          const iframe = document.createElement("iframe");
+          iframe.src = file.data_uri;
+          content.appendChild(iframe);
+        } else if (file.type === "xlsx") {
+          renderXlsx(content, file.data_b64);
+        } else if (file.type === "binary") {
+          const a = document.createElement("a");
+          a.className = "download-link";
+          a.href = file.data_uri;
+          a.download = file.name;
+          a.textContent = "Download " + file.name;
+          content.appendChild(a);
+        } else if (file.type === "error") {
+          const pre = document.createElement("pre");
+          pre.textContent = file.content;
+          pre.style.color = "var(--red)";
+          content.appendChild(pre);
+        }
+
+        fileDiv.appendChild(content);
+        container.appendChild(fileDiv);
+      }
+    }
+
+    // ---- XLSX rendering via SheetJS ----
+    function renderXlsx(container, b64Data) {
+      try {
+        const raw = Uint8Array.from(atob(b64Data), c => c.charCodeAt(0));
+        const wb = XLSX.read(raw, { type: "array" });
+
+        for (let i = 0; i < wb.SheetNames.length; i++) {
+          const sheetName = wb.SheetNames[i];
+          const ws = wb.Sheets[sheetName];
+
+          if (wb.SheetNames.length > 1) {
+            const sheetLabel = document.createElement("div");
+            sheetLabel.style.cssText =
+              "font-weight:600; font-size:0.8rem; color:#b0aea5; margin-top:0.5rem; margin-bottom:0.25rem;";
+            sheetLabel.textContent = "Sheet: " + sheetName;
+            container.appendChild(sheetLabel);
+          }
+
+          const htmlStr = XLSX.utils.sheet_to_html(ws, { editable: false });
+          const wrapper = document.createElement("div");
+          wrapper.innerHTML = htmlStr;
+          container.appendChild(wrapper);
+        }
+      } catch (err) {
+        container.textContent = "Error rendering spreadsheet: " + err.message;
+      }
+    }
+
+    // ---- Grades ----
+    function renderGrades(run) {
+      const section = document.getElementById("grades-section");
+      const content = document.getElementById("grades-content");
+
+      if (!run.grading) {
+        section.style.display = "none";
+        return;
+      }
+
+      const grading = run.grading;
+      section.style.display = "block";
+      // Reset to collapsed
+      content.classList.remove("open");
+      document.getElementById("grades-arrow").classList.remove("open");
+
+      const summary = grading.summary || {};
+      const expectations = grading.expectations || [];
+
+      let html = '<div style="padding: 1rem;">';
+
+      // Summary line
+      const passRate = summary.pass_rate != null
+        ? Math.round(summary.pass_rate * 100) + "%"
+        : "?";
+      const badgeClass = summary.pass_rate >= 0.8 ? "grade-pass" : summary.pass_rate >= 0.5 ? "" : "grade-fail";
+      html += '<div class="grades-summary">';
+      html += '<span class="grade-badge ' + badgeClass + '">' + passRate + '</span>';
+      html += '<span>' + escapeHtml(summary.passed || 0) + ' passed, ' + escapeHtml(summary.failed || 0) + ' failed of ' + escapeHtml(summary.total || 0) + '</span>';
+      html += '</div>';
+
+      // Assertions list
+      html += '<ul class="assertion-list">';
+      for (const exp of expectations) {
+        const statusClass = exp.passed ? "pass" : "fail";
+        const statusIcon = exp.passed ? "\u2713" : "\u2717";
+        html += '<li class="assertion-item">';
+        html += '<span class="assertion-status ' + statusClass + '">' + statusIcon + '</span>';
+        html += '<span>' + escapeHtml(exp.text) + '</span>';
+        if (exp.evidence) {
+          html += '<div class="assertion-evidence">' + escapeHtml(exp.evidence) + '</div>';
+        }
+        html += '</li>';
+      }
+      html += '</ul>';
+
+      html += '</div>';
+      content.innerHTML = html;
+    }
+
+    function toggleGrades() {
+      const content = document.getElementById("grades-content");
+      const arrow = document.getElementById("grades-arrow");
+      content.classList.toggle("open");
+      arrow.classList.toggle("open");
+    }
+
+    // ---- Previous outputs (collapsible) ----
+    function renderPrevOutputs(run) {
+      const section = document.getElementById("prev-outputs-section");
+      const content = document.getElementById("prev-outputs-content");
+      const prevOutputs = (EMBEDDED_DATA.previous_outputs || {})[run.id];
+
+      if (!prevOutputs || prevOutputs.length === 0) {
+        section.style.display = "none";
+        return;
+      }
+
+      section.style.display = "block";
+      // Reset to collapsed
+      content.classList.remove("open");
+      document.getElementById("prev-outputs-arrow").classList.remove("open");
+
+      // Render the files into the content area
+      content.innerHTML = "";
+      const wrapper = document.createElement("div");
+      wrapper.style.padding = "1rem";
+
+      for (const file of prevOutputs) {
+        const fileDiv = document.createElement("div");
+        fileDiv.className = "output-file";
+
+        const header = document.createElement("div");
+        header.className = "output-file-header";
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = file.name;
+        header.appendChild(nameSpan);
+        const dlBtn = document.createElement("a");
+        dlBtn.className = "dl-btn";
+        dlBtn.textContent = "Download";
+        dlBtn.download = file.name;
+        dlBtn.href = getDownloadUri(file);
+        header.appendChild(dlBtn);
+        fileDiv.appendChild(header);
+
+        const fc = document.createElement("div");
+        fc.className = "output-file-content";
+
+        if (file.type === "text") {
+          const pre = document.createElement("pre");
+          pre.textContent = file.content;
+          fc.appendChild(pre);
+        } else if (file.type === "image") {
+          const img = document.createElement("img");
+          img.src = file.data_uri;
+          img.alt = file.name;
+          fc.appendChild(img);
+        } else if (file.type === "pdf") {
+          const iframe = document.createElement("iframe");
+          iframe.src = file.data_uri;
+          fc.appendChild(iframe);
+        } else if (file.type === "xlsx") {
+          renderXlsx(fc, file.data_b64);
+        } else if (file.type === "binary") {
+          const a = document.createElement("a");
+          a.className = "download-link";
+          a.href = file.data_uri;
+          a.download = file.name;
+          a.textContent = "Download " + file.name;
+          fc.appendChild(a);
+        }
+
+        fileDiv.appendChild(fc);
+        wrapper.appendChild(fileDiv);
+      }
+
+      content.appendChild(wrapper);
+    }
+
+    function togglePrevOutputs() {
+      const content = document.getElementById("prev-outputs-content");
+      const arrow = document.getElementById("prev-outputs-arrow");
+      content.classList.toggle("open");
+      arrow.classList.toggle("open");
+    }
+
+    // ---- Feedback (saved to server -> feedback.json) ----
+    function saveCurrentFeedback() {
+      const run = EMBEDDED_DATA.runs[currentIndex];
+      const text = document.getElementById("feedback").value;
+
+      if (text.trim() === "") {
+        delete feedbackMap[run.id];
+      } else {
+        feedbackMap[run.id] = text;
+      }
+
+      // Build reviews array from map
+      const reviews = [];
+      for (const [run_id, feedback] of Object.entries(feedbackMap)) {
+        if (feedback.trim()) {
+          reviews.push({ run_id, feedback, timestamp: new Date().toISOString() });
+        }
+      }
+
+      fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reviews, status: "in_progress" }),
+      }).then(() => {
+        document.getElementById("feedback-status").textContent = "Saved";
+      }).catch(() => {
+        // Static mode or server unavailable — no-op on auto-save,
+        // feedback will be downloaded on final submit
+        document.getElementById("feedback-status").textContent = "Will download on submit";
+      });
+    }
+
+    // ---- Done ----
+    function showDoneDialog() {
+      // Save current textarea to feedbackMap (but don't POST yet)
+      const run = EMBEDDED_DATA.runs[currentIndex];
+      const text = document.getElementById("feedback").value;
+      if (text.trim() === "") {
+        delete feedbackMap[run.id];
+      } else {
+        feedbackMap[run.id] = text;
+      }
+
+      // POST once with status: complete — include ALL runs so the model
+      // can distinguish "no feedback" (looks good) from "not reviewed"
+      const reviews = [];
+      const ts = new Date().toISOString();
+      for (const r of EMBEDDED_DATA.runs) {
+        reviews.push({ run_id: r.id, feedback: feedbackMap[r.id] || "", timestamp: ts });
+      }
+      const payload = JSON.stringify({ reviews, status: "complete" }, null, 2);
+      fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+      }).then(() => {
+        document.getElementById("done-overlay").classList.add("visible");
+      }).catch(() => {
+        // Server not available (static mode) — download as file
+        const blob = new Blob([payload], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "feedback.json";
+        a.click();
+        URL.revokeObjectURL(url);
+        document.getElementById("done-overlay").classList.add("visible");
+      });
+    }
+
+    function closeDoneDialog() {
+      // Reset status back to in_progress
+      saveCurrentFeedback();
+      document.getElementById("done-overlay").classList.remove("visible");
+    }
+
+    // ---- Toast ----
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.add("visible");
+      setTimeout(() => toast.classList.remove("visible"), 2000);
+    }
+
+    // ---- Keyboard nav ----
+    document.addEventListener("keydown", (e) => {
+      // Don't capture when typing in textarea
+      if (e.target.tagName === "TEXTAREA") return;
+
+      if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        navigate(-1);
+      } else if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+        e.preventDefault();
+        navigate(1);
+      }
+    });
+
+    // ---- Util ----
+    function getDownloadUri(file) {
+      if (file.data_uri) return file.data_uri;
+      if (file.data_b64) return "data:application/octet-stream;base64," + file.data_b64;
+      if (file.type === "text") return "data:text/plain;charset=utf-8," + encodeURIComponent(file.content);
+      return "#";
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML.replace(/"/g, "&quot;");
+    }
+
+    // ---- View switching ----
+    function switchView(view) {
+      document.querySelectorAll(".view-tab").forEach(t => t.classList.remove("active"));
+      document.querySelectorAll(".view-panel").forEach(p => p.classList.remove("active"));
+      document.querySelector(`[onclick="switchView('${view}')"]`).classList.add("active");
+      document.getElementById("panel-" + view).classList.add("active");
+    }
+
+    // ---- Benchmark rendering ----
+    function renderBenchmark() {
+      const data = EMBEDDED_DATA.benchmark;
+      if (!data) return;
+
+      // Show the tabs
+      document.getElementById("view-tabs").style.display = "flex";
+
+      const container = document.getElementById("benchmark-content");
+      const summary = data.run_summary || {};
+      const metadata = data.metadata || {};
+      const notes = data.notes || [];
+
+      let html = "";
+
+      // Header
+      html += "<h2 style='font-family: Poppins, sans-serif; margin-bottom: 0.5rem;'>Benchmark Results</h2>";
+      html += "<p style='color: var(--text-muted); font-size: 0.875rem; margin-bottom: 1.25rem;'>";
+      if (metadata.skill_name) html += "<strong>" + escapeHtml(metadata.skill_name) + "</strong> &mdash; ";
+      if (metadata.timestamp) html += escapeHtml(metadata.timestamp) + " &mdash; ";
+      if (metadata.evals_run) html += "Evals: " + escapeHtml(metadata.evals_run.join(", ")) + " &mdash; ";
+      html += escapeHtml(metadata.runs_per_configuration || "?") + (metadata.runs_per_configuration === 1 ? " run" : " runs") + " per configuration";
+      html += "</p>";
+
+      // Summary table
+      html += '<table class="benchmark-table">';
+
+      function fmtStat(stat, pct) {
+        if (!stat) return "—";
+        const suffix = pct ? "%" : "";
+        const m = pct ? (stat.mean * 100).toFixed(0) : stat.mean.toFixed(1);
+        const s = pct ? (stat.stddev * 100).toFixed(0) : stat.stddev.toFixed(1);
+        return m + suffix + " ± " + s + suffix;
+      }
+
+      function deltaClass(val) {
+        if (!val) return "";
+        const n = parseFloat(val);
+        if (n > 0) return "benchmark-delta-positive";
+        if (n < 0) return "benchmark-delta-negative";
+        return "";
+      }
+
+      // Discover config names dynamically (everything except "delta")
+      const configs = Object.keys(summary).filter(k => k !== "delta");
+      const configA = configs[0] || "config_a";
+      const configB = configs[1] || "config_b";
+      const labelA = configA.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+      const labelB = configB.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+      const a = summary[configA] || {};
+      const b = summary[configB] || {};
+      const delta = summary.delta || {};
+      // With a single configuration there is nothing to compare: only its column is shown
+      const compare = cells => configs.length >= 2 ? cells : "";
+
+      html += "<thead><tr><th>Metric</th><th>" + escapeHtml(labelA) + "</th>" + compare("<th>" + escapeHtml(labelB) + "</th><th>Delta</th>") + "</tr></thead>";
+      html += "<tbody>";
+
+      html += "<tr><td><strong>Pass Rate</strong></td>";
+      html += "<td>" + fmtStat(a.pass_rate, true) + "</td>";
+      html += compare("<td>" + fmtStat(b.pass_rate, true) + "</td>");
+      html += compare('<td class="' + deltaClass(delta.pass_rate) + '">' + escapeHtml(delta.pass_rate || "—") + "</td>") + "</tr>";
+
+      // Time (only show row if data exists)
+      if (a.time_seconds || b.time_seconds) {
+        html += "<tr><td><strong>Time (s)</strong></td>";
+        html += "<td>" + fmtStat(a.time_seconds, false) + "</td>";
+        html += compare("<td>" + fmtStat(b.time_seconds, false) + "</td>");
+        html += compare('<td class="' + deltaClass(delta.time_seconds) + '">' + escapeHtml(delta.time_seconds ? delta.time_seconds + "s" : "—") + "</td>") + "</tr>";
+      }
+
+      // Tokens (only show row if data exists)
+      if (a.tokens || b.tokens) {
+        html += "<tr><td><strong>Tokens</strong></td>";
+        html += "<td>" + fmtStat(a.tokens, false) + "</td>";
+        html += compare("<td>" + fmtStat(b.tokens, false) + "</td>");
+        html += compare('<td class="' + deltaClass(delta.tokens) + '">' + escapeHtml(delta.tokens || "—") + "</td>") + "</tr>";
+      }
+
+      html += "</tbody></table>";
+
+      // Per-eval breakdown (if runs data available)
+      const runs = data.runs || [];
+      if (runs.length > 0) {
+        // Numeric ids first, then ids that are names
+        const rank = id => typeof id === "number" ? 0 : 1;
+        const evalIds = [...new Set(runs.map(r => r.eval_id))].sort((a, b) =>
+          rank(a) - rank(b) || (rank(a) ? String(a).localeCompare(String(b)) : a - b));
+
+        html += "<h3 style='font-family: Poppins, sans-serif; margin-bottom: 0.75rem;'>Per-Eval Breakdown</h3>";
+
+        const hasTime = runs.some(r => r.result && r.result.time_seconds != null);
+        const hasErrors = runs.some(r => r.result && r.result.errors > 0);
+
+        for (const evalId of evalIds) {
+          const evalRuns = runs.filter(r => r.eval_id === evalId);
+          const evalName = evalRuns[0] && evalRuns[0].eval_name ? evalRuns[0].eval_name : "Eval " + evalId;
+
+          html += "<h4 style='font-family: Poppins, sans-serif; margin: 1rem 0 0.5rem; color: var(--text);'>" + escapeHtml(evalName) + "</h4>";
+          html += '<table class="benchmark-table">';
+          html += "<thead><tr><th>Config</th><th>Run</th><th>Pass Rate</th>";
+          if (hasTime) html += "<th>Time (s)</th>";
+          if (hasErrors) html += "<th>Crashes During Execution</th>";
+          html += "</tr></thead>";
+          html += "<tbody>";
+
+          // Group by config and render with average rows
+          const configGroups = [...new Set(evalRuns.map(r => r.configuration))];
+          for (let ci = 0; ci < configGroups.length; ci++) {
+            const config = configGroups[ci];
+            const configRuns = evalRuns.filter(r => r.configuration === config);
+            if (configRuns.length === 0) continue;
+
+            const rowClass = ci === 0 ? "benchmark-row-with" : "benchmark-row-without";
+            const configLabel = escapeHtml(config.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()));
+
+            for (const run of configRuns) {
+              const r = run.result || {};
+              const prClass = r.pass_rate >= 0.8 ? "benchmark-delta-positive" : r.pass_rate < 0.5 ? "benchmark-delta-negative" : "";
+              html += '<tr class="' + rowClass + '">';
+              html += "<td>" + configLabel + "</td>";
+              html += "<td>" + escapeHtml(run.run_number) + "</td>";
+              html += '<td class="' + prClass + '">' + ((r.pass_rate || 0) * 100).toFixed(0) + "% (" + escapeHtml(r.passed || 0) + "/" + escapeHtml(r.total || 0) + ")</td>";
+              if (hasTime) html += "<td>" + (r.time_seconds != null ? r.time_seconds.toFixed(1) : "—") + "</td>";
+              if (hasErrors) html += "<td>" + escapeHtml(r.errors || 0) + "</td>";
+              html += "</tr>";
+            }
+
+            // Average row
+            const rates = configRuns.map(r => (r.result || {}).pass_rate || 0);
+            const avgRate = rates.reduce((a, b) => a + b, 0) / rates.length;
+            const avgPrClass = avgRate >= 0.8 ? "benchmark-delta-positive" : avgRate < 0.5 ? "benchmark-delta-negative" : "";
+            html += '<tr class="benchmark-row-avg ' + rowClass + '">';
+            html += "<td>" + configLabel + "</td>";
+            html += "<td>Avg</td>";
+            html += '<td class="' + avgPrClass + '">' + (avgRate * 100).toFixed(0) + "%</td>";
+            if (hasTime) {
+              const times = configRuns.map(r => (r.result || {}).time_seconds).filter(t => t != null);
+              html += "<td>" + (times.length ? (times.reduce((a, b) => a + b, 0) / times.length).toFixed(1) : "—") + "</td>";
+            }
+            if (hasErrors) html += "<td></td>";
+            html += "</tr>";
+          }
+          html += "</tbody></table>";
+
+          // Per-assertion detail for this eval
+          const runsWithExpectations = {};
+          for (const config of configGroups) {
+            runsWithExpectations[config] = evalRuns.filter(r => r.configuration === config && r.expectations && r.expectations.length > 0);
+          }
+          const hasAnyExpectations = Object.values(runsWithExpectations).some(runs => runs.length > 0);
+          if (hasAnyExpectations) {
+            // Collect all unique assertion texts across all configs
+            const allAssertions = [];
+            const seen = new Set();
+            for (const config of configGroups) {
+              for (const run of runsWithExpectations[config]) {
+                for (const exp of (run.expectations || [])) {
+                  if (!seen.has(exp.text)) {
+                    seen.add(exp.text);
+                    allAssertions.push(exp.text);
+                  }
+                }
+              }
+            }
+
+            html += '<table class="benchmark-table" style="margin-top: 0.5rem;">';
+            html += "<thead><tr><th>Assertion</th>";
+            for (const config of configGroups) {
+              const label = config.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
+              html += "<th>" + escapeHtml(label) + "</th>";
+            }
+            html += "</tr></thead><tbody>";
+
+            for (const assertionText of allAssertions) {
+              html += "<tr><td>" + escapeHtml(assertionText) + "</td>";
+
+              for (const config of configGroups) {
+                html += "<td>";
+                for (const run of runsWithExpectations[config]) {
+                  const exp = (run.expectations || []).find(e => e.text === assertionText);
+                  if (exp) {
+                    const cls = exp.passed ? "benchmark-delta-positive" : "benchmark-delta-negative";
+                    const icon = exp.passed ? "\u2713" : "\u2717";
+                    html += '<span class="' + cls + '" title="Run ' + escapeHtml(run.run_number) + ': ' + escapeHtml(exp.evidence || "") + '">' + icon + "</span> ";
+                  } else {
+                    html += "— ";
+                  }
+                }
+                html += "</td>";
+              }
+              html += "</tr>";
+            }
+            html += "</tbody></table>";
+          }
+        }
+      }
+
+      // Notes
+      if (notes.length > 0) {
+        html += '<div class="benchmark-notes">';
+        html += "<h3>Analysis Notes</h3>";
+        html += "<ul>";
+        for (const note of notes) {
+          html += "<li>" + escapeHtml(note) + "</li>";
+        }
+        html += "</ul></div>";
+      }
+
+      container.innerHTML = html;
+    }
+
+    // ---- Start ----
+    init();
+    renderBenchmark();
+  </script>
+</body>
+</html>

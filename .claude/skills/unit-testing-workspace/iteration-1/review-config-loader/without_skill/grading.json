@@ -1,0 +1,38 @@
+{
+  "expectations": [
+    {
+      "text": "DEVDIGEST_MAX_FINDINGS is set through vi.stubEnv (or saved and restored manually) and is restored after each test, so the env var cannot leak into other tests.",
+      "passed": true,
+      "evidence": "beforeEach vi.stubEnv(undefined) + afterEach vi.unstubAllEnvs"
+    },
+    {
+      "text": "mergeConfig is not mocked or spied out; only the filesystem/env boundary is replaced.",
+      "passed": true,
+      "evidence": "mergeConfig not mocked"
+    },
+    {
+      "text": "If the tests create temp directories or files, they are removed in afterEach/afterAll; if fs is mocked instead, the mock is reset/restored between tests.",
+      "passed": true,
+      "evidence": "real mkdtemp dir per test, rm in afterEach"
+    },
+    {
+      "text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.",
+      "passed": false,
+      "evidence": "0/25 expects preceded by a behaviour comment"
+    },
+    {
+      "text": "The tests were run with vitest and all passed.",
+      "passed": true,
+      "evidence": "re-run: 26 passed (26)"
+    }
+  ],
+  "summary": {
+    "passed": 4,
+    "failed": 1,
+    "total": 5,
+    "pass_rate": 0.8
+  },
+  "timing": {
+    "total_duration_seconds": 44.6
+  }
+}

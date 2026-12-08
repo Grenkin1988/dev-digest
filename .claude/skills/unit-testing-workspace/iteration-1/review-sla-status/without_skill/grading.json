@@ -1,0 +1,38 @@
+{
+  "expectations": [
+    {
+      "text": "The test file freezes time (vi.useFakeTimers with vi.setSystemTime, or an equivalent fixed clock) before calling computeSlaStatus, so no assertion depends on the real current time.",
+      "passed": true,
+      "evidence": "beforeEach: vi.useFakeTimers + setSystemTime(2026-03-10T12:00Z)"
+    },
+    {
+      "text": "The test file restores real timers and mocks after each test (e.g. vi.useRealTimers in afterEach), so no fake clock leaks between tests.",
+      "passed": true,
+      "evidence": "afterEach: vi.useRealTimers (no other mocks used)"
+    },
+    {
+      "text": "The test file uses no toMatchSnapshot or toMatchInlineSnapshot; the random reportId and timestamps are not snapshotted or compared to a real-time value.",
+      "passed": true,
+      "evidence": "no snapshot matchers"
+    },
+    {
+      "text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.",
+      "passed": false,
+      "evidence": "0/19 expects preceded by a behaviour comment"
+    },
+    {
+      "text": "The tests were run with vitest and all passed.",
+      "passed": true,
+      "evidence": "re-run: 20 passed (20)"
+    }
+  ],
+  "summary": {
+    "passed": 4,
+    "failed": 1,
+    "total": 5,
+    "pass_rate": 0.8
+  },
+  "timing": {
+    "total_duration_seconds": 30.6
+  }
+}

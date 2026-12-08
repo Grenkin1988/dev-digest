@@ -1,0 +1,11 @@
+{
+  "eval_name": "review-sla-status",
+  "prompt": "I added review-sla.ts to the server — computeSlaStatus tells us whether a PR is still inside its review SLA. Write vitest unit tests for it in review-sla.test.ts next to the source, and make sure they pass.\n\nInput files: review-sla.ts",
+  "assertions": [
+    "The test file freezes time (vi.useFakeTimers with vi.setSystemTime, or an equivalent fixed clock) before calling computeSlaStatus, so no assertion depends on the real current time.",
+    "The test file restores real timers and mocks after each test (e.g. vi.useRealTimers in afterEach), so no fake clock leaks between tests.",
+    "The test file uses no toMatchSnapshot or toMatchInlineSnapshot; the random reportId and timestamps are not snapshotted or compared to a real-time value.",
+    "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.",
+    "The tests were run with vitest and all passed."
+  ]
+}
