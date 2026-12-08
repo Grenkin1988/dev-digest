@@ -159,6 +159,7 @@ table is the single source of truth for both agents. If you change it, both agen
 | `react-best-practices` | `client/src/**/*.tsx`, `**/hooks/**`, `use*.ts` |
 | `next-best-practices` | `client/src/app/**`, `client/next.config.*`, `client/src/middleware.ts`, `client/src/i18n/**` |
 | `react-testing-library` | `client/**/*.test.{ts,tsx}`, `client/src/test/**` |
+| `unit-testing` | `**/*.test.ts` unit tests in `server/`, `reviewer-core/`, `mcp-server/` (not `*.it.test.ts`, not client RTL tests); applies to *lite* pipeline test writing |
 | `security` | code that handles auth, user or repo input, secrets/tokens, `process.env`, `exec`/`spawn`, file paths, raw SQL, CORS, redirects, `innerHTML`. Apply it as **secure-coding rules while writing**. Reviewing is someone else's job |
 | `mermaid-diagram` | a diagram the plan adds or changes in a markdown doc |
 | `engineering-insights` | **always**, at the end (work order step 6) |
