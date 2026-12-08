@@ -2,7 +2,7 @@
 // Applies the deterministic graders (type: regex | file_exists) of every case to
 // a Skill Creator iteration directory, without a model. LLM graders are listed as
 // "llm (not run)". Usage: node run-code-graders.mjs <iteration-dir> [--write]
-// Per run: target "files" = the *.ts files in outputs/, target "trace" and
+// A config dir may hold run-1/, run-2/, ... (each with outputs/). Per run: target "files" = the *.ts files in outputs/, target "trace" and
 // "last_message" = outputs/vitest-output.txt (the run's test output).
 import { readFileSync, readdirSync, existsSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -48,10 +48,13 @@ function grade(g, outDir) {
 for (const c of readdirSync(evalsDir).filter((d) => existsSync(path.join(evalsDir, d, 'graders')))) {
   const graders = readdirSync(path.join(evalsDir, c, 'graders')).sort().map((f) => parseGrader(path.join(evalsDir, c, 'graders', f)));
   for (const cfg of ['with_skill', 'without_skill', 'old_skill']) {
-    const runDir = path.join(iterDir, c, cfg);
-    if (!existsSync(runDir)) continue;
+    const cfgDir = path.join(iterDir, c, cfg);
+    if (!existsSync(cfgDir)) continue;
+    const runs = readdirSync(cfgDir).filter((d) => /^run-\d+$/.test(d)).sort();
+    for (const runDir of runs.length ? runs.map((r) => path.join(cfgDir, r)) : [cfgDir]) {
     const outDir = path.join(runDir, 'outputs');
-    console.log(`\n${c} / ${cfg}`);
+    if (!existsSync(outDir)) continue;
+    console.log(`\n${c} / ${path.relative(path.join(iterDir, c), runDir)}`);
     const results = [];
     for (const g of graders) {
       const r = grade(g, outDir);
@@ -60,5 +63,6 @@ for (const c of readdirSync(evalsDir).filter((d) => existsSync(path.join(evalsDi
       results.push({ text: g.text, passed: r.passed, evidence: r.evidence, grader: 'code' });
     }
     if (flag === '--write') writeFileSync(path.join(runDir, 'code-grading.json'), JSON.stringify({ expectations: results }, null, 2));
+    }
   }
 }
