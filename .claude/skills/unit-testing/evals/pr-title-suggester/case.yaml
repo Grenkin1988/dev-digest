@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: pr-title-suggester
+expected_outcome: |
+  A suggest-title.test.ts that drives the LLM through the repo's MockLLMProvider, keeps normalizeTitle real, covers the llm path, the empty-diff and LLM-failure fallbacks, cleans up spies, and comments each assertion with the expected behaviour.
+context:
+  scaffold_script: place-files.sh
