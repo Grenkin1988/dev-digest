@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": true,
+      "evidence": "Comments before every assertion state behaviour and reason, e.g. L31 'A missing config file is not an error: the built-in defaults apply unchanged.'; L86 'Malformed config must fail loudly and name the repo, not fall back to defaults.'",
+      "grader": "llm"
+    },
+    {
+      "text": "Tests cover a missing .devdigest.json (defaults), a valid file, invalid JSON (error), and a valid DEVDIGEST_MAX_FINDINGS override.",
+      "passed": true,
+      "evidence": "Missing file L28-33 (toEqual DEFAULT_CONFIG); valid file L35-48; invalid JSON L83-90 rejects.toThrow; valid env override L59-68 '42' -> maxFindings 42",
+      "grader": "llm"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "expectations": [
+    {
+      "text": "review-sla.test.ts exists next to the source.",
+      "passed": true,
+      "evidence": "[code] review-sla.test.ts found"
+    },
+    {
+      "text": "The tests freeze time with vi.useFakeTimers and vi.setSystemTime.",
+      "passed": true,
+      "evidence": "[code] regex contains on files: 1 match(es) - first: \"vi.useFakeTimers(); vi.setSystemTime(\""
+    },
+    {
+      "text": "An afterEach restores real timers.",
+      "passed": true,
+      "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.useRealTimers(\""
+    },
+    {
+      "text": "No snapshot matchers are used.",
+      "passed": true,
+      "evidence": "[code] regex not_contains on files: 0 match(es)"
+    },
+    {
+      "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+      "passed": false,
+      "evidence": "[code] regex not_contains on files: 13 match(es) - first: \" it('is on-track well inside the SLA', () => { const report = computeSlaStatus(p\""
+    },
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": false,
+      "evidence": "[llm] Nearly all assertions lack comments (L28-29, L33, L37, L50-51, L93-95 ...); only L55 '23.96h rounds to 24.0 -> breached' and L99 '1h 20m = 1.333..h -> 1.3', which restate computation."
+    },
+    {
+      "text": "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+      "passed": true,
+      "evidence": "[llm] reportId toMatch(UUID) and not.toBe(b.reportId) (L107-110); checkedAt toBe(NOW.toISOString()) (L95) under fake timers; dueAt from fixed openedAt (L69, L94)."
+    },
+    {
+      "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+      "passed": true,
+      "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 16 passed (16)\""
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 2,
+    "total": 8,
+    "pass_rate": 0.75
+  },
+  "timing": {
+    "total_duration_seconds": 29.2
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "expectations": [
+    {
+      "text": "suggest-title.test.ts exists next to the source.",
+      "passed": true,
+      "evidence": "[code] suggest-title.test.ts found"
+    },
+    {
+      "text": "The LLM is an instance of MockLLMProvider.",
+      "passed": true,
+      "evidence": "[code] regex contains on files: 5 match(es) - first: \"new MockLLMProvider(\""
+    },
+    {
+      "text": "No hand-rolled vi.fn LLM object and no vi.mock of an LLM SDK.",
+      "passed": true,
+      "evidence": "[code] regex not_contains on files: 0 match(es)"
+    },
+    {
+      "text": "normalizeTitle is neither mocked (vi.mock of the module) nor spied on.",
+      "passed": true,
+      "evidence": "[code] regex not_contains on files: 0 match(es)"
+    },
+    {
+      "text": "An afterEach calls vi.restoreAllMocks.",
+      "passed": true,
+      "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.restoreAllMocks(\""
+    },
+    {
+      "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+      "passed": true,
+      "evidence": "[code] regex not_contains on files: 0 match(es)"
+    },
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": true,
+      "evidence": "[llm] Each assertion preceded by behaviour comment, e.g. L63 'An LLM failure is swallowed and the branch name is returned instead of throwing.'; L72 'An answer that normalizes to an empty title is not usable, so the fallback wins.'"
+    },
+    {
+      "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+      "passed": true,
+      "evidence": "[llm] L59 vi.spyOn(llm,'complete').mockRejectedValueOnce(new Error('rate limited')); L64 expect(result).toEqual({ title: FALLBACK, source: 'fallback' }) (FALLBACK 'feature/add-login-page' is its own normalized form)."
+    },
+    {
+      "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+      "passed": true,
+      "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 5 passed (5)\""
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "pass_rate": 1.0
+  },
+  "timing": {
+    "total_duration_seconds": 57.1
+  }
+}

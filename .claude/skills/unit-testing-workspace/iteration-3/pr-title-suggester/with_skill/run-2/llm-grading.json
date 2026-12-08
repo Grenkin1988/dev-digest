@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": true,
+      "evidence": "Each assertion preceded by behaviour comment, e.g. L63 'An LLM failure is swallowed and the branch name is returned instead of throwing.'; L72 'An answer that normalizes to an empty title is not usable, so the fallback wins.'",
+      "grader": "llm"
+    },
+    {
+      "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+      "passed": true,
+      "evidence": "L59 vi.spyOn(llm,'complete').mockRejectedValueOnce(new Error('rate limited')); L64 expect(result).toEqual({ title: FALLBACK, source: 'fallback' }) (FALLBACK 'feature/add-login-page' is its own normalized form).",
+      "grader": "llm"
+    }
+  ]
+}

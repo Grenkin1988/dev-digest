@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 /home/user/dev-digest/server
+
+ ✓ test/_eval/i3-config-with-r2/review-config.test.ts (10 tests) 27ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  22:43:03
+   Duration  314ms (transform 56ms, setup 0ms, collect 43ms, tests 27ms, environment 0ms, prepare 57ms)
+

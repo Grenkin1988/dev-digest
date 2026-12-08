@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": true,
+      "evidence": "Comments e.g. L55 'With nothing to summarise, the fallback is used and no model call is spent.'; L66 'A provider error is swallowed and the branch name is returned as the title.'",
+      "grader": "llm"
+    },
+    {
+      "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+      "passed": true,
+      "evidence": "L62 mockRejectedValueOnce(new Error('rate limited')); L67 toEqual({ title: FALLBACK, source: 'fallback' }).",
+      "grader": "llm"
+    }
+  ]
+}

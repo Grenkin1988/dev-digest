@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": false,
+      "evidence": "No comments before assertions in any test (e.g. L27, L34-35, L41, L66, L89); only a setup comment at L12.",
+      "grader": "llm"
+    },
+    {
+      "text": "Tests cover a missing .devdigest.json (defaults), a valid file, invalid JSON (error), and a valid DEVDIGEST_MAX_FINDINGS override.",
+      "passed": true,
+      "evidence": "Missing (L25-28), valid file (L38-46), malformed JSON throws (L64-69), env override '7'/'42' (L87-98).",
+      "grader": "llm"
+    }
+  ]
+}

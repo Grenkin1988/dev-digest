@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": true,
+      "evidence": "Every assertion is preceded by a plain-words behaviour comment, e.g. L41 'Mutating the result must not leak into the shared defaults.'; L106 'A missing parent directory is also ENOENT, so it is treated as \"no config\".'",
+      "grader": "llm"
+    },
+    {
+      "text": "Tests cover a missing .devdigest.json (defaults), a valid file, invalid JSON (error), and a valid DEVDIGEST_MAX_FINDINGS override.",
+      "passed": true,
+      "evidence": "Missing file L29-34; valid file L49-60; invalid JSON L87-94 rejects.toThrow; valid override L112-119 ('7' -> 7) and L121-130 ('42' beats file)",
+      "grader": "llm"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 /home/user/dev-digest/server
+
+ ✓ test/_eval/i2-review-config-loader-without_skill/review-config.test.ts (18 tests) 44ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  22:36:22
+   Duration  406ms (transform 52ms, setup 0ms, collect 45ms, tests 44ms, environment 0ms, prepare 65ms)
+

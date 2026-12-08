@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": false,
+      "evidence": "Nearly all assertions lack comments (L28-29, L33, L37, L50-51, L93-95 ...); only L55 '23.96h rounds to 24.0 -> breached' and L99 '1h 20m = 1.333..h -> 1.3', which restate computation.",
+      "grader": "llm"
+    },
+    {
+      "text": "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+      "passed": true,
+      "evidence": "reportId toMatch(UUID) and not.toBe(b.reportId) (L107-110); checkedAt toBe(NOW.toISOString()) (L95) under fake timers; dueAt from fixed openedAt (L69, L94).",
+      "grader": "llm"
+    }
+  ]
+}

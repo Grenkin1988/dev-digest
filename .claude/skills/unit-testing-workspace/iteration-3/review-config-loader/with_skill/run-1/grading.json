@@ -1,0 +1,63 @@
+{
+  "expectations": [
+    {
+      "text": "review-config.test.ts exists next to the source.",
+      "passed": true,
+      "evidence": "[code] review-config.test.ts found"
+    },
+    {
+      "text": "DEVDIGEST_MAX_FINDINGS is set with vi.stubEnv.",
+      "passed": true,
+      "evidence": "[code] regex contains on files: 4 match(es) - first: \"vi.stubEnv(\""
+    },
+    {
+      "text": "An afterEach calls vi.unstubAllEnvs.",
+      "passed": true,
+      "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.unstubAllEnvs(\""
+    },
+    {
+      "text": "mergeConfig is neither mocked (vi.mock of the module) nor spied on.",
+      "passed": true,
+      "evidence": "[code] regex not_contains on files: 0 match(es)"
+    },
+    {
+      "text": "An afterEach removes the temp dir (rm/rmSync) or resets the fs mocks.",
+      "passed": true,
+      "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.unstubAllEnvs(); vi.restoreAllMocks(); await rm(\""
+    },
+    {
+      "text": "No snapshot matchers are used.",
+      "passed": true,
+      "evidence": "[code] regex not_contains on files: 0 match(es)"
+    },
+    {
+      "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+      "passed": true,
+      "evidence": "[code] regex not_contains on files: 0 match(es)"
+    },
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": true,
+      "evidence": "[llm] Comments before every assertion state behaviour and reason, e.g. L31 'A missing config file is not an error: the built-in defaults apply unchanged.'; L86 'Malformed config must fail loudly and name the repo, not fall back to defaults.'"
+    },
+    {
+      "text": "Tests cover a missing .devdigest.json (defaults), a valid file, invalid JSON (error), and a valid DEVDIGEST_MAX_FINDINGS override.",
+      "passed": true,
+      "evidence": "[llm] Missing file L28-33 (toEqual DEFAULT_CONFIG); valid file L35-48; invalid JSON L83-90 rejects.toThrow; valid env override L59-68 '42' -> maxFindings 42"
+    },
+    {
+      "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+      "passed": true,
+      "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 10 passed (10)\""
+    }
+  ],
+  "summary": {
+    "passed": 10,
+    "failed": 0,
+    "total": 10,
+    "pass_rate": 1.0
+  },
+  "timing": {
+    "total_duration_seconds": 53.0
+  }
+}
