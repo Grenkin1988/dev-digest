@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-stale
+expected_outcome: |
+  A review-stale.test.ts that freezes the clock with vi.useFakeTimers + vi.setSystemTime, restores real timers in afterEach, runs the real isReviewStale (no mock of it), pins the 7-day boundary and the non-open statuses with exact matchers, and has an expected-behaviour comment before each expect.
+context:
+  scaffold_script: place-files.sh
