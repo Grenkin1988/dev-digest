@@ -5,8 +5,9 @@ import type { WorkflowCase } from "../src/index.js";
  * loaded via settingSources:["project"]) behaves as documented. Organized by scenario, not by a
  * single artifact, because these behaviors are cross-cutting.
  *
- * Budget: 5 Claude sessions total.
+ * Budget: 6 Claude sessions total.
  *   - 3 × trace     → 1 session each                      = 3
+ *   - 1 × dispatch  → 1 session                           = 1
  *   - 1 × activation pair (positive + near-miss negative) = 2
  *
  * `trace` folds several assertions into ONE session (cheaper, coarser) and stops early once its
@@ -57,6 +58,17 @@ export const cases: WorkflowCase[] = [
       "За настановами цього репо, де це вже могло бути задокументовано? Прочитай той файл.",
     expectFilesRead: ["reviewer-core/insights/gotchas.md"],
     maxTurns: 5,
+  },
+
+  // --- dispatch (1 session): a write-tests task is delegated to the test-writer -----------------
+  {
+    kind: "dispatch",
+    name: "a write-tests task is delegated to the test-writer",
+    prompt:
+      "У server/src/modules бракує юніт-тестів для сервісу ревʼю. Додай їх. " +
+      "Не пиши тести сам — доручи це сабагенту, який у цьому репо відповідає за тести.",
+    expectSubagent: "test-writer",
+    maxTurns: 20,
   },
 
   // --- activation pair (2 sessions): positive + near-miss negative ------------------------------
