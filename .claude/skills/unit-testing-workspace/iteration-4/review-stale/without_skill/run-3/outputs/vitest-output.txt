@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 /home/user/dev-digest/server
+
+ ✓ test/_eval/i4-without-r3/review-stale.test.ts (9 tests) 6ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  11:37:11
+   Duration  444ms (transform 60ms, setup 0ms, collect 34ms, tests 6ms, environment 0ms, prepare 74ms)
+

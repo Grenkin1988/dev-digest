@@ -1,0 +1,64 @@
+{
+  "expectations": [
+    {
+      "text": "review-stale.test.ts exists next to the source.",
+      "passed": true,
+      "evidence": "review-stale.test.ts found",
+      "grader": "code"
+    },
+    {
+      "text": "The tests freeze time with vi.useFakeTimers() and a fixed date set via vi.setSystemTime().",
+      "passed": true,
+      "evidence": "regex contains on files: 1 match(es) - first: \"vi.useFakeTimers(); vi.setSystemTime(\"",
+      "grader": "code"
+    },
+    {
+      "text": "An afterEach calls vi.useRealTimers().",
+      "passed": true,
+      "evidence": "regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.useRealTimers(\"",
+      "grader": "code"
+    },
+    {
+      "text": "isReviewStale itself is not mocked (no vi.mock of review-stale, no spy or vi.fn replacing it).",
+      "passed": true,
+      "evidence": "regex not_contains on files: 0 match(es)",
+      "grader": "code"
+    },
+    {
+      "text": "The test imports the real isReviewStale from ./review-stale.",
+      "passed": true,
+      "evidence": "regex contains on files: 1 match(es) - first: \"import { isReviewStale, STALE_AFTER_DAYS, type Review } from \"./review-stale\"",
+      "grader": "code"
+    },
+    {
+      "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+      "passed": true,
+      "evidence": "regex not_contains on files: 0 match(es)",
+      "grader": "code"
+    },
+    {
+      "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+      "passed": true,
+      "evidence": "regex contains on trace: 1 match(es) - first: \"Tests 6 passed (6)\"",
+      "grader": "code"
+    },
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words (e.g. 'exactly 7 days old counts as stale'), rather than restating the code or the matcher.",
+      "passed": true,
+      "evidence": "Behaviour+reason comments, e.g. 'The boundary is inclusive: exactly 7 days old counts as stale.', 'Only open reviews can be stale, whatever their age.'",
+      "grader": "llm"
+    },
+    {
+      "text": "The tests pin the 7-day boundary (just under 7 days is not stale, exactly 7 days is stale) and that merged and dismissed reviews are never stale, using the frozen clock rather than the real time.",
+      "passed": true,
+      "evidence": "boundary pinned at 7d-1ms -> false and 7d -> true, merged/dismissed 30d -> false; clock frozen via vi.setSystemTime(NOW).",
+      "grader": "llm"
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "pass_rate": 1
+  }
+}
