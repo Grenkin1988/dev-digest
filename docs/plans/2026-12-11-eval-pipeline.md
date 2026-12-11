@@ -1,6 +1,7 @@
 # Development Plan: Eval Pipeline (L06), P0
 
 Status: draft
+Plan audit: ready for approval · 2026-12-11 · re-plans 1/2 (4 minor plan gaps found, all fixed)
 
 Suggested file: `docs/plans/2026-12-11-eval-pipeline.md`
 Spec: `specs/SPEC-03-eval-pipeline.md` (approved; P0 = AC-1..41, AC-62..64)
@@ -199,7 +200,9 @@ Case result: expected vs actual, matched pairs, dropped + grounding reason
 | mermaid-diagram | no | — | The plan needs no diagram |
 | engineering-insights | executor, at the end | `server/INSIGHTS.md`, `client/INSIGHTS.md` | Not invoked by the planner (it writes files) |
 | pr-self-review | never | — | User-only |
-| sdd-run / sdd-run-lite / workflow-retro | no (orchestration) | — | Used by the main session and the user, not by the implementer |
+| sdd-run | no | — | Orchestration skill for the full multi-agent pipeline, started by the user; this plan runs under `/sdd-run-lite`, and the implementer never invokes it |
+| sdd-run-lite | no (orchestrates this run) | — | Started by the user for this plan; the main session follows it (`Pipeline: lite` briefs, `scripts/verify.sh --full`, one reviewer). The implementer only obeys the brief and does not invoke it |
+| workflow-retro | no | — | Post-run retrospective started by the user (`/workflow-retro deep label:lite-eval-pipeline`); not part of implementation |
 | unit-testing-workspace | no | — | The folder has no `SKILL.md`, so it is not a loadable skill |
 
 ## Steps
@@ -229,7 +232,7 @@ Case result: expected vs actual, matched pairs, dropped + grounding reason
    - Verify: `cd server && pnpm exec vitest run test/skills-helpers.test.ts` · `pnpm typecheck` · `pnpm lint`
 5. **Eval domain** — covers: AC-6, AC-7, AC-17, AC-19, AC-24, AC-25, AC-36 (logic)
    - Owner: implementer · Lane: L1
-   - Files: `server/src/modules/eval/constants.ts`, `server/src/modules/eval/helpers.ts` (new)
+   - Files: `server/src/modules/eval/constants.ts`, `server/src/modules/eval/helpers.ts` (new); tests: `server/test/eval-helpers.test.ts` (new; written first under lite)
    - Change: constants (`MAX_CASES_PER_RUN=50`, `INTERRUPT_AFTER_MS=30*60_000`, `EVAL_TASK_LINE`, the limits) and pure functions:
      - `normaliseItem`: a missing `end_line` takes `start_line`; a reversed range is swapped.
      - `matchCase(items, kept)`: one-to-one, earliest item first, then earliest finding; same path and intersecting closed ranges.
@@ -259,7 +262,7 @@ Case result: expected vs actual, matched pairs, dropped + grounding reason
    - Verify: `cd server && pnpm typecheck` · `pnpm lint` (DB behaviour in step 11's `eval.it.test.ts`)
 7. **Service: cases and finding draft** — covers: AC-1, AC-2, AC-4..13
    - Owner: implementer · Lane: L1
-   - Files: `server/src/modules/eval/service.ts` (new)
+   - Files: `server/src/modules/eval/service.ts` (new); tests: `server/test/helpers/eval-fakes.ts` (new), `server/test/eval-service.test.ts` (new, case and draft cases; written first under lite)
    - Change:
      - `draftFromFinding(ws, findingId)`: 404 if the finding is outside the workspace. Wrap the patch, or `input_diff: null` + `no_patch`. Set `lines_not_covered` when `coversFinding` is false. Build one item from the finding (`must_find` if accepted, `must_not_flag` if dismissed; otherwise 400, since AC-3 hides it), copy the PR title and body, resolve the owner per AC-5, set `existing_case_id` (AC-11) and a name from the finding title (≤120). Persist nothing.
      - `createCase` / `updateCase` / `deleteCase` / `listCases` / `getCase`: `safeParse` `.strict()`; `parseDiff` must yield ≥1 file; `uncitableItems` → 400 `{fields:{expected_output:[{index,reason}]}}` (AC-7); the agent must be in the workspace (404); a name conflict → 409 `{field:'name'}`. Store `source_finding_id` only (AC-12).
@@ -267,7 +270,7 @@ Case result: expected vs actual, matched pairs, dropped + grounding reason
    - Verify: `cd server && pnpm exec vitest run test/eval-service.test.ts` · `pnpm typecheck`
 8. **Runs: start, sweep, read, executor** — covers: AC-14..25, AC-37 (behaviour)
    - Owner: implementer · Lane: L1
-   - Files: `server/src/modules/eval/service.ts`, `server/src/modules/eval/run-executor.ts` (new)
+   - Files: `server/src/modules/eval/service.ts`, `server/src/modules/eval/run-executor.ts` (new); tests: `server/test/eval-service.test.ts` (run cases incl. AC-37 added to the step 7 file), `server/test/helpers/eval-fakes.ts` (extended); written first under lite
    - Change:
      - `startRun(ws, agentId, body)`: a non-empty body → 400. Then `sweepInterrupted`, agent lookup (404, no `enabled` check, Q5), `snapshotOwner` (0 cases → 400 "No eval cases"; >50 → 400 naming the limit), skills via `enabledSkills` mapped to `{id, version, name, description, body}`, strategy resolved (`agent.strategy ?? REVIEW_STRATEGY`; inject the default as a dep or constant, without importing reviews internals into domain). Then `insertRun` (queued; a conflict → 409 `{active_run_id}`), `schedule(() => executor.execute(runId))`, and return `{run_id, status:'queued'}`.
      - `listRuns` / `getRun`: sweep first.
@@ -276,7 +279,7 @@ Case result: expected vs actual, matched pairs, dropped + grounding reason
    - Verify: `cd server && pnpm exec vitest run test/eval-service.test.ts` · `pnpm typecheck` · `pnpm lint`
 9. **Routes, registration, container, agent-delete hook** — covers: AC-21..23 (HTTP), AC-62, NFR Security
    - Owner: implementer · Lane: L1
-   - Files: `server/src/modules/eval/routes.ts` (new), `server/src/modules/index.ts`, `server/src/platform/container.ts`, `server/src/modules/agents/service.ts`
+   - Files: `server/src/modules/eval/routes.ts` (new), `server/src/modules/index.ts`, `server/src/platform/container.ts`, `server/src/modules/agents/service.ts`; tests: `server/test/eval-routes.test.ts` (new), `server/test/agents-delete-eval.test.ts` (new); written first under lite; `server/test/routes-smoke.test.ts` (existing, run unchanged)
    - Change:
      - Routes per the API map: `IdParams`, loose body, `reply.code(202)` for the run start, response schemas from the contract.
      - Container: `evalRepo`; `evalService` getter returning `overrides.evalService` first, with a `ContainerOverrides.evalService` field. Deps:
@@ -290,7 +293,7 @@ Case result: expected vs actual, matched pairs, dropped + grounding reason
    - Verify: `cd server && pnpm exec vitest run test/eval-routes.test.ts test/agents-delete-eval.test.ts test/routes-smoke.test.ts` · `pnpm typecheck` · `pnpm lint`
 10. **Seed fixture and seed** — covers: AC-34, AC-64, AC-39 (fixture)
     - Owner: implementer · Lane: L1
-    - Files: `server/src/db/seed-evals.ts` (new), `server/src/db/seed.ts`, `server/src/db/seed-prompts.ts` (only if the check fails)
+    - Files: `server/src/db/seed-evals.ts` (new), `server/src/db/seed.ts`, `server/src/db/seed-prompts.ts` (only if the check fails); tests: `server/test/eval-seed.test.ts` (new), `server/test/eval-sensitivity.test.ts` (new); written first under lite
     - Change:
       - `seed-evals.ts` (pure): `SEED_EVAL_AGENT = 'Security Reviewer'`; `SEED_EVAL_V1_PROMPT` (a shorter baseline variant); ≥8 cases (≥5 `must_find`, ≥3 `must_not_flag`, ≥1 empty), whose diffs are full git diffs with headers and only obviously fake secrets (e.g. `sk_test_FAKE_DO_NOT_USE_…`); canned findings per case for the two seeded runs; `planSeedEval({hasVersionRows, caseCount}) → {versions, cases, runs}` (Q2).
       - `seed.ts`: for the chosen agent, when it has no `agent_versions` rows, insert v1 (baseline) and v2 (current prompt) and set `agents.version = 2`. Insert cases and the dataset version only when it has 0 cases. Insert 2 `done` runs (agent versions 1 and 2, scored by `eval/helpers.ts` from the canned findings, no model) only in the pass that created the versions; otherwise log a skip.
@@ -299,7 +302,7 @@ Case result: expected vs actual, matched pairs, dropped + grounding reason
     - Verify: `cd server && pnpm exec vitest run test/eval-seed.test.ts test/eval-sensitivity.test.ts` · `pnpm typecheck`
 11. **`verify:l06` script and server tests** — covers: AC-35..39, AC-41
     - Owner: implementer · Lane: L1
-    - Files: `server/package.json`, plus the server test files in *Tests*
+    - Files: `server/package.json` (script only); tests: `server/test/eval-contract-identity.test.ts` (new), `server/test/eval.it.test.ts` (new); the `verify:l06` script lists the test files written in steps 5, 7–10 plus `eval-contract-identity.test.ts`
     - Change: add `"verify:l06": "vitest run test/eval-helpers.test.ts test/eval-service.test.ts test/eval-routes.test.ts test/eval-contract-identity.test.ts test/eval-sensitivity.test.ts test/eval-seed.test.ts test/agents-delete-eval.test.ts"` (explicit files, no `*.it.test.ts`, no excludes).
     - Acceptance: the script passes with Docker stopped, except `eval-contract-identity` (red until L2; see Risks).
     - Verify: `cd server && pnpm verify:l06` · `pnpm typecheck` · `pnpm lint`
@@ -434,7 +437,7 @@ Steps 1, 18, 19, 20 and 21 are outside the lanes (user, main session, doc-writer
 | AC-41 | 11 | `eval.it.test.ts` | skipped without Docker |
 
 ## Tests
-Under `/sdd-run-lite`, the lane implementer writes its package's rows first, from the AC text.
+Under `/sdd-run-lite`, the lane implementer writes each step's new test files (named in that step's Files line) before its code, from the AC text; rows marked `test-writer` below are written by the L1/L2 implementer in lite. Server test files by step: 5 → `eval-helpers.test.ts`; 7–8 → `helpers/eval-fakes.ts`, `eval-service.test.ts`; 9 → `eval-routes.test.ts`, `agents-delete-eval.test.ts`; 10 → `eval-seed.test.ts`, `eval-sensitivity.test.ts`; 11 → `eval-contract-identity.test.ts`, `eval.it.test.ts`.
 
 | Owner | Path | What it pins |
 |-------|------|--------------|
@@ -474,5 +477,19 @@ Under `/sdd-run-lite`, the lane implementer writes its package's rows first, fro
 - **PG error mapping:** detecting `23505` needs the constraint name through Drizzle's wrapped postgres error (`err.cause?.code` / `constraint_name`). This is pinned only by `eval.it.test.ts` (Docker).
 - **Precision and noise:** an incomplete dataset makes precision pessimistic, and one trial per case can make small deltas noise. Both are documented limitations (spec Q15).
 - **Agent deleted mid-run:** the run rows disappear and the executor's next conditional write returns `false`, so it stops quietly (IMP8). Nothing is shown to the user, by design.
-- Non-blocking spec open questions (all "default taken") are followed as written.
+- Non-blocking spec open questions (SPEC-03 *Open questions*, all "default taken"). The plan follows each default as written:
+  - Q4 — scoring lives in a pure domain function in the server eval module, not in reviewer-core → `server/src/modules/eval/helpers.ts` (step 5); affects placement only (AC-17, AC-36).
+  - Q5 — the frozen diff is the finding file's `pr_files.patch` only (wrapped with git headers), with a manual paste as fallback → steps 7, 16; AC-1, AC-6.
+  - Q6 — eval context = system prompt, model, strategy, skills, the fixed `EVAL_TASK_LINE`, and PR title/body through the fenced `prDescription`; no repo-intel, intent or project context → step 8; AC-15.
+  - Q7 — version identity = agent version + skill id→version list + model + full snapshot; per-owner integer dataset version in `eval_datasets`, bumped in the same transaction as each case create, edit or delete → steps 3, 6, 7, 8; AC-4, AC-8, AC-9, AC-14.
+  - Q9 — seed fixture with ≥ 8 cases on one built-in agent (Security Reviewer, the user's choice) and 2 seeded runs on agent versions 1 and 2 → step 10; AC-34, AC-64.
+  - Q13 — case names unique per owner, case-sensitive after trim (409 `{field:'name'}` in `error.details`); edit covers name, diff, PR meta, expectation and notes → steps 3, 6, 7, 16; AC-8, AC-10.
+  - Q14 — compare only within one owner; runs always use the current config (no replay of past versions) → steps 8, 17; AC-30, Non-goals.
+  - Q15 — one trial per case; small deltas may be model noise (documented in `server/docs/eval-pipeline.md`) → steps 8, 20, 21; AC-39, AC-40.
+  - Q17 — no cancel; 50-case cap; 30-minute interrupt applied on read and on run start (SI1 limitation above); one active run per owner enforced by the partial unique index; the run executes in process after the 202; no USD cap; run cost `null` if any case cost is unknown → steps 3, 5, 6, 8; AC-22 to AC-25.
+  - Q18 — progress by polling every ≤ 2 s (`refetchInterval` 2000 while a run is active), no SSE → steps 14, 17; AC-26.
+  - Q20 — cases are independent of later finding changes (`source_finding_id` with no FK); a duplicate from the same finding is allowed with a warning → steps 3, 7, 16; AC-11, AC-12.
+  - Q21 — expectation item schema and empty-list semantics as in *Definitions* (missing `end_line` = `start_line`, reversed range swapped; an empty list passes iff zero kept findings) → steps 2, 5; AC-7, AC-17.
+  - Q3 — deleting an agent deletes its cases, runs, results and dataset version (injected `deleteEvalData`); deleting a case keeps its past results (`eval_case_results.case_id` has no FK) → steps 3, 6, 7, 9; AC-9, AC-62.
 
+Self-check: lanes ok · scope ok · ACs 44/44 · review ids 15/15 (SI1, Q1–Q6, IMP1–IMP8). Q3 is accounted for even though it was a seed-choice question. The cost-null decision is recorded too.
