@@ -1,6 +1,6 @@
 # Spec: Eval Pipeline (L06): regression set for review agents
 Spec ID: SPEC-03
-Status: draft
+Status: approved
 Packages: server, client (P2 also adds cases under the separate `evals/` harness)
 Supersedes: —
 
@@ -296,7 +296,7 @@ Seed and checks
 - **AC-60** (ubiquitous): Skill-owned cases and runs shall follow the same dataset-version,
   snapshot, scoring and limit rules as agent-owned ones (AC-14 to AC-25).
 - **AC-61** (ubiquitous): The `evals/` harness shall contain a case set under
-  `evals/skills/<skill>/` for the L02 skill [NEEDS CLARIFICATION: Q22], runnable with that
+  `evals/skills/<skill>/` for the L02 skill (`unit-testing`, confirmed by the user, Q22), runnable with that
   package's own commands and independent of the server and its database.
 
 ## Edge cases
@@ -404,4 +404,4 @@ point.
 - [NEEDS CLARIFICATION] (non-blocking) Default taken, not yet confirmed by the user: expectation item schema and empty-list semantics as in *Definitions* — affects: AC-7, AC-17 (Q21)
 - [NEEDS CLARIFICATION] (non-blocking) Default taken, not yet confirmed by the user: when an agent is deleted, its cases and eval runs are deleted; a deleted case keeps its past results — affects: AC-9, DB contract (Q3)
 - [NEEDS CLARIFICATION] (non-blocking) Default taken, not yet confirmed by the user: alert threshold of 2 percentage points; Promote creates a new agent version from the target snapshot; skill runs need a host agent — affects: AC-48, AC-49, AC-59 (Q23)
-- [NEEDS CLARIFICATION] (non-blocking) Which skill is "the L02 skill" for the `evals/skills/<skill>/` case set (the folder holds only `unit-testing` today) — affects: AC-61 (Q22)
+- (resolved) The L02 skill for `evals/skills/<skill>/` is `unit-testing` — user answer, Q22; affects AC-61
