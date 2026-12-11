@@ -1,6 +1,6 @@
 # Development Plan: Eval Pipeline (L06), P0
 
-Status: draft
+Status: approved
 Plan audit: ready for approval · 2026-12-11 · re-plans 1/2 (4 minor plan gaps found, all fixed)
 
 Suggested file: `docs/plans/2026-12-11-eval-pipeline.md`
