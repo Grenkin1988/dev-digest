@@ -1,6 +1,6 @@
 # Spec: Eval Pipeline (L06): regression set for review agents
 Spec ID: SPEC-03
-Status: approved
+Status: draft
 Packages: server, client (P2 also adds cases under the separate `evals/` harness)
 Supersedes: —
 
