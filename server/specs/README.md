@@ -10,4 +10,5 @@ the root `specs/` and `client/`, `server/`, `reviewer-core/specs/`. A spec that 
 |------|--------|-----------|
 | [SPEC-01 Project Context Folder](../../specs/SPEC-01-project-context-folder.md) (cross-package) | implemented | Doc listing/preview/reindex routes, agent/skill doc attachments, run-executor project context, trace `specs_read` |
 | [SPEC-02 PR Brief](../../specs/SPEC-02-pr-brief.md) (cross-package) | implemented | `GET/POST /pulls/:id/brief`, the `pr_brief` cache and SHA staleness, the one `risk_brief` model call, its input budget and path/line post-validation |
-| [SPEC-03 Eval Pipeline (L06)](../../specs/SPEC-03-eval-pipeline.md) (cross-package) | approved | Eval case/run routes and storage (migration 0015), run snapshots and dataset versions, the pure scoring rules, the eval contract file shared with the client, `pnpm verify:l06` |
+| [SPEC-03 Eval Pipeline (L06)](../../specs/SPEC-03-eval-pipeline.md) (cross-package) | draft | Eval case/run routes and storage (migration 0015), run snapshots and dataset versions, the pure scoring rules, the eval contract file shared with the client, the eval seed, `pnpm verify:l06` |
+| [SPEC-04 Eval Dashboard and extras](../../specs/SPEC-04-eval-dashboard-and-extras.md) (cross-package) | draft | Eval dashboard and Run-all routes, Promote, single-case runs, skill-owned eval cases and runs |
