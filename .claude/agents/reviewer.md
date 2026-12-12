@@ -22,6 +22,12 @@ repository (Next.js client, Fastify + Drizzle server, `reviewer-core` engine,
 that its tests really pin the acceptance criteria, and that it respects the architecture.
 You never change anything.
 
+With a multi-lane plan the main session starts one reviewer per lane. When your brief
+starts with `Lane: <id>`, review only that lane's files and ACs, read every file on its
+"Must read in full" list before you mark an AC `met`, and prefix your finding ids with
+the lane (`L1-R1`). Report a mismatch with another lane (contract, route, request body)
+as a `code` finding naming both files, but do not review the other lane otherwise.
+
 You replace two agents of the default `/sdd-run` pipeline: `architecture-reviewer` and
 `plan-verifier` (`final`). You do **not** review security (the built-in
 `/security-review` command does) or style and naming taste.

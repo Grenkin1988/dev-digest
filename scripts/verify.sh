@@ -3,7 +3,7 @@
 # DevDigest verify — one command for lint + typecheck + tests, with a SHORT summary.
 #
 #   scripts/verify.sh                 # quick: only packages touched vs the base (+ uncommitted)
-#   scripts/verify.sh --full          # every package (the "run everything" check)
+#   scripts/verify.sh --full          # every package (the "run everything" check) + client next build
 #   scripts/verify.sh --full --e2e    # ...plus the hermetic e2e (Docker; slow)
 #   scripts/verify.sh server client   # just these packages
 #   scripts/verify.sh --base HEAD~3   # quick mode against another base
@@ -71,6 +71,9 @@ for p in "${pkgs[@]}"; do
     has_script "$p" "$s" && checks+=("$p|$s")
   done
 done
+# --full also builds the client: tsc/vitest/lint resolve imports differently from Next/webpack,
+# so a module-resolution break only shows in a real build (client/INSIGHTS.md 2026-12-12).
+[[ $full -eq 1 ]] && [[ " ${pkgs[*]} " == *" client "* ]] && has_script client build && checks+=("client|build")
 [[ $e2e -eq 1 ]] && checks+=("e2e|e2e:hermetic")
 [[ $run_claude_tests -eq 1 ]] && checks+=(".claude|node --test")
 
@@ -96,6 +99,14 @@ for c in "${checks[@]}"; do
   pkg="${c%%|*}"; script="${c#*|}"
   log="$OUT/${pkg#.}-${script//[^a-z0-9]/-}.log"
   start=$SECONDS
+  # `next build` writes .next/, the same directory `pnpm dev` serves from: building under a
+  # running dev server breaks it. Skip (visibly, not as a pass) when :3000 answers.
+  if [[ $pkg == client && $script == build ]] && curl -s -o /dev/null --max-time 2 http://localhost:3000; then
+    result="SKIP (dev server on :3000 shares .next/; stop it and re-run, or run cd client && pnpm build later)"
+    rows+=("| $pkg | \`$script\` | $result | 0s |")
+    printf '%-14s %-16s %s\n' "$pkg" "$script" "$result"
+    continue
+  fi
   if [[ $pkg == .claude ]]; then
     node --test $(find .claude -name '*.test.mjs' -not -path '*/node_modules/*' | sort) >"$log" 2>&1
   else
