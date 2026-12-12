@@ -266,6 +266,10 @@ export const EvalOverviewCard = z.object({
   provider: z.string(),
   model: z.string(),
   last_counted_at: z.string().nullable(),
+  /** The latest counted run's agent version and passed / scored cases; `null` with no counted run. */
+  last_agent_version: z.number().int().nullable(),
+  last_passed: z.number().int().min(0).nullable(),
+  last_scored: z.number().int().min(0).nullable(),
   recall: z.number().nullable(),
   precision: z.number().nullable(),
   citation_accuracy: z.number().nullable(),

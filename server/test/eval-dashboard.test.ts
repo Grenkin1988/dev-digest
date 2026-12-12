@@ -194,6 +194,16 @@ describe('overviewCard (AC-43, AC-70)', () => {
     expect(card.sparkline[9]?.ran_at).toBe(at(12));
   });
 
+  it('takes the version and pass count from the latest counted run, not a newer single-case run', () => {
+    const counted = run({ ran_at: at(1), agent_version: 7, passed: 17, scored: 20 });
+    const single = run({ ran_at: at(2), scope: 'single_case', agent_version: 8, passed: 1, scored: 1 });
+    const card = overviewCard(agent, [single, counted]);
+    // The subtitle "Last run v7 · 17/20 pass" describes the counted run; a newer single-case run does not count.
+    expect(card.last_agent_version).toBe(7);
+    expect(card.last_passed).toBe(17);
+    expect(card.last_scored).toBe(20);
+  });
+
   it('has n/a metrics and no last-run time when there is no counted run', () => {
     const card = overviewCard(agent, [run({ scope: 'single_case' }), run({ status: 'failed' })]);
     // AC-70: an agent with cases but no counted run still gets a card, with every metric null.
@@ -203,6 +213,9 @@ describe('overviewCard (AC-43, AC-70)', () => {
       provider: 'openai',
       model: 'gpt-4o',
       last_counted_at: null,
+      last_agent_version: null,
+      last_passed: null,
+      last_scored: null,
       recall: null,
       precision: null,
       citation_accuracy: null,

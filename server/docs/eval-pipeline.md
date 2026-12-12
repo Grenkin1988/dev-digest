@@ -155,7 +155,7 @@ A single-case run is a normal run over one case: the same snapshot, the same exe
 
 ### Overview
 
-`GET /eval/overview` sweeps interrupted runs of every owner in the workspace first (`service.ts:225`, `repository.ts:354-367` `sweepInterruptedAll`). A card exists for each agent with at least one case (`service.ts:240`). It carries the latest counted metrics and up to 10 sparkline points, oldest first (`dashboard.ts:105-131` `overviewCard`, `constants.ts:35` `SPARKLINE_RUNS`). An agent with cases but no counted run gets a card with `null` metrics and an empty sparkline. Skill-owned runs and cases are never read here: the queries filter on the `agent` owner kind (`service.ts:228-230`). `recent_runs` is the 20 newest agent-owned runs of both scopes, each with `agent_name` (`constants.ts:38` `RECENT_RUNS`, `service.ts:241`).
+`GET /eval/overview` sweeps interrupted runs of every owner in the workspace first (`service.ts:225`, `repository.ts:354-367` `sweepInterruptedAll`). A card exists for each agent with at least one case (`service.ts:240`). It carries the latest counted run's metrics, agent version and passed / scored counts (`last_agent_version`, `last_passed`, `last_scored`), and up to 10 sparkline points, oldest first (`dashboard.ts:106-134` `overviewCard`, `constants.ts:35` `SPARKLINE_RUNS`). An agent with cases but no counted run gets a card with `null` metrics, `null` last-run fields and an empty sparkline. Skill-owned runs and cases are never read here: the queries filter on the `agent` owner kind (`service.ts:228-230`). `recent_runs` is the 20 newest agent-owned runs of both scopes, each with `agent_name` (`constants.ts:38` `RECENT_RUNS`, `service.ts:241`).
 
 ### Run all
 

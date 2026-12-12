@@ -31,6 +31,9 @@ function card(over: Partial<EvalOverviewCard> = {}): EvalOverviewCard {
     provider: "openai",
     model: "gpt-4o",
     last_counted_at: "2026-12-10T10:00:00Z",
+    last_agent_version: 7,
+    last_passed: 17,
+    last_scored: 20,
     recall: 0.82,
     precision: 0.71,
     citation_accuracy: 0.95,
@@ -91,23 +94,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("EvalOverviewView cards and table (AC-43, AC-70)", () => {
-  it("AC-43: shows a card per agent with model chip, last run time, metrics and a link to its dashboard", () => {
+  it("AC-43: shows a row per agent with model chip, last run version, time and pass count, metrics and a link to its dashboard", () => {
     ok({ cards: [card()], recent_runs: [] });
     render(tree());
     const link = screen.getByRole("link", { name: /Security Reviewer/ });
     expect(link).toHaveAttribute("href", `/eval/${A1}`);
     expect(within(link).getByText("gpt-4o")).toBeInTheDocument();
-    expect(within(link).getByText("Last counted run 2 hours ago")).toBeInTheDocument();
+    // The subtitle names the latest counted run: its agent version, time (UTC in this test) and pass count.
+    expect(within(link).getByText("Last run v7 · 2026-12-10 10:00 · 17/20 pass")).toBeInTheDocument();
     expect(within(link).getByText("82%")).toBeInTheDocument();
     expect(within(link).getByText("71%")).toBeInTheDocument();
     expect(within(link).getByText("95%")).toBeInTheDocument();
-    // Two counted runs: one sparkline per metric.
-    expect(within(link).getAllByRole("img")).toHaveLength(3);
+    // Two counted runs: one recall sparkline, as in the design.
+    expect(within(link).getAllByRole("img")).toHaveLength(1);
   });
 
   it("AC-70: an agent with cases but no counted run shows n/a three times and never run, with no sparkline", () => {
     ok({
-      cards: [card({ agent_id: A2, agent_name: "Test Quality", last_counted_at: null, recall: null, precision: null, citation_accuracy: null, sparkline: [] })],
+      cards: [card({ agent_id: A2, agent_name: "Test Quality", last_counted_at: null, last_agent_version: null, last_passed: null, last_scored: null, recall: null, precision: null, citation_accuracy: null, sparkline: [] })],
       recent_runs: [],
     });
     render(tree());
@@ -123,22 +127,30 @@ describe("EvalOverviewView cards and table (AC-43, AC-70)", () => {
     expect(screen.queryByRole("img")).toBeNull();
   });
 
-  it("AC-43: the recent runs table marks single-case runs and shows agent, status, time and metrics", () => {
+  it("AC-43: the recent runs table tags single-case and unfinished runs and shows agent, time, version, metrics and pass count", () => {
     ok({
       cards: [card()],
       recent_runs: [
         overviewRun({ id: "r2", scope: "single_case", recall: 1, precision: 1, citation_accuracy: 1, ran_at: "2026-12-10T10:02:00Z" }),
-        overviewRun({ id: "r1" }),
+        overviewRun({ id: "r1", agent_version: 6 }),
+        overviewRun({ id: "r0", status: "partial", ran_at: "2026-12-09T08:05:00Z" }),
       ],
     });
     render(tree());
     const rows = screen.getAllByTestId("eval-overview-run");
-    expect(rows).toHaveLength(2);
+    // Newest first: the single-case run is tagged and shows its time as a mono stamp.
+    expect(rows).toHaveLength(3);
     expect(within(rows[0]!).getByText("single case")).toBeInTheDocument();
     expect(within(rows[0]!).getByText("Security Reviewer")).toBeInTheDocument();
-    expect(within(rows[0]!).getByText("done")).toBeInTheDocument();
+    expect(within(rows[0]!).getByText("2026-12-10 10:02")).toBeInTheDocument();
     expect(within(rows[0]!).getAllByText("100%")).toHaveLength(3);
-    expect(within(rows[1]!).getByText("full")).toBeInTheDocument();
+    // A finished full run carries no tag; its version and passed/scored count are shown.
+    expect(within(rows[1]!).queryByText("single case")).toBeNull();
+    expect(within(rows[1]!).queryByText("done")).toBeNull();
+    expect(within(rows[1]!).getByText("v6")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("3/4")).toBeInTheDocument();
+    // A run that did not finish cleanly shows its status as a tag.
+    expect(within(rows[2]!).getByText("partial")).toBeInTheDocument();
   });
 
   it("shows an agent name as text, never as markup", () => {
