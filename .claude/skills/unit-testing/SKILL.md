@@ -50,7 +50,9 @@ an `*.it.test.ts`.
 ### 4. LLM only through the fake provider
 No test calls a real model and no test needs an API key. Inject `MockLLMProvider` from
 `server/src/adapters/mocks.ts` (script its output with `MockLLMOptions`) and assert on
-`provider.calls` when the request matters. Don't hand-roll `vi.fn()` LLM objects and don't
+`provider.calls` when the request matters. The constructor takes the provider id first,
+then the options: `new MockLLMProvider('openai', { completionText: 'Summary.' })` for
+`complete`, `{ structured: fixture }` for `completeStructured`. Don't hand-roll `vi.fn()` LLM objects and don't
 `vi.mock` an SDK (`openai`, `@anthropic-ai/sdk`): a hand-made stub drifts from the real
 `LLMProvider` contract, the shared fake doesn't.
 
@@ -90,6 +92,9 @@ Test names say *what scenario*, the comment says *what outcome and why*.
 
 ## Always
 - One happy path plus the edge that matters (`TESTING.md`); no test per line of code.
+- Pin a limit or default with input that passes only at that exact value: for a default page
+  size of 50, send 51 items and expect 50 back. 30 items pass under any limit >= 30 and
+  prove nothing. The same holds for a fallback after an invalid setting.
 - Exact matchers; never weaken a test (`.skip`, `.only`, `.todo`, `it.fails`, looser regex,
   raised timeouts).
 - ESM: relative imports keep the `.js` extension.
