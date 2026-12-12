@@ -1,6 +1,6 @@
 # Spec: Eval Pipeline (L06): regression set for review agents
 Spec ID: SPEC-03
-Status: approved
+Status: implemented
 Packages: server, client
 Supersedes: —
 
@@ -382,3 +382,25 @@ confirmed point by point.
 - [NEEDS CLARIFICATION] (non-blocking) Default taken, not yet confirmed by the user: cases are independent of later finding changes (no FK to the finding); duplicate-from-finding allowed with a warning — affects: AC-11, AC-12 (Q20)
 - [NEEDS CLARIFICATION] (non-blocking) Default taken, not yet confirmed by the user: expectation item schema and empty-list semantics as in *Definitions* — affects: AC-7, AC-17 (Q21)
 - [NEEDS CLARIFICATION] (non-blocking) Default taken, not yet confirmed by the user: deleting an agent deletes its cases, runs, results and dataset version; deleting a case keeps its past results — affects: AC-9, AC-62 (Q3)
+
+## Implementation
+Implemented by `/sdd-run-lite` on 2026-12-12 (plan [2026-12-11-eval-pipeline](../docs/plans/2026-12-11-eval-pipeline.md), base `a5129ae`). Paths: `EVAL` = `server/src/modules/eval`, `TAB` = `client/src/app/agents/[id]/_components/AgentEditor/_components/EvalsTab`. AC-1..16, 18..21, 23, 25..33 and 63 were confirmed by the reviewer from symbols, test titles and green suites, not line by line. AC-40 was checked by the manual real-model run on 2026-12-12 (plan step 20).
+
+| AC | Where |
+|----|-------|
+| AC-1..AC-13 | `EVAL/service.ts:51` (`draftFromFinding`), `:120,129,138` (case CRUD); `client/src/components/eval-case-modal/`, `client/src/components/finding-card/eval-case-action.tsx`; tests `server/test/eval-service.test.ts`, `client/src/components/eval-case-modal/EvalCaseModal.test.tsx`, `client/src/components/finding-card/FindingCard.test.tsx` |
+| AC-14..AC-16, AC-18..AC-21, AC-23 | `EVAL/service.ts:147` (`startRun`), `EVAL/run-executor.ts:31` (`execute`); tests `server/test/eval-service.test.ts:308,416`, `server/test/eval-routes.test.ts` |
+| AC-17, AC-36 | `EVAL/helpers.ts:54` (`matchCase`), `:83` (`scoreCase`); test `server/test/eval-helpers.test.ts:45,94,171` |
+| AC-22 | `EVAL/repository.ts:186` (`insertRun`), partial unique index in `server/src/db/migrations/0015_eval_pipeline.sql`; tests `server/test/eval-routes.test.ts:146`, `server/test/eval.it.test.ts:130` |
+| AC-24 | `EVAL/helpers.ts:159` (`isInterrupted`), `EVAL/repository.ts:224` (`sweepInterrupted`); tests `server/test/eval-helpers.test.ts:189`, `server/test/eval-service.test.ts:286` |
+| AC-25 | `EVAL/helpers.ts:127` (`aggregateRun`); tests `server/test/eval-service.test.ts:308`, `TAB/helpers.test.ts` |
+| AC-26..AC-33 | `TAB/`, `client/src/lib/hooks/eval.ts`; tests `TAB/helpers.test.ts`, `TAB/EvalsTab.test.tsx` |
+| AC-34, AC-64 | `server/src/db/seed-evals.ts:271` (`planSeedEval`), `server/src/db/seed.ts:377`; tests `server/test/eval-seed.test.ts:52,69`, `server/test/eval.it.test.ts:66` |
+| AC-35 | `server/package.json` (`verify:l06`, 7 files, 94 tests green) |
+| AC-37 | `EVAL/run-executor.ts:31` (conditional writes); test `server/test/eval-service.test.ts:416` |
+| AC-38 | `server/src/vendor/shared/contracts/eval.ts`, `client/src/vendor/shared/contracts/eval.ts`; test `server/test/eval-contract-identity.test.ts:12` |
+| AC-39 | `server/src/db/seed-evals.ts`; test `server/test/eval-sensitivity.test.ts:50` |
+| AC-40 | `server/docs/eval-pipeline.md` (Results of the real-model check): baseline v2 8/10, modified v3 10/10, bad v4 5/10 on dataset v10, 2026-12-12 |
+| AC-41 | `server/test/eval.it.test.ts` |
+| AC-62 | `server/src/modules/agents/service.ts:81-83` (`delete`), `EVAL/repository.ts:317` (`deleteOwnerData`); tests `server/test/agents-delete-eval.test.ts:28`, `server/test/eval.it.test.ts:175` |
+| AC-63 | `client/src/components/finding-card/FindingCard.tsx`; tests `FindingsPanel.test.tsx`, `DiffTab.test.tsx` |

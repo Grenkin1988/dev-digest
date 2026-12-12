@@ -4,10 +4,10 @@ import {
   autoVersionMessage,
   computeSkillStats,
   extractSkillFromZip,
-  formatSkillBlock,
   isContentChange,
   parseSkillMarkdown,
 } from '../src/modules/skills/helpers.js';
+import { formatSkillBlock } from '../src/modules/_shared/helpers.js';
 import { ValidationError } from '../src/platform/errors.js';
 
 const SKILL_MD = `---

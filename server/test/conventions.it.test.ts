@@ -5,7 +5,7 @@ import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { seed } from '../src/db/seed.js';
 import { MockLLMProvider, MockEmbedder, MockGitClient } from '../src/adapters/mocks.js';
-import { formatSkillBlock } from '../src/modules/skills/helpers.js';
+import { formatSkillBlock } from '../src/modules/_shared/helpers.js';
 import * as t from '../src/db/schema.js';
 import type { Review } from '@devdigest/shared';
 

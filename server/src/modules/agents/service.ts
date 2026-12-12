@@ -53,6 +53,8 @@ export interface AgentsServiceDeps {
   repo: AgentsRepository;
   /** Resolves a provider adapter by id; rejects when its key isn't configured. */
   llm: (provider: Provider) => Promise<LLMProvider>;
+  /** Removes the agent's eval cases, runs, results and dataset version (`owner_id` has no FK). */
+  deleteEvalData: (workspaceId: string, agentId: string) => Promise<void>;
 }
 
 export class AgentsService {
@@ -72,8 +74,13 @@ export class AgentsService {
     return row ? toAgentDto(row) : undefined;
   }
 
-  /** Delete an agent (and its versions/skill-links, via cascade). */
+  /**
+   * Delete an agent (and its versions/skill-links, via cascade) plus its eval data (AC-62).
+   * Workspace ownership is proven first so a foreign id never wipes anyone's eval data.
+   */
   async delete(workspaceId: string, id: string): Promise<boolean> {
+    if (!(await this.repo.getById(workspaceId, id))) return false;
+    await this.deps.deleteEvalData(workspaceId, id);
     return this.repo.deleteById(workspaceId, id);
   }
 

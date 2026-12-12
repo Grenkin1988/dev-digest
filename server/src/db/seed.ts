@@ -12,6 +12,13 @@ import {
   API_CONTRACT_REVIEWER_PROMPT,
 } from './seed-prompts.js';
 import { SEED_SKILLS } from './seed-skills.js';
+import {
+  SEED_EVAL_AGENT,
+  SEED_EVAL_CASES,
+  SEED_EVAL_V1_PROMPT,
+  planSeedEval,
+  scoreSeedRun,
+} from './seed-evals.js';
 
 /** Default provider/model for the built-in reviewer agents. */
 const DEFAULT_PROVIDER = 'openrouter' as const;
@@ -347,7 +354,129 @@ export async function seed(db: Db): Promise<{ workspaceId: string; userId: strin
     }
   }
 
+  await seedEvalFixture(db, workspaceId, agentIdByName.get(SEED_EVAL_AGENT));
+
   return { workspaceId, userId };
+}
+
+/**
+ * Eval fixture (SPEC-03) for the built-in Security Reviewer: agent versions 1 (older
+ * baseline prompt) and 2 (current), the curated cases with their dataset version, and two
+ * `done` runs scored from canned findings (no model call). Idempotent through
+ * `planSeedEval`: it never adds or changes version rows of an agent that has them.
+ */
+async function seedEvalFixture(db: Db, workspaceId: string, agentId: string | undefined): Promise<void> {
+  if (!agentId) return;
+  const [agent] = await db.select().from(t.agents).where(eq(t.agents.id, agentId));
+  if (!agent) return;
+  const versionRows = await db.select({ v: t.agentVersions.version }).from(t.agentVersions).where(eq(t.agentVersions.agentId, agentId));
+  const caseRows = await db
+    .select({ id: t.evalCases.id })
+    .from(t.evalCases)
+    .where(and(eq(t.evalCases.ownerKind, 'agent'), eq(t.evalCases.ownerId, agentId)));
+  const plan = planSeedEval({ hasVersionRows: versionRows.length > 0, caseCount: caseRows.length });
+
+  const links = await db.select().from(t.agentSkills).where(eq(t.agentSkills.agentId, agentId));
+  const skillIds = links.sort((a, b) => a.order - b.order).map((l) => l.skillId);
+  if (plan.versions) {
+    const config = {
+      provider: agent.provider,
+      model: agent.model,
+      output_schema: agent.outputSchema,
+      strategy: agent.strategy,
+      ci_fail_on: agent.ciFailOn,
+      repo_intel: agent.repoIntel,
+    };
+    await db.insert(t.agentVersions).values([
+      { agentId, version: 1, configJson: { ...config, system_prompt: SEED_EVAL_V1_PROMPT, skills: [] } },
+      { agentId, version: 2, configJson: { ...config, system_prompt: agent.systemPrompt, skills: skillIds } },
+    ]);
+    await db.update(t.agents).set({ version: 2 }).where(eq(t.agents.id, agentId));
+  }
+
+  const caseIds = new Map<string, string>();
+  if (plan.cases) {
+    for (const c of SEED_EVAL_CASES) {
+      const [row] = await db
+        .insert(t.evalCases)
+        .values({
+          workspaceId,
+          ownerKind: 'agent',
+          ownerId: agentId,
+          name: c.name,
+          inputDiff: c.diff,
+          inputMeta: c.meta,
+          expectedOutput: c.expected,
+          notes: null,
+        })
+        .returning({ id: t.evalCases.id });
+      caseIds.set(c.name, row!.id);
+    }
+    await db
+      .insert(t.evalDatasets)
+      .values({ workspaceId, ownerKind: 'agent', ownerId: agentId, version: SEED_EVAL_CASES.length })
+      .onConflictDoUpdate({
+        target: [t.evalDatasets.ownerKind, t.evalDatasets.ownerId],
+        set: { version: SEED_EVAL_CASES.length },
+      });
+  }
+
+  if (!plan.runs) {
+    console.log(`eval seed: runs skipped (agent has version rows or cases already); versions=${plan.versions} cases=${plan.cases}`);
+    return;
+  }
+  const skillRows = skillIds.length > 0 ? await db.select().from(t.skills).where(eq(t.skills.workspaceId, workspaceId)) : [];
+  const linkedSkills = skillIds.flatMap((id) => skillRows.filter((s) => s.id === id));
+  const hourMs = 3_600_000;
+  for (const [which, agentVersion, createdAgoH] of [['v1', 1, 2], ['v2', 2, 1]] as const) {
+    const run = scoreSeedRun(which);
+    const skills = which === 'v2' ? linkedSkills : [];
+    const createdAt = new Date(Date.now() - createdAgoH * hourMs);
+    const [row] = await db
+      .insert(t.evalSuiteRuns)
+      .values({
+        workspaceId,
+        ownerKind: 'agent',
+        ownerId: agentId,
+        scope: 'full',
+        status: run.status,
+        progressDone: SEED_EVAL_CASES.length,
+        progressTotal: SEED_EVAL_CASES.length,
+        datasetVersion: SEED_EVAL_CASES.length,
+        agentVersion,
+        skillVersions: skills.map((s) => ({ skill_id: s.id, version: s.version })),
+        provider: agent.provider,
+        model: agent.model,
+        strategy: agent.strategy,
+        snapshot: {
+          systemPrompt: which === 'v1' ? SEED_EVAL_V1_PROMPT : agent.systemPrompt,
+          strategy: agent.strategy,
+          skills: skills.map((s) => ({ id: s.id, version: s.version, name: s.name, description: s.description, body: s.body })),
+          cases: SEED_EVAL_CASES.map((c) => ({
+            id: caseIds.get(c.name) ?? '',
+            name: c.name,
+            inputDiff: c.diff,
+            inputMeta: c.meta,
+            expectedOutput: c.expected,
+          })),
+        },
+        recall: run.aggregate.recall,
+        precision: run.aggregate.precision,
+        citationAccuracy: run.aggregate.citationAccuracy,
+        invalidCitations: run.aggregate.invalidCitations,
+        passed: run.aggregate.passed,
+        scored: run.aggregate.scored,
+        costUsd: run.aggregate.costUsd,
+        durationMs: run.aggregate.durationMs,
+        createdAt,
+        startedAt: createdAt,
+        finishedAt: new Date(createdAt.getTime() + run.aggregate.durationMs),
+      })
+      .returning({ id: t.evalSuiteRuns.id });
+    await db
+      .insert(t.evalCaseResults)
+      .values(run.results.map((r) => ({ ...r, runId: row!.id, caseId: caseIds.get(r.caseName) ?? null })));
+  }
 }
 
 // CLI entrypoint

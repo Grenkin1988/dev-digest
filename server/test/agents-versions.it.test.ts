@@ -163,7 +163,7 @@ d('GET /agents/:id/versions', () => {
       systemPrompt: 'x',
     });
 
-    const service = new AgentsService({ repo: new AgentsRepository(db), llm: async () => { throw new Error('no llm'); } });
+    const service = new AgentsService({ repo: new AgentsRepository(db), llm: async () => { throw new Error('no llm'); }, deleteEvalData: async () => {} });
     const [{ id: defaultWs }] = await db
       .select({ id: t.workspaces.id })
       .from(t.workspaces)

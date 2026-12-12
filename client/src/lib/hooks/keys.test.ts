@@ -1,7 +1,7 @@
 /* The key VALUES are a contract between screens (one screen reads a key,
    another invalidates it). Pin them so a refactor cannot silently split a cache. */
 import { describe, it, expect } from "vitest";
-import { agentKeys, blastKeys, conventionKeys, intentKeys, projectContextKeys, pullKeys, repoKeys, reviewKeys, settingsKeys, skillKeys, smartDiffKeys } from "./keys";
+import { agentKeys, blastKeys, conventionKeys, evalKeys, intentKeys, projectContextKeys, pullKeys, repoKeys, reviewKeys, settingsKeys, skillKeys, smartDiffKeys } from "./keys";
 
 describe("project context keys", () => {
   it("keep the values the picker, tabs and page share", () => {
@@ -17,6 +17,22 @@ describe("project context keys", () => {
     expect(projectContextKeys.docs("r1", "x").slice(0, projectContextKeys.docsAll.length)).toEqual([
       ...projectContextKeys.docsAll,
     ]);
+  });
+});
+
+describe("eval keys", () => {
+  it("keep the values the Evals tab, the case modal and the delete cleanup share", () => {
+    expect(evalKeys.all).toEqual(["eval"]);
+    expect(evalKeys.cases("a1")).toEqual(["eval", "cases", "a1"]);
+    expect(evalKeys.runs("a1")).toEqual(["eval", "runs", "a1"]);
+    expect(evalKeys.run("r1")).toEqual(["eval", "run", "r1"]);
+    expect(evalKeys.draft("f1")).toEqual(["eval", "draft", "f1"]);
+  });
+
+  it("the prefix reaches every per-agent, per-run and per-finding key", () => {
+    for (const key of [evalKeys.cases("a1"), evalKeys.runs("a1"), evalKeys.run("r1"), evalKeys.draft("f1")]) {
+      expect(key.slice(0, evalKeys.all.length)).toEqual([...evalKeys.all]);
+    }
   });
 });
 

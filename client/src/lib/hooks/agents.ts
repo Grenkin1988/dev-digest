@@ -3,7 +3,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import { agentKeys } from "./keys";
+import { agentKeys, evalKeys } from "./keys";
 import type { Agent, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
 
 export function useAgents() {
@@ -77,6 +77,9 @@ export function useDeleteAgent() {
     onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: agentKeys.all });
       qc.removeQueries({ queryKey: agentKeys.detail(id) });
+      // The agent's eval cases and run history go with it (server deletes them too).
+      qc.removeQueries({ queryKey: evalKeys.cases(id) });
+      qc.removeQueries({ queryKey: evalKeys.runs(id) });
     },
   });
 }

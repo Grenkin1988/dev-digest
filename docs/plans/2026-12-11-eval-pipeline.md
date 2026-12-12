@@ -1,6 +1,6 @@
 # Development Plan: Eval Pipeline (L06), P0
 
-Status: approved
+Status: done (2026-12-12; all steps, including the step 20 manual real-model run for AC-40)
 Plan audit: ready for approval · 2026-12-11 · re-plans 1/2 (4 minor plan gaps found, all fixed)
 
 Suggested file: `docs/plans/2026-12-11-eval-pipeline.md`

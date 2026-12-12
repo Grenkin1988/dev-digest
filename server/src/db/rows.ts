@@ -18,3 +18,7 @@ export type RepoRow = typeof t.repos.$inferSelect;
 export type SkillRow = typeof t.skills.$inferSelect;
 export type SkillVersionRow = typeof t.skillVersions.$inferSelect;
 export type ConventionRow = typeof t.conventions.$inferSelect;
+export type EvalCaseRow = typeof t.evalCases.$inferSelect;
+export type EvalSuiteRunRow = typeof t.evalSuiteRuns.$inferSelect;
+export type EvalCaseResultRow = typeof t.evalCaseResults.$inferSelect;
+export type EvalRunSnapshot = EvalSuiteRunRow['snapshot'];

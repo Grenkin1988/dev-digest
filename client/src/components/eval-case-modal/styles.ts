@@ -1,0 +1,53 @@
+import type { CSSProperties } from "react";
+
+/** Co-located styles for EvalCaseModal. */
+export const s = {
+  body: { padding: "20px 24px" } satisfies CSSProperties,
+  center: { padding: 24 } satisfies CSSProperties,
+  footer: { display: "flex", justifyContent: "flex-end", gap: 10 } satisfies CSSProperties,
+  textarea: (mono: boolean): CSSProperties => ({
+    width: "100%",
+    resize: "vertical",
+    padding: "10px 12px",
+    borderRadius: 7,
+    border: "1px solid var(--border-strong)",
+    background: "var(--bg-elevated)",
+    color: "var(--text-primary)",
+    fontSize: mono ? 12.5 : 14,
+    lineHeight: 1.5,
+    outline: "none",
+    fontFamily: mono ? "var(--font-mono, ui-monospace, monospace)" : undefined,
+  }),
+  select: {
+    width: "100%",
+    padding: "10px 12px",
+    borderRadius: 7,
+    border: "1px solid var(--border-strong)",
+    background: "var(--bg-elevated)",
+    color: "var(--text-primary)",
+    fontSize: 14,
+  } satisfies CSSProperties,
+  notice: {
+    display: "flex",
+    alignItems: "flex-start",
+    gap: 8,
+    padding: "8px 12px",
+    marginBottom: 12,
+    borderRadius: 7,
+    border: "1px solid var(--warn, var(--border-strong))",
+    background: "var(--bg-surface)",
+    fontSize: 13,
+    color: "var(--text-primary)",
+  } satisfies CSSProperties,
+  error: { fontSize: 12.5, color: "var(--crit)", marginTop: 6 } satisfies CSSProperties,
+  formError: {
+    padding: "8px 12px",
+    borderRadius: 7,
+    border: "1px solid var(--crit)",
+    background: "var(--crit-bg)",
+    color: "var(--crit)",
+    fontSize: 13,
+  } satisfies CSSProperties,
+  hint: { fontSize: 12, color: "var(--text-muted)", marginTop: 6 } satisfies CSSProperties,
+  tabs: { marginBottom: 12 } satisfies CSSProperties,
+} as const;

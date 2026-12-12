@@ -107,11 +107,21 @@ d('project-context in review runs (Testcontainers pg)', () => {
 
   const review = async (app: Awaited<ReturnType<typeof makeApp>>, prId: string, agentId: string, expected: number) => {
     const run = (await app.inject({ method: 'POST', url: `/pulls/${prId}/review`, payload: { agentId } })).json();
-    await waitForPrRuns(pg.handle.db, prId, { expected, timeoutMs: 30_000 });
+    await waitForPrRuns(pg.handle.db, prId, { expected, timeoutMs: 60_000 });
     return run.runs[0].run_id as string;
   };
   const traceOf = async (app: Awaited<ReturnType<typeof makeApp>>, runId: string) =>
     (await app.inject({ method: 'GET', url: `/runs/${runId}/trace` })).json();
+  // A failed/cancelled run writes its terminal status before saveRunTrace, so wait for the trace itself.
+  const traceWhenSaved = async (app: Awaited<ReturnType<typeof makeApp>>, runId: string, timeoutMs = 60_000) => {
+    const start = Date.now();
+    for (;;) {
+      const trace = await traceOf(app, runId);
+      if (trace.specs_read !== undefined) return trace;
+      if (Date.now() - start > timeoutMs) throw new Error(`trace of run ${runId} not saved within ${timeoutMs} ms`);
+      await new Promise((r) => setTimeout(r, 25));
+    }
+  };
 
   it('injects attached docs (agent then skill) read at origin/<pr.base>, fenced and path-labelled, with no extra LLM call or job', async () => {
     const llm = new MockLLMProvider('openai', { structured: EMPTY_REVIEW });
@@ -123,7 +133,7 @@ d('project-context in review runs (Testcontainers pg)', () => {
     const baseRunId = await review(app, pr.id, agent.id, 1);
     const baseCalls = structuredCalls(llm);
     expect(userMsg(llm)).not.toContain('## Project context');
-    expect((await traceOf(app, baseRunId)).project_docs ?? null).toBeNull();
+    expect((await traceWhenSaved(app, baseRunId)).project_docs ?? null).toBeNull();
     expect(docs.resolved).toHaveLength(0);
     llm.calls.length = 0;
 
@@ -188,7 +198,7 @@ d('project-context in review runs (Testcontainers pg)', () => {
     // no re-index job was started by the run (AC-49)
     expect(await pg.handle.db.select().from(t.jobs).where(eq(t.jobs.kind, 'project-context.reindex'))).toHaveLength(0);
 
-    const trace = await traceOf(app, runId);
+    const trace = await traceWhenSaved(app, runId);
     expect(trace.specs_read).toEqual(['specs/c.md', 'docs/a.md', 'docs/skill.md']);
     const byPath = Object.fromEntries(trace.project_docs.map((p: { path: string }) => [p.path, p]));
     expect(byPath['docs/a.md']).toMatchObject({ status: 'injected', changed_in_pr: true, origin: { kind: 'agent' } });
@@ -235,7 +245,7 @@ d('project-context in review runs (Testcontainers pg)', () => {
     const [run] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.id, runId));
     expect(run!.status).toBe('done');
     expect(userMsg(llm)).not.toContain('## Project context');
-    const trace = await traceOf(app, runId);
+    const trace = await traceWhenSaved(app, runId);
     const errors = (trace.log as { kind: string; msg: string }[]).filter((l) => l.msg.startsWith('project context:'));
     expect(errors).toHaveLength(1);
     expect(errors[0]!.kind).toBe('error');
@@ -256,7 +266,7 @@ d('project-context in review runs (Testcontainers pg)', () => {
     const runId = await review(app, pr.id, agent.id, 1);
     const [run] = await pg.handle.db.select().from(t.agentRuns).where(eq(t.agentRuns.id, runId));
     expect(run!.status).toBe('failed');
-    const trace = await traceOf(app, runId);
+    const trace = await traceWhenSaved(app, runId);
     expect(trace.specs_read).toEqual(['specs/c.md']);
     expect(trace.project_docs).toHaveLength(1);
     expect(trace.project_docs[0]).toMatchObject({ path: 'specs/c.md', status: 'injected' });

@@ -78,6 +78,19 @@ export const skillKeys = {
   versions: (id: Id) => ["skill-versions", id] as const,
 };
 
+export const evalKeys = {
+  /** Prefix of every eval cache (cases, runs, run details, drafts). */
+  all: ["eval"] as const,
+  /** An agent's cases with their last result (Evals tab). */
+  cases: (agentId: Id) => ["eval", "cases", agentId] as const,
+  /** An agent's run history (Evals tab; polled while a run is active). */
+  runs: (agentId: Id) => ["eval", "runs", agentId] as const,
+  /** One run with its case results. */
+  run: (runId: Id) => ["eval", "run", runId] as const,
+  /** Draft case built from a finding (case modal). */
+  draft: (findingId: Id) => ["eval", "draft", findingId] as const,
+};
+
 export const conventionKeys = {
   /** Saved convention candidates of one repo (Conventions page). */
   list: (repoId: Id) => ["conventions", repoId] as const,

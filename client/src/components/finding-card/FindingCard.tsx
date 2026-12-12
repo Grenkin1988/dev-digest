@@ -20,6 +20,7 @@ import {
 import type { FindingRecord, FindingActionKind } from "@devdigest/shared";
 import { SEV_COLOR, SEV_COLOR_FALLBACK } from "./constants";
 import { lineLabel } from "./helpers";
+import { useEvalCaseAction } from "./eval-case-action";
 import { githubBlobUrl } from "@/lib/github-urls";
 import { s } from "./styles";
 
@@ -41,6 +42,7 @@ export function FindingCard({
   headSha?: string | null;
 }) {
   const t = useTranslations("prReview");
+  const openEvalCase = useEvalCaseAction();
   const [expanded, setExpanded] = React.useState(defaultExpanded ?? false);
   const sevColor = SEV_COLOR[f.severity] ?? SEV_COLOR_FALLBACK;
   const fileHref =
@@ -109,6 +111,20 @@ export function FindingCard({
             >
               {t("finding.dismiss")}
             </Button>
+            {openEvalCase && (
+              // A disabled button fires no hover events, so the tooltip sits on the wrapper.
+              <span title={muted ? undefined : t("finding.turnIntoEvalCaseDisabled")}>
+                <Button
+                  kind="ghost"
+                  size="sm"
+                  icon="FlaskConical"
+                  disabled={!muted}
+                  onClick={() => openEvalCase(f)}
+                >
+                  {t("finding.turnIntoEvalCase")}
+                </Button>
+              </span>
+            )}
           </div>
         </div>
       )}
