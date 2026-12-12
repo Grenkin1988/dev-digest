@@ -49,6 +49,23 @@ export default [
           ],
         },
       ],
+      // The @devdigest/shared barrel re-exports `./contracts/*.js` specifiers that Next/webpack
+      // cannot map to `.ts`: a runtime VALUE import from it breaks `next dev`/`next build` while
+      // tsc, vitest and lint pass (client/INSIGHTS.md 2026-12-12). Types from the barrel are fine;
+      // import values (Zod schemas, constants) from the contract file itself.
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "@devdigest/shared",
+              allowTypeImports: true,
+              message:
+                "Value imports from the @devdigest/shared barrel break the Next build. Use `import type` here, and import values from @devdigest/shared/contracts/<name>.",
+            },
+          ],
+        },
+      ],
       "react-hooks/exhaustive-deps": "warn",
       "@typescript-eslint/no-explicit-any": "warn",
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],

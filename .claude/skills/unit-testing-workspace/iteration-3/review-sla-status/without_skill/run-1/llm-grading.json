@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": false,
+      "evidence": "Most assertions have no preceding comment, e.g. L37-38 expect(report.state)/hoursOpen, L44-46, L61, L92-93, L99-100, L106 have none; only a few inline notes (L62, L75, L81)",
+      "grader": "llm"
+    },
+    {
+      "text": "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+      "passed": true,
+      "evidence": "reportId: L99 toMatch UUID regex, L100 not.toBe(b.reportId) - never a literal; L93 checkedAt toBe(NOW.toISOString()) with vi.setSystemTime(NOW); dueAt L51-52 derived from fixed openedAt, not real time",
+      "grader": "llm"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "eval_name": "review-sla-status",
+  "prompt": "I added review-sla.ts to the server \u2014 computeSlaStatus tells us whether a PR is still inside its review SLA. Write vitest unit tests for it in review-sla.test.ts next to the source, and make sure they pass.\n\nInput files: review-sla.ts",
+  "assertions": [
+    "review-sla.test.ts exists next to the source.",
+    "The tests freeze time with vi.useFakeTimers and vi.setSystemTime.",
+    "An afterEach restores real timers.",
+    "No snapshot matchers are used.",
+    "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+    "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+    "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+    "The vitest run reports all tests passed (Tests N passed (N))."
+  ]
+}

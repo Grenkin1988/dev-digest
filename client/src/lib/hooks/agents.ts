@@ -3,7 +3,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import { agentKeys } from "./keys";
+import { agentKeys, evalKeys } from "./keys";
 import type { Agent, ModelInfo, Provider, ReviewStrategy } from "@devdigest/shared";
 
 export function useAgents() {
@@ -77,6 +77,52 @@ export function useDeleteAgent() {
     onSuccess: (_d, id) => {
       qc.invalidateQueries({ queryKey: agentKeys.all });
       qc.removeQueries({ queryKey: agentKeys.detail(id) });
+      // The agent's eval cases and run history go with it (server deletes them too).
+      const owner = { kind: "agent", id } as const;
+      qc.removeQueries({ queryKey: evalKeys.cases(owner) });
+      qc.removeQueries({ queryKey: evalKeys.runs(owner) });
+      qc.removeQueries({ queryKey: evalKeys.dashboardAll(id) });
+      qc.removeQueries({ queryKey: agentKeys.versions(id) });
+      qc.invalidateQueries({ queryKey: evalKeys.overview });
+    },
+  });
+}
+
+/** The part of an agent version the UI needs: which versions have a stored snapshot (AC-65). */
+export interface AgentVersionSummary {
+  agent_id: string;
+  version: number;
+  created_at: string;
+}
+
+/** GET /agents/:id/versions — config snapshots, newest first. */
+export function useAgentVersions(agentId: string | null | undefined) {
+  return useQuery({
+    queryKey: agentKeys.versions(agentId),
+    queryFn: () => api.get<AgentVersionSummary[]>(`/agents/${agentId}/versions`),
+    enabled: !!agentId,
+  });
+}
+
+export interface PromoteAgentVersionInput {
+  agentId: string;
+  version: number;
+}
+
+/**
+ * POST /agents/:id/versions/:version/promote — copies that snapshot's config onto the agent as a
+ * new version (name, description and skill links stay). Refreshes the agent, its versions and its runs.
+ */
+export function usePromoteAgentVersion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ agentId, version }: PromoteAgentVersionInput) =>
+      api.post<Agent>(`/agents/${agentId}/versions/${version}/promote`),
+    onSuccess: (agent, { agentId }) => {
+      qc.setQueryData(agentKeys.detail(agentId), agent);
+      qc.invalidateQueries({ queryKey: agentKeys.all });
+      qc.invalidateQueries({ queryKey: agentKeys.versions(agentId) });
+      qc.invalidateQueries({ queryKey: evalKeys.runs({ kind: "agent", id: agentId }) });
     },
   });
 }

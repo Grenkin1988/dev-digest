@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 /home/user/dev-digest/server
+
+ ✓ test/_eval/i3-config-without-r3/review-config.test.ts (20 tests) 99ms
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  22:42:51
+   Duration  888ms (transform 142ms, setup 0ms, collect 103ms, tests 99ms, environment 0ms, prepare 254ms)
+

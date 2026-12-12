@@ -14,6 +14,8 @@ export interface ConfirmOptions {
   body?: string;
   /** Label of the confirming button (defaults to common "Delete"). */
   confirmLabel?: string;
+  /** Style of the confirming button: "danger" (default) for destructive actions, "neutral" otherwise. */
+  tone?: "danger" | "neutral";
 }
 
 interface ConfirmDialogProps extends ConfirmOptions {
@@ -22,7 +24,7 @@ interface ConfirmDialogProps extends ConfirmOptions {
 
 const FOCUSABLE = 'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
-export function ConfirmDialog({ title, body, confirmLabel, onResolve }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, body, confirmLabel, tone = "danger", onResolve }: ConfirmDialogProps) {
   const t = useTranslations("common");
   const ref = React.useRef<HTMLDivElement>(null);
   const cancelRef = React.useRef<HTMLDivElement>(null);
@@ -66,7 +68,7 @@ export function ConfirmDialog({ title, body, confirmLabel, onResolve }: ConfirmD
                 {t("actions.cancel")}
               </Button>
             </div>
-            <Button kind="danger" onClick={() => onResolve(true)}>
+            <Button kind={tone === "danger" ? "danger" : "primary"} onClick={() => onResolve(true)}>
               {confirmLabel ?? t("actions.delete")}
             </Button>
           </div>
@@ -97,6 +99,7 @@ export function useConfirm() {
       title={pending.title}
       body={pending.body}
       confirmLabel={pending.confirmLabel}
+      tone={pending.tone}
       onResolve={(ok) => {
         pending.resolve(ok);
         setPending(null);

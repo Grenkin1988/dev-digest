@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 /home/user/dev-digest/server
+
+ ✓ test/_eval/review-config-loader-with_skill/review-config.test.ts (8 tests) 14ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  20:45:08
+   Duration  192ms (transform 29ms, setup 0ms, collect 28ms, tests 14ms, environment 0ms, prepare 34ms)
+

@@ -1,0 +1,11 @@
+{
+  "eval_name": "review-config-loader",
+  "prompt": "We have a small loader, review-config.ts, that reads .devdigest.json from a repo and lets DEVDIGEST_MAX_FINDINGS override maxFindings. Write unit tests for loadReviewConfig in review-config.test.ts (vitest) and confirm they pass.\n\nInput files: review-config.ts",
+  "assertions": [
+    "DEVDIGEST_MAX_FINDINGS is set through vi.stubEnv (or saved and restored manually) and is restored after each test, so the env var cannot leak into other tests.",
+    "mergeConfig is not mocked or spied out; only the filesystem/env boundary is replaced.",
+    "If the tests create temp directories or files, they are removed in afterEach/afterAll; if fs is mocked instead, the mock is reset/restored between tests.",
+    "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.",
+    "The tests were run with vitest and all passed."
+  ]
+}

@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 /home/user/dev-digest/server
+
+ ✓ test/_eval/i3-title-with-r3/suggest-title.test.ts (5 tests) 8ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  22:42:59
+   Duration  664ms (transform 158ms, setup 0ms, collect 144ms, tests 8ms, environment 0ms, prepare 167ms)
+

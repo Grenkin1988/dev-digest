@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 /home/user/dev-digest/server
+
+ ✓ test/_eval/review-sla-status-without_skill/review-sla.test.ts (20 tests) 8ms
+
+ Test Files  1 passed (1)
+      Tests  20 passed (20)
+   Start at  20:45:06
+   Duration  208ms (transform 36ms, setup 0ms, collect 33ms, tests 8ms, environment 0ms, prepare 36ms)
+

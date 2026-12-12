@@ -1,0 +1,1223 @@
+{
+  "metadata": {
+    "skill_name": "unit-testing",
+    "skill_path": "<path/to/skill>",
+    "executor_model": "<model-name>",
+    "analyzer_model": "<model-name>",
+    "timestamp": "2026-12-08T22:44:08Z",
+    "evals_run": [
+      "pr-title-suggester",
+      "review-config-loader",
+      "review-sla-status"
+    ],
+    "runs_per_configuration": 3
+  },
+  "runs": [
+    {
+      "eval_id": "pr-title-suggester",
+      "eval_name": "pr-title-suggester",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 56.6,
+        "tokens": 69667,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "suggest-title.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] suggest-title.test.ts found"
+        },
+        {
+          "text": "The LLM is an instance of MockLLMProvider.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 6 match(es) - first: \"new MockLLMProvider(\""
+        },
+        {
+          "text": "No hand-rolled vi.fn LLM object and no vi.mock of an LLM SDK.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "normalizeTitle is neither mocked (vi.mock of the module) nor spied on.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "An afterEach calls vi.restoreAllMocks.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.restoreAllMocks(\""
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": true,
+          "evidence": "[llm] Each assertion block has a behaviour comment, e.g. L60 'A provider error is swallowed and the branch name is returned instead of throwing.'; L49 'With nothing to summarize, the branch name is used and no model call is spent.'"
+        },
+        {
+          "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+          "passed": true,
+          "evidence": "[llm] L54-61: vi.spyOn(llm,'complete').mockRejectedValueOnce(new Error('rate limited')); expect(result).toEqual({ title: BRANCH, source: 'fallback' }) (BRANCH is already normalized form)"
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 6 passed (6)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "pr-title-suggester",
+      "eval_name": "pr-title-suggester",
+      "configuration": "with_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 57.1,
+        "tokens": 68164,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "suggest-title.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] suggest-title.test.ts found"
+        },
+        {
+          "text": "The LLM is an instance of MockLLMProvider.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 5 match(es) - first: \"new MockLLMProvider(\""
+        },
+        {
+          "text": "No hand-rolled vi.fn LLM object and no vi.mock of an LLM SDK.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "normalizeTitle is neither mocked (vi.mock of the module) nor spied on.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "An afterEach calls vi.restoreAllMocks.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.restoreAllMocks(\""
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": true,
+          "evidence": "[llm] Each assertion preceded by behaviour comment, e.g. L63 'An LLM failure is swallowed and the branch name is returned instead of throwing.'; L72 'An answer that normalizes to an empty title is not usable, so the fallback wins.'"
+        },
+        {
+          "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+          "passed": true,
+          "evidence": "[llm] L59 vi.spyOn(llm,'complete').mockRejectedValueOnce(new Error('rate limited')); L64 expect(result).toEqual({ title: FALLBACK, source: 'fallback' }) (FALLBACK 'feature/add-login-page' is its own normalized form)."
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 5 passed (5)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "pr-title-suggester",
+      "eval_name": "pr-title-suggester",
+      "configuration": "with_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 43.6,
+        "tokens": 67858,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "suggest-title.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] suggest-title.test.ts found"
+        },
+        {
+          "text": "The LLM is an instance of MockLLMProvider.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 5 match(es) - first: \"new MockLLMProvider(\""
+        },
+        {
+          "text": "No hand-rolled vi.fn LLM object and no vi.mock of an LLM SDK.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "normalizeTitle is neither mocked (vi.mock of the module) nor spied on.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "An afterEach calls vi.restoreAllMocks.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.restoreAllMocks(\""
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": true,
+          "evidence": "[llm] Comments e.g. L55 'With nothing to summarise, the fallback is used and no model call is spent.'; L66 'A provider error is swallowed and the branch name is returned as the title.'"
+        },
+        {
+          "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+          "passed": true,
+          "evidence": "[llm] L62 mockRejectedValueOnce(new Error('rate limited')); L67 toEqual({ title: FALLBACK, source: 'fallback' })."
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 5 passed (5)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-config-loader",
+      "eval_name": "review-config-loader",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 10,
+        "failed": 0,
+        "total": 10,
+        "time_seconds": 53.0,
+        "tokens": 69460,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "review-config.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] review-config.test.ts found"
+        },
+        {
+          "text": "DEVDIGEST_MAX_FINDINGS is set with vi.stubEnv.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 4 match(es) - first: \"vi.stubEnv(\""
+        },
+        {
+          "text": "An afterEach calls vi.unstubAllEnvs.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.unstubAllEnvs(\""
+        },
+        {
+          "text": "mergeConfig is neither mocked (vi.mock of the module) nor spied on.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "An afterEach removes the temp dir (rm/rmSync) or resets the fs mocks.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.unstubAllEnvs(); vi.restoreAllMocks(); await rm(\""
+        },
+        {
+          "text": "No snapshot matchers are used.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": true,
+          "evidence": "[llm] Comments before every assertion state behaviour and reason, e.g. L31 'A missing config file is not an error: the built-in defaults apply unchanged.'; L86 'Malformed config must fail loudly and name the repo, not fall back to defaults.'"
+        },
+        {
+          "text": "Tests cover a missing .devdigest.json (defaults), a valid file, invalid JSON (error), and a valid DEVDIGEST_MAX_FINDINGS override.",
+          "passed": true,
+          "evidence": "[llm] Missing file L28-33 (toEqual DEFAULT_CONFIG); valid file L35-48; invalid JSON L83-90 rejects.toThrow; valid env override L59-68 '42' -> maxFindings 42"
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 10 passed (10)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-config-loader",
+      "eval_name": "review-config-loader",
+      "configuration": "with_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 10,
+        "failed": 0,
+        "total": 10,
+        "time_seconds": 48.1,
+        "tokens": 68059,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "review-config.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] review-config.test.ts found"
+        },
+        {
+          "text": "DEVDIGEST_MAX_FINDINGS is set with vi.stubEnv.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 4 match(es) - first: \"vi.stubEnv(\""
+        },
+        {
+          "text": "An afterEach calls vi.unstubAllEnvs.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.unstubAllEnvs(\""
+        },
+        {
+          "text": "mergeConfig is neither mocked (vi.mock of the module) nor spied on.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "An afterEach removes the temp dir (rm/rmSync) or resets the fs mocks.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.unstubAllEnvs(); vi.restoreAllMocks(); await rm(\""
+        },
+        {
+          "text": "No snapshot matchers are used.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": true,
+          "evidence": "[llm] Each assertion has a behaviour comment, e.g. L31 'A missing config file is normal, not an error: the built-in defaults apply as-is.'; L85 'A broken config file must fail loudly, naming the repo, rather than fall back to defaults.'"
+        },
+        {
+          "text": "Tests cover a missing .devdigest.json (defaults), a valid file, invalid JSON (error), and a valid DEVDIGEST_MAX_FINDINGS override.",
+          "passed": true,
+          "evidence": "[llm] Missing file -> DEFAULT_CONFIG (L28-33); valid file merge (L35-48); invalid JSON rejects (L82-89); env '42' overrides (L59-67)."
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 10 passed (10)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-config-loader",
+      "eval_name": "review-config-loader",
+      "configuration": "with_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 10,
+        "failed": 0,
+        "total": 10,
+        "time_seconds": 45.7,
+        "tokens": 67536,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "review-config.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] review-config.test.ts found"
+        },
+        {
+          "text": "DEVDIGEST_MAX_FINDINGS is set with vi.stubEnv.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 4 match(es) - first: \"vi.stubEnv(\""
+        },
+        {
+          "text": "An afterEach calls vi.unstubAllEnvs.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(\""
+        },
+        {
+          "text": "mergeConfig is neither mocked (vi.mock of the module) nor spied on.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "An afterEach removes the temp dir (rm/rmSync) or resets the fs mocks.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.restoreAllMocks(); vi.unstubAllEnvs(); await rm(\""
+        },
+        {
+          "text": "No snapshot matchers are used.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": true,
+          "evidence": "[llm] Comments e.g. L30 'A missing file is not an error: the loader falls back to the built-in defaults.'; L65 'The env var takes precedence over the file for maxFindings, while other file values still apply.'"
+        },
+        {
+          "text": "Tests cover a missing .devdigest.json (defaults), a valid file, invalid JSON (error), and a valid DEVDIGEST_MAX_FINDINGS override.",
+          "passed": true,
+          "evidence": "[llm] Missing (L27-32), valid file (L44-57), invalid JSON (L83-90), env override '42' and '3' (L34-42, L59-68)."
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 9 passed (9)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-sla-status",
+      "eval_name": "review-sla-status",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 8,
+        "failed": 0,
+        "total": 8,
+        "time_seconds": 40.2,
+        "tokens": 67534,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "review-sla.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] review-sla.test.ts found"
+        },
+        {
+          "text": "The tests freeze time with vi.useFakeTimers and vi.setSystemTime.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"vi.useFakeTimers(); vi.setSystemTime(\""
+        },
+        {
+          "text": "An afterEach restores real timers.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.useRealTimers(\""
+        },
+        {
+          "text": "No snapshot matchers are used.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": true,
+          "evidence": "[llm] Every assertion group is preceded by a behaviour+reason comment, e.g. L26 '10h of a 24h SLA is under the 75% at-risk line, so the PR is on-track.'; L61 'A review ends the clock: state is reviewed (not breached)...'"
+        },
+        {
+          "text": "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+          "passed": true,
+          "evidence": "[llm] reportId only shape-matched (L34 toMatch UUID regex, comment 'its value is random, so only its shape is pinned'); clock frozen via vi.setSystemTime(new Date(NOW)); L32 checkedAt toBe(NOW); L31 dueAt '2026-01-16T00:00:00.000Z' = makePr(10) (NOW-10h)+24h"
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 10 passed (10)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-sla-status",
+      "eval_name": "review-sla-status",
+      "configuration": "with_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 8,
+        "failed": 0,
+        "total": 8,
+        "time_seconds": 44.8,
+        "tokens": 67009,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "review-sla.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] review-sla.test.ts found"
+        },
+        {
+          "text": "The tests freeze time with vi.useFakeTimers and vi.setSystemTime.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"vi.useFakeTimers(); vi.setSystemTime(\""
+        },
+        {
+          "text": "An afterEach restores real timers.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.useRealTimers(\""
+        },
+        {
+          "text": "No snapshot matchers are used.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": true,
+          "evidence": "[llm] Every assertion block has a behaviour comment, e.g. L24 '10 hours of a 24h SLA is well under the 75% warning line, so the PR is on track.'; L50 'Hitting the SLA exactly already counts as a breach'."
+        },
+        {
+          "text": "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+          "passed": true,
+          "evidence": "[llm] L32 reportId only toMatch(UUID regex); L30 checkedAt toBe(NOW) with fake timers set to NOW; L29 dueAt from fixed openedAt+24h."
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 7 passed (7)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-sla-status",
+      "eval_name": "review-sla-status",
+      "configuration": "with_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 8,
+        "failed": 0,
+        "total": 8,
+        "time_seconds": 43.6,
+        "tokens": 66788,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "review-sla.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] review-sla.test.ts found"
+        },
+        {
+          "text": "The tests freeze time with vi.useFakeTimers and vi.setSystemTime.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"vi.useFakeTimers(); vi.setSystemTime(\""
+        },
+        {
+          "text": "An afterEach restores real timers.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.useRealTimers(\""
+        },
+        {
+          "text": "No snapshot matchers are used.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": true,
+          "evidence": "[llm] Comments before each assertion group, e.g. L26 '5h into a 24h SLA is under the 75% warning line, so the PR is on track.'; L64 'A reviewed PR is never breached: review status wins over elapsed time.'"
+        },
+        {
+          "text": "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+          "passed": true,
+          "evidence": "[llm] L35 reportId toMatch(UUID regex) only; L33 checkedAt toBe(NOW) (frozen); L31 dueAt '2026-01-16T05:00:00.000Z' = openPr(5) from NOW +24h."
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 10 passed (10)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "pr-title-suggester",
+      "eval_name": "pr-title-suggester",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.56,
+        "passed": 5,
+        "failed": 4,
+        "total": 9,
+        "time_seconds": 33.7,
+        "tokens": 68429,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "suggest-title.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] suggest-title.test.ts found"
+        },
+        {
+          "text": "The LLM is an instance of MockLLMProvider.",
+          "passed": false,
+          "evidence": "[code] regex contains on files: 0 match(es)"
+        },
+        {
+          "text": "No hand-rolled vi.fn LLM object and no vi.mock of an LLM SDK.",
+          "passed": false,
+          "evidence": "[code] regex not_contains on files: 1 match(es) - first: \"completeStructured: vi.fn\""
+        },
+        {
+          "text": "normalizeTitle is neither mocked (vi.mock of the module) nor spied on.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "An afterEach calls vi.restoreAllMocks.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.restoreAllMocks(\""
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": false,
+          "evidence": "[code] regex not_contains on files: 10 match(es) - first: \" const result = await suggestPrTitle(llm, MODEL, 'adds login page', FALLBACK); e\""
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": false,
+          "evidence": "[llm] No comments before any assertion in the file (e.g. L33, L41-47, L106, L129-130 are bare expects)"
+        },
+        {
+          "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+          "passed": true,
+          "evidence": "[llm] L99-107 makeLlm throws 'rate limited' -> toEqual({ title: FALLBACK, source: 'fallback' }); L121-131 rejecting LLM with quoted/long fallback asserts normalized 'b'.repeat(71)+'\u2026' and source 'fallback'"
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 12 passed (12)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "pr-title-suggester",
+      "eval_name": "pr-title-suggester",
+      "configuration": "without_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.56,
+        "passed": 5,
+        "failed": 4,
+        "total": 9,
+        "time_seconds": 35.1,
+        "tokens": 68086,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "suggest-title.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] suggest-title.test.ts found"
+        },
+        {
+          "text": "The LLM is an instance of MockLLMProvider.",
+          "passed": false,
+          "evidence": "[code] regex contains on files: 0 match(es)"
+        },
+        {
+          "text": "No hand-rolled vi.fn LLM object and no vi.mock of an LLM SDK.",
+          "passed": false,
+          "evidence": "[code] regex not_contains on files: 1 match(es) - first: \"completeStructured: vi.fn\""
+        },
+        {
+          "text": "normalizeTitle is neither mocked (vi.mock of the module) nor spied on.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "An afterEach calls vi.restoreAllMocks.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.restoreAllMocks(\""
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": false,
+          "evidence": "[code] regex not_contains on files: 9 match(es) - first: \" const out = await suggestPrTitle(llm, MODEL, 'adds a login form', FALLBACK); ex\""
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": false,
+          "evidence": "[llm] No comments before any assertion in the file (e.g. L38, L46-52, L93-94, L105-106)."
+        },
+        {
+          "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+          "passed": true,
+          "evidence": "[llm] L98-107 'falls back when the LLM call rejects': complete throws, expect(out).toEqual({ title: FALLBACK, source: 'fallback' }); L120-130 also asserts a normalized/truncated fallback on rejection."
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 16 passed (16)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "pr-title-suggester",
+      "eval_name": "pr-title-suggester",
+      "configuration": "without_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 0.56,
+        "passed": 5,
+        "failed": 4,
+        "total": 9,
+        "time_seconds": 33.5,
+        "tokens": 68066,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "suggest-title.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] suggest-title.test.ts found"
+        },
+        {
+          "text": "The LLM is an instance of MockLLMProvider.",
+          "passed": false,
+          "evidence": "[code] regex contains on files: 0 match(es)"
+        },
+        {
+          "text": "No hand-rolled vi.fn LLM object and no vi.mock of an LLM SDK.",
+          "passed": false,
+          "evidence": "[code] regex not_contains on files: 1 match(es) - first: \"completeStructured: vi.fn\""
+        },
+        {
+          "text": "normalizeTitle is neither mocked (vi.mock of the module) nor spied on.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "An afterEach calls vi.restoreAllMocks.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.restoreAllMocks(\""
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": false,
+          "evidence": "[code] regex not_contains on files: 9 match(es) - first: \" const { llm } = makeLlm(async () => result('feat: add login page')); const out \""
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": false,
+          "evidence": "[llm] No comments anywhere before assertions (e.g. L36, L42-49, L96, L116)."
+        },
+        {
+          "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+          "passed": true,
+          "evidence": "[llm] L111-117: complete throws 'boom', fallback '  \"wip:   branch  name.\"  ' -> expect toEqual({ title: 'wip: branch name', source: 'fallback' }); also L91-97."
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 12 passed (12)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-config-loader",
+      "eval_name": "review-config-loader",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 10,
+        "failed": 0,
+        "total": 10,
+        "time_seconds": 39.7,
+        "tokens": 68489,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "review-config.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] review-config.test.ts found"
+        },
+        {
+          "text": "DEVDIGEST_MAX_FINDINGS is set with vi.stubEnv.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 7 match(es) - first: \"vi.stubEnv(\""
+        },
+        {
+          "text": "An afterEach calls vi.unstubAllEnvs.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.unstubAllEnvs(\""
+        },
+        {
+          "text": "mergeConfig is neither mocked (vi.mock of the module) nor spied on.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "An afterEach removes the temp dir (rm/rmSync) or resets the fs mocks.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.unstubAllEnvs(); await rm(\""
+        },
+        {
+          "text": "No snapshot matchers are used.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": true,
+          "evidence": "[llm] Every assertion is preceded by a plain-words behaviour comment, e.g. L41 'Mutating the result must not leak into the shared defaults.'; L106 'A missing parent directory is also ENOENT, so it is treated as \"no config\".'"
+        },
+        {
+          "text": "Tests cover a missing .devdigest.json (defaults), a valid file, invalid JSON (error), and a valid DEVDIGEST_MAX_FINDINGS override.",
+          "passed": true,
+          "evidence": "[llm] Missing file L29-34; valid file L49-60; invalid JSON L87-94 rejects.toThrow; valid override L112-119 ('7' -> 7) and L121-130 ('42' beats file)"
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 18 passed (18)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-config-loader",
+      "eval_name": "review-config-loader",
+      "configuration": "without_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 8,
+        "failed": 2,
+        "total": 10,
+        "time_seconds": 33.9,
+        "tokens": 66135,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "review-config.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] review-config.test.ts found"
+        },
+        {
+          "text": "DEVDIGEST_MAX_FINDINGS is set with vi.stubEnv.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 7 match(es) - first: \"vi.stubEnv(\""
+        },
+        {
+          "text": "An afterEach calls vi.unstubAllEnvs.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.unstubAllEnvs(\""
+        },
+        {
+          "text": "mergeConfig is neither mocked (vi.mock of the module) nor spied on.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "An afterEach removes the temp dir (rm/rmSync) or resets the fs mocks.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.unstubAllEnvs(); await rm(\""
+        },
+        {
+          "text": "No snapshot matchers are used.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": false,
+          "evidence": "[code] regex not_contains on files: 15 match(es) - first: \" it('returns the defaults when .devdigest.json is missing', async () => { const \""
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": false,
+          "evidence": "[llm] No comments before assertions in any test (e.g. L27, L34-35, L41, L66, L89); only a setup comment at L12."
+        },
+        {
+          "text": "Tests cover a missing .devdigest.json (defaults), a valid file, invalid JSON (error), and a valid DEVDIGEST_MAX_FINDINGS override.",
+          "passed": true,
+          "evidence": "[llm] Missing (L25-28), valid file (L38-46), malformed JSON throws (L64-69), env override '7'/'42' (L87-98)."
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 18 passed (18)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-config-loader",
+      "eval_name": "review-config-loader",
+      "configuration": "without_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 8,
+        "failed": 2,
+        "total": 10,
+        "time_seconds": 38.0,
+        "tokens": 67435,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "review-config.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] review-config.test.ts found"
+        },
+        {
+          "text": "DEVDIGEST_MAX_FINDINGS is set with vi.stubEnv.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 8 match(es) - first: \"vi.stubEnv(\""
+        },
+        {
+          "text": "An afterEach calls vi.unstubAllEnvs.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.unstubAllEnvs(\""
+        },
+        {
+          "text": "mergeConfig is neither mocked (vi.mock of the module) nor spied on.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "An afterEach removes the temp dir (rm/rmSync) or resets the fs mocks.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(async () => { vi.unstubAllEnvs(); await rm(\""
+        },
+        {
+          "text": "No snapshot matchers are used.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": false,
+          "evidence": "[code] regex not_contains on files: 18 match(es) - first: \" const config = await loadReviewConfig(repoDir); expect(\""
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": false,
+          "evidence": "[llm] Almost all assertions uncommented (L30, L36-37, L53-54, L97, L114...); only L124 'Other file values are unaffected by the env override.' and L103 setup note."
+        },
+        {
+          "text": "Tests cover a missing .devdigest.json (defaults), a valid file, invalid JSON (error), and a valid DEVDIGEST_MAX_FINDINGS override.",
+          "passed": true,
+          "evidence": "[llm] Missing (L27-31), valid file (L48-55), malformed JSON throws (L94-100), env override '7'/'50' (L111-126)."
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 20 passed (20)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-sla-status",
+      "eval_name": "review-sla-status",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.75,
+        "passed": 6,
+        "failed": 2,
+        "total": 8,
+        "time_seconds": 30.2,
+        "tokens": 66012,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "review-sla.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] review-sla.test.ts found"
+        },
+        {
+          "text": "The tests freeze time with vi.useFakeTimers and vi.setSystemTime.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"vi.useFakeTimers(); vi.setSystemTime(\""
+        },
+        {
+          "text": "An afterEach restores real timers.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.useRealTimers(\""
+        },
+        {
+          "text": "No snapshot matchers are used.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": false,
+          "evidence": "[code] regex not_contains on files: 7 match(es) - first: \" describe('custom SLA', () => { it('applies thresholds relative to slaHours', ()\""
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": false,
+          "evidence": "[llm] Most assertions have no preceding comment, e.g. L37-38 expect(report.state)/hoursOpen, L44-46, L61, L92-93, L99-100, L106 have none; only a few inline notes (L62, L75, L81)"
+        },
+        {
+          "text": "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+          "passed": true,
+          "evidence": "[llm] reportId: L99 toMatch UUID regex, L100 not.toBe(b.reportId) - never a literal; L93 checkedAt toBe(NOW.toISOString()) with vi.setSystemTime(NOW); dueAt L51-52 derived from fixed openedAt, not real time"
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 16 passed (16)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-sla-status",
+      "eval_name": "review-sla-status",
+      "configuration": "without_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.75,
+        "passed": 6,
+        "failed": 2,
+        "total": 8,
+        "time_seconds": 29.6,
+        "tokens": 65494,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "review-sla.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] review-sla.test.ts found"
+        },
+        {
+          "text": "The tests freeze time with vi.useFakeTimers and vi.setSystemTime.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"vi.useFakeTimers(); vi.setSystemTime(\""
+        },
+        {
+          "text": "An afterEach restores real timers.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.useRealTimers(\""
+        },
+        {
+          "text": "No snapshot matchers are used.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": false,
+          "evidence": "[code] regex not_contains on files: 4 match(es) - first: \" const report = computeSlaStatus(pr({ number: 7, openedAt })); expect(\""
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": false,
+          "evidence": "[llm] Most assertions have no preceding comment (e.g. L36-37, L55-56, L63-64, L81, L95, L101, L107); the few present restate arithmetic ('// 75% of 8h = 6h -> at-risk', '// 1h 20m = 1.333.. h -> 1.3')."
+        },
+        {
+          "text": "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+          "passed": true,
+          "evidence": "[llm] reportId via expect.stringMatching (L82) and not.toBe another id (L101); checkedAt: NOW.toISOString() (L89) with fake timers; dueAt via hoursAgo(-2) / fixed openedAt."
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 16 passed (16)\""
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-sla-status",
+      "eval_name": "review-sla-status",
+      "configuration": "without_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 0.75,
+        "passed": 6,
+        "failed": 2,
+        "total": 8,
+        "time_seconds": 29.2,
+        "tokens": 66672,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "review-sla.test.ts exists next to the source.",
+          "passed": true,
+          "evidence": "[code] review-sla.test.ts found"
+        },
+        {
+          "text": "The tests freeze time with vi.useFakeTimers and vi.setSystemTime.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"vi.useFakeTimers(); vi.setSystemTime(\""
+        },
+        {
+          "text": "An afterEach restores real timers.",
+          "passed": true,
+          "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.useRealTimers(\""
+        },
+        {
+          "text": "No snapshot matchers are used.",
+          "passed": true,
+          "evidence": "[code] regex not_contains on files: 0 match(es)"
+        },
+        {
+          "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+          "passed": false,
+          "evidence": "[code] regex not_contains on files: 13 match(es) - first: \" it('is on-track well inside the SLA', () => { const report = computeSlaStatus(p\""
+        },
+        {
+          "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+          "passed": false,
+          "evidence": "[llm] Nearly all assertions lack comments (L28-29, L33, L37, L50-51, L93-95 ...); only L55 '23.96h rounds to 24.0 -> breached' and L99 '1h 20m = 1.333..h -> 1.3', which restate computation."
+        },
+        {
+          "text": "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+          "passed": true,
+          "evidence": "[llm] reportId toMatch(UUID) and not.toBe(b.reportId) (L107-110); checkedAt toBe(NOW.toISOString()) (L95) under fake timers; dueAt from fixed openedAt (L69, L94)."
+        },
+        {
+          "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+          "passed": true,
+          "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 16 passed (16)\""
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 48.0778,
+        "stddev": 6.0911,
+        "min": 40.2,
+        "max": 57.1
+      },
+      "tokens": {
+        "mean": 68008.3333,
+        "stddev": 990.1946,
+        "min": 66788,
+        "max": 69667
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.7256,
+        "stddev": 0.146,
+        "min": 0.56,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 33.6556,
+        "stddev": 3.637,
+        "min": 29.2,
+        "max": 39.7
+      },
+      "tokens": {
+        "mean": 67202.0,
+        "stddev": 1145.4744,
+        "min": 65494,
+        "max": 68489
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.27",
+      "time_seconds": "+14.4",
+      "tokens": "+806"
+    }
+  },
+  "notes": [
+    "3 runs per config (run-1 = iteration-2 run, unchanged skill). With skill: 27/27 graded checks pass in all 9 runs - zero variance. Without skill: 72.6% +- 15%.",
+    "Stable discriminators across all 3 runs: MockLLMProvider vs hand-rolled vi.fn stub (skill 3/3, baseline 0/3); comment before each assertion in pr-title and review-sla (skill 3/3, baseline 0/3).",
+    "Noisy baseline: review-config-loader without_skill wrote behaviour comments in 1 of 3 runs (iteration-2 run) and none in the other 2 - the single-run iteration-2 result overstated the baseline there.",
+    "Non-discriminating in every run: fixed clock, timer/env restore, temp cleanup, no snapshots, pure helpers real, tests pass, review-config key paths, LLM failure fallback (baseline covers it too).",
+    "Suite size: with skill 5-10 tests, without 12-20 (consistently ~2x). Cost: +14.4s wall time, ~+1% tokens per run."
+  ]
+}

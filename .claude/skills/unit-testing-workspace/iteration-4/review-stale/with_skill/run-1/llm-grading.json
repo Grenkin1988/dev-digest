@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words (e.g. 'exactly 7 days old counts as stale'), rather than restating the code or the matcher.",
+      "passed": true,
+      "evidence": "Each comment is a behaviour+reason sentence, e.g. 'Exactly 7 days old counts as stale because the comparison is inclusive.', 'A non-open review is never stale, however old it is.'",
+      "grader": "llm"
+    },
+    {
+      "text": "The tests pin the 7-day boundary (just under 7 days is not stale, exactly 7 days is stale) and that merged and dismissed reviews are never stale, using the frozen clock rather than the real time.",
+      "passed": true,
+      "evidence": "daysAgo(7*DAY_MS-1) -> false, daysAgo(7*DAY_MS) -> true, it.each([merged,dismissed]) 30d old -> false; clock frozen via vi.setSystemTime(NOW).",
+      "grader": "llm"
+    }
+  ]
+}

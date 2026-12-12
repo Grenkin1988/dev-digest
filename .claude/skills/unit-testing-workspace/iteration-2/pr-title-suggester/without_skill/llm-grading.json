@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": false,
+      "evidence": "No comments before any assertion in the file (e.g. L33, L41-47, L106, L129-130 are bare expects)",
+      "grader": "llm"
+    },
+    {
+      "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+      "passed": true,
+      "evidence": "L99-107 makeLlm throws 'rate limited' -> toEqual({ title: FALLBACK, source: 'fallback' }); L121-131 rejecting LLM with quoted/long fallback asserts normalized 'b'.repeat(71)+'\u2026' and source 'fallback'",
+      "grader": "llm"
+    }
+  ]
+}

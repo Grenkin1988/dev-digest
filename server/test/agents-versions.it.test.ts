@@ -163,7 +163,7 @@ d('GET /agents/:id/versions', () => {
       systemPrompt: 'x',
     });
 
-    const service = new AgentsService({ repo: new AgentsRepository(db), llm: async () => { throw new Error('no llm'); } });
+    const service = new AgentsService({ repo: new AgentsRepository(db), llm: async () => { throw new Error('no llm'); }, deleteEvalData: async () => {} });
     const [{ id: defaultWs }] = await db
       .select({ id: t.workspaces.id })
       .from(t.workspaces)
@@ -173,5 +173,98 @@ d('GET /agents/:id/versions', () => {
     expect(await service.listVersions(otherWs!.id, foreign.id)).toHaveLength(1);
     expect(await service.listVersions(defaultWs!, foreign.id)).toBeUndefined();
     expect(await service.getVersion(defaultWs!, foreign.id, 1)).toBeUndefined();
+  });
+
+  // ---- promote (SPEC-04 AC-49, AC-50, AC-65) -----------------------------------
+
+  async function agentWithTwoVersions(app: Awaited<ReturnType<typeof makeApp>>) {
+    const agentId = (await app.inject({ method: 'POST', url: '/agents', payload: createBody })).json().id as string;
+    // v2 changes the model, the prompt and the strategy.
+    await app.inject({
+      method: 'PUT',
+      url: `/agents/${agentId}`,
+      payload: { model: 'gpt-4o', system_prompt: 'Changed prompt.', strategy: 'map-reduce' },
+    });
+    return agentId;
+  }
+  const promote = (app: Awaited<ReturnType<typeof makeApp>>, id: string, v: number) =>
+    app.inject({ method: 'POST', url: `/agents/${id}/versions/${v}/promote` });
+
+  it('promoting v1 creates version current+1 with v1 config, keeping name, description and skill links', async () => {
+    const app = await makeApp();
+    const agentId = await agentWithTwoVersions(app);
+    const [skill] = await pg.handle.db.select({ id: t.skills.id }).from(t.skills).limit(1);
+    await app.inject({ method: 'POST', url: `/agents/${agentId}/skills`, payload: { skill_ids: [skill!.id] } });
+    await app.inject({ method: 'PUT', url: `/agents/${agentId}`, payload: { description: 'Kept description' } });
+    const before = (await app.inject({ method: 'GET', url: `/agents/${agentId}` })).json();
+
+    const res = await promote(app, agentId, 1);
+    // The 7 config fields come from v1; the result is the agent at its new current version.
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      id: agentId,
+      version: before.version + 1,
+      model: 'gpt-4o-mini',
+      system_prompt: 'Review the diff.',
+      name: 'Versioned Agent',
+      description: 'Kept description',
+    });
+    // Name, description and skill links are untouched.
+    const links = (await app.inject({ method: 'GET', url: `/agents/${agentId}/skills` })).json();
+    expect(links.map((l: { skill_id: string }) => l.skill_id)).toEqual([skill!.id]);
+    // A snapshot for the new version exists, carrying v1's config and the CURRENT skill ids.
+    const snap = (await app.inject({ method: 'GET', url: `/agents/${agentId}/versions/${before.version + 1}` })).json();
+    expect(snap.config).toMatchObject({ model: 'gpt-4o-mini', system_prompt: 'Review the diff.', skills: [skill!.id] });
+    await app.close();
+  });
+
+  it('promotes even when the old config equals the current one (always a new version)', async () => {
+    const app = await makeApp();
+    const agentId = (await app.inject({ method: 'POST', url: '/agents', payload: createBody })).json().id as string;
+    // Renaming bumps to v2 with the very same 7 config fields as v1.
+    await app.inject({ method: 'PUT', url: `/agents/${agentId}`, payload: { name: 'Renamed' } });
+    const res = await promote(app, agentId, 1);
+    // The copy is not skipped as a no-op: the version still goes up, and the new name stays.
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ version: 3, name: 'Renamed' });
+    const versions = (await app.inject({ method: 'GET', url: `/agents/${agentId}/versions` })).json();
+    expect(versions.map((v: { version: number }) => v.version)).toEqual([3, 2, 1]);
+    await app.close();
+  });
+
+  it('answers 400 for the current version and 404 for a missing version or agent', async () => {
+    const app = await makeApp();
+    const agentId = await agentWithTwoVersions(app);
+    const ghost = '00000000-0000-0000-0000-000000000000';
+    // The current version is refused, an unknown number has no snapshot, an unknown agent is unknown.
+    expect((await promote(app, agentId, 2)).statusCode).toBe(400);
+    expect((await promote(app, agentId, 99)).statusCode).toBe(404);
+    expect((await promote(app, ghost, 1)).statusCode).toBe(404);
+    // Nothing was created by the refused calls.
+    const versions = (await app.inject({ method: 'GET', url: `/agents/${agentId}/versions` })).json();
+    expect(versions).toHaveLength(2);
+    await app.close();
+  });
+
+  it('a version without a stored snapshot (a gap in the history) is 404', async () => {
+    const app = await makeApp();
+    const agentId = await agentWithTwoVersions(app);
+    await pg.handle.db.delete(t.agentVersions).where(eq(t.agentVersions.agentId, agentId));
+    // The history rows are gone but the agent is still at v2: v1 has no snapshot to copy.
+    expect((await promote(app, agentId, 1)).statusCode).toBe(404);
+    await app.close();
+  });
+
+  it('another workspace cannot promote the agent (404 and no change)', async () => {
+    const { db } = pg.handle;
+    const [otherWs] = await db.insert(t.workspaces).values({ name: 'promote-other' }).returning();
+    const repo = new AgentsRepository(db);
+    const foreign = await repo.insert({ workspaceId: otherWs!.id, name: 'Foreign promote', provider: 'openai', model: 'a', systemPrompt: 'x' });
+    await repo.update(otherWs!.id, foreign.id, { model: 'b' });
+    const service = new AgentsService({ repo, llm: async () => { throw new Error('no llm'); }, deleteEvalData: async () => {} });
+    const [{ id: defaultWs }] = await db.select({ id: t.workspaces.id }).from(t.workspaces).where(eq(t.workspaces.name, 'default'));
+    // The caller's workspace does not own the agent.
+    await expect(service.promoteVersion(defaultWs!, foreign.id, 1)).rejects.toMatchObject({ statusCode: 404 });
+    expect((await repo.getById(otherWs!.id, foreign.id))?.version).toBe(2);
   });
 });

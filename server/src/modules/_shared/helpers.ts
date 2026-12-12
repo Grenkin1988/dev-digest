@@ -188,3 +188,13 @@ export function issueFailureReason(err: unknown): MissingContext['reason'] {
 export function issueDisplayRef(i: { owner: string; name: string; number: number }, repo: { owner: string; name: string }): string {
   return sameRepo(i.owner, i.name, repo) ? `#${i.number}` : `${i.owner}/${i.name}#${i.number}`;
 }
+
+// ---- prompt block ----------------------------------------------------------
+
+/** One skill rendered for the `## Skills / rules` prompt section. */
+export function formatSkillBlock(skill: { name: string; description: string; body: string }): string {
+  const parts = [`### Skill: ${skill.name}`];
+  if (skill.description.trim()) parts.push(skill.description.trim());
+  parts.push(skill.body.trim());
+  return parts.join('\n\n');
+}

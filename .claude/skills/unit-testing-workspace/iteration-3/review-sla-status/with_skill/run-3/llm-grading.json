@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": true,
+      "evidence": "Comments before each assertion group, e.g. L26 '5h into a 24h SLA is under the 75% warning line, so the PR is on track.'; L64 'A reviewed PR is never breached: review status wins over elapsed time.'",
+      "grader": "llm"
+    },
+    {
+      "text": "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+      "passed": true,
+      "evidence": "L35 reportId toMatch(UUID regex) only; L33 checkedAt toBe(NOW) (frozen); L31 dueAt '2026-01-16T05:00:00.000Z' = openPr(5) from NOW +24h.",
+      "grader": "llm"
+    }
+  ]
+}

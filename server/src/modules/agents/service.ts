@@ -10,7 +10,7 @@ import type {
 } from '@devdigest/shared';
 import type { AgentsRepository } from './repository.js';
 import { toAgentDto, toAgentVersionDto } from './helpers.js';
-import { ValidationError } from '../../platform/errors.js';
+import { AppError, NotFoundError, ValidationError } from '../../platform/errors.js';
 
 /**
  * A2 — agents service. Business logic for the Agents tab + Agent Editor.
@@ -53,6 +53,8 @@ export interface AgentsServiceDeps {
   repo: AgentsRepository;
   /** Resolves a provider adapter by id; rejects when its key isn't configured. */
   llm: (provider: Provider) => Promise<LLMProvider>;
+  /** Removes the agent's eval cases, runs, results and dataset version (`owner_id` has no FK). */
+  deleteEvalData: (workspaceId: string, agentId: string) => Promise<void>;
 }
 
 export class AgentsService {
@@ -72,8 +74,13 @@ export class AgentsService {
     return row ? toAgentDto(row) : undefined;
   }
 
-  /** Delete an agent (and its versions/skill-links, via cascade). */
+  /**
+   * Delete an agent (and its versions/skill-links, via cascade) plus its eval data (AC-62).
+   * Workspace ownership is proven first so a foreign id never wipes anyone's eval data.
+   */
   async delete(workspaceId: string, id: string): Promise<boolean> {
+    if (!(await this.repo.getById(workspaceId, id))) return false;
+    await this.deps.deleteEvalData(workspaceId, id);
     return this.repo.deleteById(workspaceId, id);
   }
 
@@ -140,6 +147,34 @@ export class AgentsService {
     if (!agent) return undefined;
     const row = await this.repo.getVersion(agentId, version);
     return row ? toAgentVersionDto(row) : undefined;
+  }
+
+  /**
+   * Promote a stored version: copy its provider, model, system prompt, output schema,
+   * strategy, CI fail-on and repo intel onto the agent as a new version (SPEC-04). The
+   * agent's name, description and skill links stay. 404 for an unknown agent or a version
+   * with no stored snapshot (no fallback to a run's copy); 400 for the current version.
+   */
+  async promoteVersion(workspaceId: string, agentId: string, version: number): Promise<Agent> {
+    const agent = await this.repo.getById(workspaceId, agentId);
+    if (!agent) throw new NotFoundError('Agent not found');
+    if (version === agent.version) {
+      throw new AppError('invalid_input', `Version ${version} is already the current version`, 400);
+    }
+    const stored = await this.repo.getVersion(agentId, version);
+    if (!stored) throw new NotFoundError('Agent version not found');
+    const { config } = toAgentVersionDto(stored);
+    const promoted = await this.repo.promoteFromVersion(workspaceId, agentId, {
+      provider: config.provider,
+      model: config.model,
+      systemPrompt: config.system_prompt,
+      outputSchema: config.output_schema ?? null,
+      strategy: config.strategy,
+      ciFailOn: config.ci_fail_on,
+      repoIntel: config.repo_intel,
+    });
+    if (!promoted) throw new NotFoundError('Agent not found');
+    return toAgentDto(promoted);
   }
 
   /** Linked skills for an agent as AgentSkillLink[] (ordered). */

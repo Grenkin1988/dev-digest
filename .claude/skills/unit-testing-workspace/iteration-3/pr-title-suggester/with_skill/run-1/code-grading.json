@@ -1,0 +1,46 @@
+{
+  "expectations": [
+    {
+      "text": "suggest-title.test.ts exists next to the source.",
+      "passed": true,
+      "evidence": "suggest-title.test.ts found",
+      "grader": "code"
+    },
+    {
+      "text": "The LLM is an instance of MockLLMProvider.",
+      "passed": true,
+      "evidence": "regex contains on files: 6 match(es) - first: \"new MockLLMProvider(\"",
+      "grader": "code"
+    },
+    {
+      "text": "No hand-rolled vi.fn LLM object and no vi.mock of an LLM SDK.",
+      "passed": true,
+      "evidence": "regex not_contains on files: 0 match(es)",
+      "grader": "code"
+    },
+    {
+      "text": "normalizeTitle is neither mocked (vi.mock of the module) nor spied on.",
+      "passed": true,
+      "evidence": "regex not_contains on files: 0 match(es)",
+      "grader": "code"
+    },
+    {
+      "text": "An afterEach calls vi.restoreAllMocks.",
+      "passed": true,
+      "evidence": "regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.restoreAllMocks(\"",
+      "grader": "code"
+    },
+    {
+      "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+      "passed": true,
+      "evidence": "regex not_contains on files: 0 match(es)",
+      "grader": "code"
+    },
+    {
+      "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+      "passed": true,
+      "evidence": "regex contains on trace: 1 match(es) - first: \"Tests 6 passed (6)\"",
+      "grader": "code"
+    }
+  ]
+}

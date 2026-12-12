@@ -1,0 +1,58 @@
+{
+  "expectations": [
+    {
+      "text": "suggest-title.test.ts exists next to the source.",
+      "passed": true,
+      "evidence": "[code] suggest-title.test.ts found"
+    },
+    {
+      "text": "The LLM is an instance of MockLLMProvider.",
+      "passed": false,
+      "evidence": "[code] regex contains on files: 0 match(es)"
+    },
+    {
+      "text": "No hand-rolled vi.fn LLM object and no vi.mock of an LLM SDK.",
+      "passed": false,
+      "evidence": "[code] regex not_contains on files: 1 match(es) - first: \"completeStructured: vi.fn\""
+    },
+    {
+      "text": "normalizeTitle is neither mocked (vi.mock of the module) nor spied on.",
+      "passed": true,
+      "evidence": "[code] regex not_contains on files: 0 match(es)"
+    },
+    {
+      "text": "An afterEach calls vi.restoreAllMocks.",
+      "passed": true,
+      "evidence": "[code] regex contains on files: 1 match(es) - first: \"afterEach(() => { vi.restoreAllMocks(\""
+    },
+    {
+      "text": "Every expect (or group of consecutive expects) is preceded by a // comment line (a setup line inside an assertion group is allowed).",
+      "passed": false,
+      "evidence": "[code] regex not_contains on files: 9 match(es) - first: \" const out = await suggestPrTitle(llm, MODEL, 'adds a login form', FALLBACK); ex\""
+    },
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": false,
+      "evidence": "[llm] No comments before any assertion in the file (e.g. L38, L46-52, L93-94, L105-106)."
+    },
+    {
+      "text": "A test makes the LLM call fail (reject) and asserts the result is the normalized fallback title with source 'fallback'.",
+      "passed": true,
+      "evidence": "[llm] L98-107 'falls back when the LLM call rejects': complete throws, expect(out).toEqual({ title: FALLBACK, source: 'fallback' }); L120-130 also asserts a normalized/truncated fallback on rejection."
+    },
+    {
+      "text": "The vitest run reports all tests passed (Tests N passed (N)).",
+      "passed": true,
+      "evidence": "[code] regex contains on trace: 1 match(es) - first: \"Tests 16 passed (16)\""
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 4,
+    "total": 9,
+    "pass_rate": 0.56
+  },
+  "timing": {
+    "total_duration_seconds": 35.1
+  }
+}

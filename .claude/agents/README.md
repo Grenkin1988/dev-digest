@@ -37,7 +37,7 @@ pnpm, vitest and `node --test` run code already in the repo. The do-not-touch pa
 `server/src/db/migrations`) are guarded by prompt rules.
 
 Two agents are reviewers in `/sdd-run`: architecture-reviewer (architecture only) and plan-verifier
-(plan traceability only). `/sdd-run-lite` uses one `reviewer` for both, plus AC-to-test quality. There is no security reviewer agent. Security review is done
+(plan traceability only). `/sdd-run-lite` uses `reviewer` for both (one per lane, in parallel), plus AC-to-test quality. There is no security reviewer agent. Security review is done
 with Claude Code's built-in `/security-review` command on the branch's pending changes,
 before the PR. The user also runs `/pr-self-review`, which only the user can start.
 

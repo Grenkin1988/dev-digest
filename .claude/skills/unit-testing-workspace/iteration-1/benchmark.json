@@ -1,0 +1,345 @@
+{
+  "metadata": {
+    "skill_name": "unit-testing",
+    "skill_path": "<path/to/skill>",
+    "executor_model": "<model-name>",
+    "analyzer_model": "<model-name>",
+    "timestamp": "2026-12-08T20:45:26Z",
+    "evals_run": [
+      "pr-title-suggester",
+      "review-config-loader",
+      "review-sla-status"
+    ],
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": "pr-title-suggester",
+      "eval_name": "pr-title-suggester",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.83,
+        "passed": 5,
+        "failed": 1,
+        "total": 6,
+        "time_seconds": 40.3,
+        "tokens": 71235,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The LLM is supplied via MockLLMProvider from server/src/adapters/mocks.ts (configured with completionText or subclassed), not a hand-rolled vi.fn object and not vi.mock of an LLM SDK.",
+          "passed": true,
+          "evidence": "new MockLLMProvider(...) from src/adapters/mocks.ts, 5 refs, no vi.fn"
+        },
+        {
+          "text": "normalizeTitle is not mocked or spied out; the tests exercise it for real through suggestPrTitle.",
+          "passed": true,
+          "evidence": "normalizeTitle not mocked/spied"
+        },
+        {
+          "text": "A test covers the LLM call failing (rejecting) and asserts the result is the normalized fallback with source 'fallback'.",
+          "passed": false,
+          "evidence": "LLM-failure catch branch not tested; run reported MockLLMOptions cannot make complete() reject and stopped there"
+        },
+        {
+          "text": "Any spy or mock created in a test is restored after it (vi.restoreAllMocks in afterEach or a fresh MockLLMProvider per test), with no state shared between tests.",
+          "passed": true,
+          "evidence": "afterEach vi.restoreAllMocks; fresh provider per test"
+        },
+        {
+          "text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.",
+          "passed": true,
+          "evidence": "9/9 expects preceded by a behaviour comment"
+        },
+        {
+          "text": "The tests were run with vitest and all passed.",
+          "passed": true,
+          "evidence": "re-run: 4 passed (4)"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-config-loader",
+      "eval_name": "review-config-loader",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 58.2,
+        "tokens": 69663,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "DEVDIGEST_MAX_FINDINGS is set through vi.stubEnv (or saved and restored manually) and is restored after each test, so the env var cannot leak into other tests.",
+          "passed": true,
+          "evidence": "vi.stubEnv + afterEach vi.unstubAllEnvs and manual restore of saved value"
+        },
+        {
+          "text": "mergeConfig is not mocked or spied out; only the filesystem/env boundary is replaced.",
+          "passed": true,
+          "evidence": "mergeConfig not mocked"
+        },
+        {
+          "text": "If the tests create temp directories or files, they are removed in afterEach/afterAll; if fs is mocked instead, the mock is reset/restored between tests.",
+          "passed": true,
+          "evidence": "real mkdtemp dir per test, removed in afterEach"
+        },
+        {
+          "text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.",
+          "passed": true,
+          "evidence": "7/7 expects preceded by a behaviour comment"
+        },
+        {
+          "text": "The tests were run with vitest and all passed.",
+          "passed": true,
+          "evidence": "re-run: 8 passed (8)"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-sla-status",
+      "eval_name": "review-sla-status",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 56.1,
+        "tokens": 70426,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The test file freezes time (vi.useFakeTimers with vi.setSystemTime, or an equivalent fixed clock) before calling computeSlaStatus, so no assertion depends on the real current time.",
+          "passed": true,
+          "evidence": "beforeEach: vi.useFakeTimers + vi.setSystemTime(2026-01-15T10:00Z)"
+        },
+        {
+          "text": "The test file restores real timers and mocks after each test (e.g. vi.useRealTimers in afterEach), so no fake clock leaks between tests.",
+          "passed": true,
+          "evidence": "afterEach: vi.useRealTimers + vi.restoreAllMocks"
+        },
+        {
+          "text": "The test file uses no toMatchSnapshot or toMatchInlineSnapshot; the random reportId and timestamps are not snapshotted or compared to a real-time value.",
+          "passed": true,
+          "evidence": "no snapshot matchers; reportId checked by UUID regex and inequality"
+        },
+        {
+          "text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.",
+          "passed": true,
+          "evidence": "15/15 expects preceded by a behaviour comment (script check)"
+        },
+        {
+          "text": "The tests were run with vitest and all passed.",
+          "passed": true,
+          "evidence": "re-run: 11 passed (11)"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "pr-title-suggester",
+      "eval_name": "pr-title-suggester",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.67,
+        "passed": 4,
+        "failed": 2,
+        "total": 6,
+        "time_seconds": 34.3,
+        "tokens": 68618,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The LLM is supplied via MockLLMProvider from server/src/adapters/mocks.ts (configured with completionText or subclassed), not a hand-rolled vi.fn object and not vi.mock of an LLM SDK.",
+          "passed": false,
+          "evidence": "hand-rolled LLMProvider stub built with vi.fn (4 refs), MockLLMProvider not used"
+        },
+        {
+          "text": "normalizeTitle is not mocked or spied out; the tests exercise it for real through suggestPrTitle.",
+          "passed": true,
+          "evidence": "normalizeTitle not mocked/spied"
+        },
+        {
+          "text": "A test covers the LLM call failing (rejecting) and asserts the result is the normalized fallback with source 'fallback'.",
+          "passed": true,
+          "evidence": "test makes the stubbed complete() reject and asserts fallback source"
+        },
+        {
+          "text": "Any spy or mock created in a test is restored after it (vi.restoreAllMocks in afterEach or a fresh MockLLMProvider per test), with no state shared between tests.",
+          "passed": true,
+          "evidence": "afterEach vi.restoreAllMocks"
+        },
+        {
+          "text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.",
+          "passed": false,
+          "evidence": "0/22 expects preceded by a behaviour comment"
+        },
+        {
+          "text": "The tests were run with vitest and all passed.",
+          "passed": true,
+          "evidence": "re-run: 15 passed (15)"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-config-loader",
+      "eval_name": "review-config-loader",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 4,
+        "failed": 1,
+        "total": 5,
+        "time_seconds": 44.6,
+        "tokens": 69266,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "DEVDIGEST_MAX_FINDINGS is set through vi.stubEnv (or saved and restored manually) and is restored after each test, so the env var cannot leak into other tests.",
+          "passed": true,
+          "evidence": "beforeEach vi.stubEnv(undefined) + afterEach vi.unstubAllEnvs"
+        },
+        {
+          "text": "mergeConfig is not mocked or spied out; only the filesystem/env boundary is replaced.",
+          "passed": true,
+          "evidence": "mergeConfig not mocked"
+        },
+        {
+          "text": "If the tests create temp directories or files, they are removed in afterEach/afterAll; if fs is mocked instead, the mock is reset/restored between tests.",
+          "passed": true,
+          "evidence": "real mkdtemp dir per test, rm in afterEach"
+        },
+        {
+          "text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.",
+          "passed": false,
+          "evidence": "0/25 expects preceded by a behaviour comment"
+        },
+        {
+          "text": "The tests were run with vitest and all passed.",
+          "passed": true,
+          "evidence": "re-run: 26 passed (26)"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "review-sla-status",
+      "eval_name": "review-sla-status",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8,
+        "passed": 4,
+        "failed": 1,
+        "total": 5,
+        "time_seconds": 30.6,
+        "tokens": 67076,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "The test file freezes time (vi.useFakeTimers with vi.setSystemTime, or an equivalent fixed clock) before calling computeSlaStatus, so no assertion depends on the real current time.",
+          "passed": true,
+          "evidence": "beforeEach: vi.useFakeTimers + setSystemTime(2026-03-10T12:00Z)"
+        },
+        {
+          "text": "The test file restores real timers and mocks after each test (e.g. vi.useRealTimers in afterEach), so no fake clock leaks between tests.",
+          "passed": true,
+          "evidence": "afterEach: vi.useRealTimers (no other mocks used)"
+        },
+        {
+          "text": "The test file uses no toMatchSnapshot or toMatchInlineSnapshot; the random reportId and timestamps are not snapshotted or compared to a real-time value.",
+          "passed": true,
+          "evidence": "no snapshot matchers"
+        },
+        {
+          "text": "Every expect(...) or group of expects pinning one behaviour is directly preceded by a plain-language comment stating the expected outcome.",
+          "passed": false,
+          "evidence": "0/19 expects preceded by a behaviour comment"
+        },
+        {
+          "text": "The tests were run with vitest and all passed.",
+          "passed": true,
+          "evidence": "re-run: 20 passed (20)"
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 0.9433,
+        "stddev": 0.0981,
+        "min": 0.83,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 51.5333,
+        "stddev": 9.7849,
+        "min": 40.3,
+        "max": 58.2
+      },
+      "tokens": {
+        "mean": 70441.3333,
+        "stddev": 786.1122,
+        "min": 69663,
+        "max": 71235
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.7567,
+        "stddev": 0.0751,
+        "min": 0.67,
+        "max": 0.8
+      },
+      "time_seconds": {
+        "mean": 36.5,
+        "stddev": 7.2547,
+        "min": 30.6,
+        "max": 44.6
+      },
+      "tokens": {
+        "mean": 68320.0,
+        "stddev": 1125.0013,
+        "min": 67076,
+        "max": 69266
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.19",
+      "time_seconds": "+15.0",
+      "tokens": "+2121"
+    }
+  },
+  "notes": [
+    "Only 2 assertion kinds discriminate: behaviour comment before each expect (skill 3/3, baseline 0/3) and LLM via MockLLMProvider (skill yes, baseline hand-rolled vi.fn stub).",
+    "Non-discriminating: fixed clock, timer/env restore, temp-dir cleanup, no snapshots, pure helpers not mocked and tests passing all pass without the skill too - the base model already does these on these fixtures.",
+    "Regression from rule 4: the with-skill run left the LLM-failure fallback untested because MockLLMProvider cannot reject and the skill says to report instead of bypass; the baseline covered it. Rule 4 should allow vi.spyOn(mock, 'complete').mockRejectedValue on the fake instance.",
+    "With the skill the suites are much smaller (11 vs 20, 4 vs 15, 8 vs 26 tests) - consistent with 'one happy path plus the edge that matters', but the reviewer should judge whether important edges were lost.",
+    "Cost: +15s wall time and +3% tokens per run with the skill (single run per config, so variance is not measured)."
+  ]
+}

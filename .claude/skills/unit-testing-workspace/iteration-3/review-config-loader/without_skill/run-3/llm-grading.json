@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": false,
+      "evidence": "Almost all assertions uncommented (L30, L36-37, L53-54, L97, L114...); only L124 'Other file values are unaffected by the env override.' and L103 setup note.",
+      "grader": "llm"
+    },
+    {
+      "text": "Tests cover a missing .devdigest.json (defaults), a valid file, invalid JSON (error), and a valid DEVDIGEST_MAX_FINDINGS override.",
+      "passed": true,
+      "evidence": "Missing (L27-31), valid file (L48-55), malformed JSON throws (L94-100), env override '7'/'50' (L111-126).",
+      "grader": "llm"
+    }
+  ]
+}

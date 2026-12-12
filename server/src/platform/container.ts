@@ -54,6 +54,10 @@ import { PullsService, type PullsLogger } from '../modules/pulls/service.js';
 import { SettingsRepository } from '../modules/settings/repository.js';
 import { SettingsService } from '../modules/settings/service.js';
 import type { CostEstimator } from '../modules/reviews/cost.js';
+import { parseUnifiedDiff } from '../adapters/git/diff-parser.js';
+import { REVIEW_STRATEGY } from '../modules/reviews/constants.js';
+import { EvalRepository } from '../modules/eval/repository.js';
+import { EvalService } from '../modules/eval/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
 import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.js';
 
@@ -95,6 +99,8 @@ export interface ContainerOverrides {
   blastService?: BlastService;
   /** PR brief service — route tests inject one built over in-memory deps (no DB). */
   briefService?: BriefService;
+  /** Eval pipeline service — route tests inject one built over an in-memory store (no DB). */
+  evalService?: EvalService;
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
@@ -139,6 +145,8 @@ export class Container {
   private _smartDiffService?: SmartDiffService;
   private _blastService?: BlastService;
   private _briefService?: BriefService;
+  private _evalRepo?: EvalRepository;
+  private _evalService?: EvalService;
   private _projectContextService?: ProjectContextService;
   private _reviewService?: ReviewService;
   private _pullsService?: PullsService;
@@ -182,11 +190,65 @@ export class Container {
     return (this._agentsService ??= new AgentsService({
       repo: this.agentsRepo,
       llm: (provider) => this.llm(provider),
+      deleteEvalData: (ws, agentId) => this.evalRepo.deleteOwnerData(ws, { kind: 'agent', id: agentId }),
+    }));
+  }
+
+  get evalRepo(): EvalRepository {
+    return (this._evalRepo ??= new EvalRepository(this.db));
+  }
+
+  get evalService(): EvalService {
+    if (this.overrides.evalService) return this.overrides.evalService;
+    return (this._evalService ??= new EvalService({
+      store: this.evalRepo,
+      getAgent: (ws, id) => this.agentsRepo.getById(ws, id),
+      getSkill: (ws, id) => this.skillsRepo.getById(ws, id),
+      listAgents: (ws) => this.agentsRepo.list(ws),
+      enabledSkills: async (agentId) => (await this.agentsRepo.enabledLinkedSkills(agentId)).map((l) => l.skill),
+      findingSource: async (ws, findingId) => {
+        const ctx = await this.reviewRepo.findingContext(findingId);
+        if (!ctx || ctx.pull.workspaceId !== ws) return undefined;
+        const { finding, review, pull } = ctx;
+        const files = await new PullsRepository(this.db).listFiles(pull.id);
+        return {
+          workspaceId: pull.workspaceId,
+          finding: {
+            id: finding.id,
+            file: finding.file,
+            startLine: finding.startLine,
+            endLine: finding.endLine,
+            severity: finding.severity,
+            category: finding.category,
+            title: finding.title,
+            state: finding.acceptedAt ? 'accepted' : finding.dismissedAt ? 'dismissed' : 'open',
+          },
+          agentId: review.agentId,
+          pull: { title: pull.title, body: pull.body },
+          files: files.map((f) => ({ path: f.path, patch: f.patch })),
+        };
+      },
+      llm: (provider) => this.llm(provider),
+      estimate: this.estimateCost,
+      parseDiff: parseUnifiedDiff,
+      now: () => new Date(),
+      // Fire-and-forget after the 202; a JobRunner would retry a throwing handler.
+      schedule: (fn) => {
+        void fn().catch((err: unknown) => this.log.warn({ err }, 'eval run crashed'));
+      },
+      log: {
+        info: (obj, msg) => this.log.info?.(obj, msg),
+        warn: (obj, msg) => this.log.warn(obj, msg),
+      },
+      defaultStrategy: REVIEW_STRATEGY,
     }));
   }
 
   get skillsService(): SkillsService {
-    return (this._skillsService ??= new SkillsService({ repo: this.skillsRepo }));
+    return (this._skillsService ??= new SkillsService({
+      repo: this.skillsRepo,
+      deleteEvalData: (ws, skillId) => this.evalRepo.deleteOwnerData(ws, { kind: 'skill', id: skillId }),
+    }));
   }
 
   get conventionsService(): ConventionsService {

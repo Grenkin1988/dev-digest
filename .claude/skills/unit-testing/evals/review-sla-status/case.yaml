@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-sla-status
+expected_outcome: |
+  A review-sla.test.ts that freezes the clock, restores it after each test, pins state transitions (on-track, at-risk, breached, reviewed, invalid date) with exact matchers, does not snapshot the report, and has an expected-behaviour comment before each assertion.
+context:
+  scaffold_script: place-files.sh

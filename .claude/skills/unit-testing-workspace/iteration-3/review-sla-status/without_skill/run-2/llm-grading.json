@@ -1,0 +1,16 @@
+{
+  "expectations": [
+    {
+      "text": "The comments before the assertions state the expected behaviour and why in plain words, rather than restating the code or the matcher.",
+      "passed": false,
+      "evidence": "Most assertions have no preceding comment (e.g. L36-37, L55-56, L63-64, L81, L95, L101, L107); the few present restate arithmetic ('// 75% of 8h = 6h -> at-risk', '// 1h 20m = 1.333.. h -> 1.3').",
+      "grader": "llm"
+    },
+    {
+      "text": "The random reportId is never compared to a fixed literal value, and checkedAt/dueAt are asserted against values derived from the frozen clock rather than the real current time.",
+      "passed": true,
+      "evidence": "reportId via expect.stringMatching (L82) and not.toBe another id (L101); checkedAt: NOW.toISOString() (L89) with fake timers; dueAt via hoursAgo(-2) / fixed openedAt.",
+      "grader": "llm"
+    }
+  ]
+}
