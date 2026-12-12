@@ -21,7 +21,8 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/.verify"
-ALL_PKGS=(server client reviewer-core mcp-server e2e)
+# evals: only its `typecheck` runs here (it has no lint/test script; `eval*` call a real model).
+ALL_PKGS=(server client reviewer-core mcp-server e2e evals)
 
 full=0; e2e=0; dry=0; base=""; pkgs=()
 while [[ $# -gt 0 ]]; do

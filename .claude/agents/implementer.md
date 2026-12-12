@@ -110,7 +110,14 @@ says *lite*. Without that line in the brief you are in the default `sdd-run` pip
    lane's package; never another lane's). `e2e/**` stays with the main session. For each
    step, **write its tests first, from the spec text of the AC ids the step covers**, not
    from the code you are about to write, run them and see them fail for the right reason,
-   then write the code until they pass. A test that only mirrors the implementation
+   then write the code until they pass. The red run is not optional: run each new test
+   file (or each new case added to an existing file) once **before** its production code
+   exists or changes, and note the failure reason. A missing module or export counts as
+   red only for the first run of a brand-new file; after a stub exists, the run must fail
+   on an assertion. Writing tests and code "in the same pass" is not test-first: in the
+   SPEC-04 client lane most files skipped the red run (`docs/retros/ledger.md`, 2026-12-12).
+   In *Tests written*, "Seen failing first?" is `yes — <failure>`, or `no — <reason>` only
+   when a red run was impossible (e.g. an existing test edited for an intended change). A test that only mirrors the implementation
    (re-computes the expected value with the same logic, asserts on a mock you set up, or
    snapshots whatever the code returns) does not pin an AC. Follow the *Test rules* and
    hard rule 4 (never weaken a test) in `.claude/agents/test-writer.md` (read those two
@@ -259,7 +266,7 @@ Status: done | partial | blocked — <one line why>
 ## Tests written (lite only; else omit)
 | Path | Pins (AC ids) | Happy/edge | Seen failing first? |
 |------|---------------|------------|---------------------|
-| `server/test/x.test.ts` | AC-2, AC-3 | happy + edge: <which> | yes / no — <why> |
+| `server/test/x.test.ts` | AC-2, AC-3 | happy + edge: <which> | yes — <failure seen> / no — <why a red run was impossible> |
 
 ## Self-review (lite only; else omit)
 | Check | Result |

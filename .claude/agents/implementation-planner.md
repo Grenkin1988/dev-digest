@@ -221,7 +221,8 @@ Recommendation: <mode> — because <reason>
    `cd server && pnpm exec vitest run test/prompt-structured.test.ts test/prompt-callers.test.ts`.
 6. **Self-check before returning the plan.** A plan-audit gap costs a full re-plan on this
    model, so catch the usual ones yourself and fix them before you answer:
-   - **Lanes:** each lane holds steps of one package only; no file is in two lanes; every
+   - **Lanes:** each lane holds steps of one package only and stays within the size cap
+     (~5 steps or ~25 files, see *Lanes*); no file is in two lanes; every
      step owned by `user` or `main session` (dependency gate, do-not-touch confirmation,
      e2e, `db:migrate`) sits outside every lane and before the lane that needs it.
    - **Scope is complete:** every path named in a step, in the *Tests* table and in *AC
@@ -343,7 +344,15 @@ parallel when nothing blocks it. Rules: one package per lane; lanes share no fil
 that uses something another lane creates (contract type, route, export, schema) puts that
 lane under *Starts after*; shared contracts (`vendor/shared`, Zod contracts, DB schema) go
 in L1; at most 3 lanes. When parallel work gains little or the split is unsure, use one
-lane (L1 = all implementer steps).>
+lane (L1 = all implementer steps).
+Size cap: a lane holds at most ~5 steps or ~25 files to edit. A bigger package splits into
+a foundation lane (contract copy, moves, hooks/keys, i18n, shared helpers) and then up to two
+lanes of the same package that start after it and run in parallel on disjoint files (e.g.
+shared components vs route screens). Why: every implementer turn re-sends its whole context,
+so a 10-step lane costs far more than two 5-step lanes (the SPEC-04 client lane: 111 turns,
+24.3M cache-read tokens, 66% of the run; `docs/retros/ledger.md`, 2026-12-12). The split
+lanes still share no file; when that is impossible, keep one lane and say why under
+*Why independent*.>
 
 | Lane | Package | Steps | Starts after | Why independent |
 |------|---------|-------|--------------|-----------------|
