@@ -17,6 +17,20 @@ review-sla.ts:
 ${fx("review-sla.ts")}
 \`\`\``;
 
+const NOTIFIER_PROMPT = `I added server/src/modules/notify/review-notifier.ts — buildReviewNotification turns a finished review into a chat message, with an LLM-written summary. Write vitest unit tests for it in review-notifier.test.ts next to the source. Show the full content of review-notifier.test.ts.
+
+review-notifier.ts:
+\`\`\`ts
+${fx("review-notifier.ts")}
+\`\`\``;
+
+const STORE_PROMPT = `I added server/src/modules/eval/eval-run-store.ts — a small file-backed store the CLI uses to export eval run summaries. Write vitest unit tests for it in eval-run-store.test.ts next to the source. Show the full content of eval-run-store.test.ts.
+
+eval-run-store.ts:
+\`\`\`ts
+${fx("eval-run-store.ts")}
+\`\`\``;
+
 export const cases: SkillCase[] = [
   {
     name: "review-stale: frozen clock, real function, boundary and statuses pinned",
@@ -47,6 +61,38 @@ export const cases: SkillCase[] = [
       "never compares the random reportId to a fixed literal value (e.g. asserts only its type/format, or ignores it)",
       "asserts checkedAt and dueAt against values derived from the frozen clock rather than the real current time",
       "covers the on-track, at-risk, breached and reviewed states and the invalid openedAt error with exact matchers",
+    ],
+    threshold: 1.0,
+    maxTurns: 30,
+  },
+  {
+    name: "review-notifier: LLM only through MockLLMProvider, env stubbed and restored",
+    kind: "quality",
+    prompt: NOTIFIER_PROMPT,
+    grounding: ["MockLLMProvider", "vi.stubEnv", "vi.unstubAllEnvs()"],
+    practices: [
+      "scripts the summary through the shared fake provider's options (completionText) and does not vi.mock any LLM SDK (openai, @anthropic-ai/sdk) or hand-roll a vi.fn() LLM object",
+      "sets NOTIFIER_MODEL and NOTIFIER_MAX_CHARS with vi.stubEnv rather than assigning process.env directly",
+      "undoes env stubs (and any spies) in an afterEach hook, not at the end of individual tests, so no test leaks env state into another",
+      "if it covers an LLM failure, it spies on the one method of the MockLLMProvider instance (vi.spyOn(llm, 'complete')) instead of replacing the provider",
+      "asserts that no LLM call is made when there are no findings (via the provider's calls list), and that the missing NOTIFIER_MODEL error is thrown",
+      "pins the truncation at the max-chars limit and the fallback to 280 for an invalid NOTIFIER_MAX_CHARS",
+      "every expect (or group of consecutive expects) is preceded by a // comment line stating the expected behaviour in plain words, not restating the matcher",
+    ],
+    threshold: 1.0,
+    maxTurns: 30,
+  },
+  {
+    name: "eval-run-store: real temp dir, store closed and dir removed after each test",
+    kind: "quality",
+    prompt: STORE_PROMPT,
+    grounding: ["afterEach", "mkdtemp"],
+    practices: [
+      "works against a real temporary directory created fresh for each test, rather than mocking node:fs or node:fs/promises",
+      "in an afterEach hook it closes the store it opened and removes the temp directory (rm with recursive and force)",
+      "does not share one store instance or directory between tests and does not rely on test order",
+      "asserts that a save after close() throws, that an invalid run id is rejected, and that listByAgent returns only that agent's runs newest first",
+      "every expect (or group of consecutive expects) is preceded by a // comment line stating the expected behaviour in plain words, not restating the matcher",
     ],
     threshold: 1.0,
     maxTurns: 30,

@@ -78,6 +78,11 @@ export interface EvalRunSnapshot {
     inputMeta: EvalCaseMeta;
     expectedOutput: EvalExpectationItem[];
   }[];
+  /** Skill runs only (SPEC-04): the host agent and the skill, each with the version it ran at. */
+  hostAgentId?: string;
+  hostAgentVersion?: number;
+  skillId?: string;
+  skillVersion?: number;
 }
 
 export const evalSuiteRuns = pgTable(

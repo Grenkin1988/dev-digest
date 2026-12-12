@@ -1,22 +1,24 @@
 /* EvalCaseModal — create an eval case from a finding (draft prefilled by the
-   server, nothing saved until Save) or edit an existing case. Everything the
-   draft carries (diff, PR meta, finding text) is untrusted and rendered as
-   plain text in inputs, never as HTML or Markdown. */
+   server, nothing saved until Save), start a new one by hand (Case Editor), or edit
+   an existing case of an agent or a skill. Everything the draft, the diff and the PR
+   meta carry is untrusted and rendered as plain text in inputs, never as HTML or Markdown. */
 "use client";
 
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, ErrorState, Modal, Skeleton } from "@devdigest/ui";
-import type { EvalCaseDto } from "@devdigest/shared";
-import { useEvalCaseDraft } from "@/lib/hooks/eval";
+import type { EvalCaseListItem } from "@devdigest/shared";
+import { useEvalCaseDraft, type EvalOwner } from "@/lib/hooks/eval";
 import { DialogFrame } from "./_components/DialogFrame";
 import { CaseForm } from "./_components/CaseForm";
-import { caseToForm, draftToForm } from "./helpers";
+import { caseToForm, draftToForm, emptyForm } from "./helpers";
 import { s } from "./styles";
 
+/** `hostAgentId` is the skill editor's chosen host agent; a skill run needs one (AC-59). */
 export type EvalCaseModalSource =
   | { kind: "finding"; findingId: string }
-  | { kind: "case"; agentId: string; caseData: EvalCaseDto };
+  | { kind: "new"; owner: EvalOwner; hostAgentId?: string | undefined }
+  | { kind: "case"; owner: EvalOwner; caseData: EvalCaseListItem; hostAgentId?: string | undefined };
 
 export function EvalCaseModal({ source, onClose }: { source: EvalCaseModalSource; onClose: () => void }) {
   const t = useTranslations("eval");
@@ -32,7 +34,18 @@ export function EvalCaseModal({ source, onClose }: { source: EvalCaseModalSource
       <CaseForm
         title={t("caseModal.editTitle")}
         initial={caseToForm(source.caseData)}
-        mode={{ kind: "edit", caseId: source.caseData.id, agentId: source.agentId }}
+        mode={{ kind: "edit", caseData: source.caseData, owner: source.owner, hostAgentId: source.hostAgentId }}
+        notices={{ duplicate: false, diff: null }}
+        onClose={onClose}
+      />
+    );
+  }
+  if (source.kind === "new") {
+    return (
+      <CaseForm
+        title={t("caseModal.newTitle")}
+        initial={emptyForm(source.owner.id)}
+        mode={{ kind: "create", owner: source.owner, findingId: null, hostAgentId: source.hostAgentId }}
         notices={{ duplicate: false, diff: null }}
         onClose={onClose}
       />
@@ -50,7 +63,7 @@ function FromFinding({ findingId, onClose }: { findingId: string; onClose: () =>
       <CaseForm
         title={t("caseModal.title")}
         initial={draftToForm(draft)}
-        mode={{ kind: "create", findingId: draft.source_finding_id }}
+        mode={{ kind: "create", owner: null, findingId: draft.source_finding_id }}
         notices={{ duplicate: draft.existing_case_id !== null, diff: draft.diff_notice }}
         onClose={onClose}
       />

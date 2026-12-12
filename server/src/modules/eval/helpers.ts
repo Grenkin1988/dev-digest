@@ -290,7 +290,7 @@ export interface RunRowLike {
   provider: string;
   model: string;
   strategy: string;
-  snapshot: { systemPrompt: string };
+  snapshot: { systemPrompt: string; hostAgentId?: string | undefined };
   recall: number | null;
   precision: number | null;
   citationAccuracy: number | null;
@@ -327,6 +327,7 @@ export function toRunDto(row: RunRowLike): EvalSuiteRun {
     duration_ms: row.durationMs,
     ran_at: row.createdAt.toISOString(),
     error: row.error,
+    host_agent_id: row.snapshot.hostAgentId ?? null,
   };
 }
 

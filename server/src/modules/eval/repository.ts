@@ -18,6 +18,8 @@ import type {
 } from './ports.js';
 
 const ACTIVE = ['queued', 'running'] as const;
+/** A counted run: a finished full run (SPEC-04 AC-56). */
+const COUNTED = and(eq(t.evalSuiteRuns.scope, 'full'), inArray(t.evalSuiteRuns.status, ['done', 'partial']));
 const NAME_INDEX = 'eval_cases_owner_name_uq';
 const ACTIVE_INDEX = 'eval_suite_runs_active_uq';
 
@@ -53,6 +55,8 @@ export class EvalRepository implements EvalStore {
         status: t.evalCaseResults.status,
         expectation: t.evalCaseResults.expectation,
         kept: t.evalCaseResults.kept,
+        durationMs: t.evalCaseResults.durationMs,
+        costUsd: t.evalCaseResults.costUsd,
       })
       .from(t.evalCaseResults)
       .innerJoin(t.evalSuiteRuns, eq(t.evalCaseResults.runId, t.evalSuiteRuns.id))
@@ -76,6 +80,8 @@ export class EvalRepository implements EvalStore {
               status: l.status,
               expectedCount: l.expectation.filter((i) => i.kind === 'must_find').length,
               gotCount: l.kept.length,
+              durationMs: l.durationMs,
+              costUsd: l.costUsd,
             }
           : null,
       };
@@ -191,7 +197,7 @@ export class EvalRepository implements EvalStore {
           workspaceId: run.workspaceId,
           ownerKind: run.owner.kind,
           ownerId: run.owner.id,
-          scope: 'full',
+          scope: run.scope,
           status: 'queued',
           progressTotal: run.total,
           datasetVersion: run.datasetVersion,
@@ -298,6 +304,66 @@ export class EvalRepository implements EvalStore {
         ),
       )
       .orderBy(desc(t.evalSuiteRuns.createdAt), desc(t.evalSuiteRuns.id));
+  }
+
+  async countCasesByOwner(workspaceId: string, kind: OwnerRef['kind']): Promise<Map<string, number>> {
+    const rows = await this.db
+      .select({ ownerId: t.evalCases.ownerId, n: sql<number>`count(*)::int` })
+      .from(t.evalCases)
+      .where(and(eq(t.evalCases.workspaceId, workspaceId), eq(t.evalCases.ownerKind, kind)))
+      .groupBy(t.evalCases.ownerId);
+    return new Map(rows.map((r) => [r.ownerId, r.n]));
+  }
+
+  async listCountedRuns(workspaceId: string, owner: OwnerRef): Promise<EvalSuiteRunRow[]> {
+    return this.db
+      .select()
+      .from(t.evalSuiteRuns)
+      .where(
+        and(
+          eq(t.evalSuiteRuns.workspaceId, workspaceId),
+          eq(t.evalSuiteRuns.ownerKind, owner.kind),
+          eq(t.evalSuiteRuns.ownerId, owner.id),
+          COUNTED,
+        ),
+      )
+      .orderBy(desc(t.evalSuiteRuns.createdAt), desc(t.evalSuiteRuns.id));
+  }
+
+  async listCountedRunsByKind(workspaceId: string, kind: OwnerRef['kind']): Promise<EvalSuiteRunRow[]> {
+    return this.db
+      .select()
+      .from(t.evalSuiteRuns)
+      .where(and(eq(t.evalSuiteRuns.workspaceId, workspaceId), eq(t.evalSuiteRuns.ownerKind, kind), COUNTED))
+      .orderBy(desc(t.evalSuiteRuns.createdAt), desc(t.evalSuiteRuns.id));
+  }
+
+  async listRecentRunsByKind(
+    workspaceId: string,
+    kind: OwnerRef['kind'],
+    limit: number,
+  ): Promise<EvalSuiteRunRow[]> {
+    return this.db
+      .select()
+      .from(t.evalSuiteRuns)
+      .where(and(eq(t.evalSuiteRuns.workspaceId, workspaceId), eq(t.evalSuiteRuns.ownerKind, kind)))
+      .orderBy(desc(t.evalSuiteRuns.createdAt), desc(t.evalSuiteRuns.id))
+      .limit(limit);
+  }
+
+  async sweepInterruptedAll(workspaceId: string, createdBefore: Date, finishedAt: Date): Promise<number> {
+    const rows = await this.db
+      .update(t.evalSuiteRuns)
+      .set({ status: 'failed', error: INTERRUPTED_ERROR, finishedAt })
+      .where(
+        and(
+          eq(t.evalSuiteRuns.workspaceId, workspaceId),
+          inArray(t.evalSuiteRuns.status, [...ACTIVE]),
+          lt(t.evalSuiteRuns.createdAt, createdBefore),
+        ),
+      )
+      .returning({ id: t.evalSuiteRuns.id });
+    return rows.length;
   }
 
   async getRun(workspaceId: string, runId: string): Promise<RunWithResults | undefined> {

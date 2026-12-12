@@ -67,6 +67,8 @@ export const agentKeys = {
   providerModels: (provider: Id) => ["provider-models", provider] as const,
   /** Ordered skill links of one agent (agent editor → Skills tab). */
   skills: (id: Id) => ["agent-skills", id] as const,
+  /** Config snapshots of one agent (which versions can be promoted). */
+  versions: (id: Id) => ["agent-versions", id] as const,
 };
 
 export const skillKeys = {
@@ -78,17 +80,29 @@ export const skillKeys = {
   versions: (id: Id) => ["skill-versions", id] as const,
 };
 
+/** Who owns an eval suite: an agent or a skill. An agent and a skill never share a cache entry. */
+export interface EvalOwner {
+  kind: "agent" | "skill";
+  id: string;
+}
+
 export const evalKeys = {
-  /** Prefix of every eval cache (cases, runs, run details, drafts). */
+  /** Prefix of every eval cache (cases, runs, run details, drafts, overview, dashboards). */
   all: ["eval"] as const,
-  /** An agent's cases with their last result (Evals tab). */
-  cases: (agentId: Id) => ["eval", "cases", agentId] as const,
-  /** An agent's run history (Evals tab; polled while a run is active). */
-  runs: (agentId: Id) => ["eval", "runs", agentId] as const,
+  /** An owner's cases with their last result (Evals tabs). */
+  cases: (owner: EvalOwner) => ["eval", "cases", owner.kind, owner.id] as const,
+  /** An owner's run history (Evals tabs; polled while a run is active). */
+  runs: (owner: EvalOwner) => ["eval", "runs", owner.kind, owner.id] as const,
   /** One run with its case results. */
   run: (runId: Id) => ["eval", "run", runId] as const,
   /** Draft case built from a finding (case modal). */
   draft: (findingId: Id) => ["eval", "draft", findingId] as const,
+  /** /eval overview: one card per agent plus the recent runs. */
+  overview: ["eval", "overview"] as const,
+  /** One agent dashboard for one range in days. */
+  dashboard: (agentId: Id, days: number) => ["eval", "dashboard", agentId, days] as const,
+  /** Prefix: every range of one agent dashboard. */
+  dashboardAll: (agentId: Id) => ["eval", "dashboard", agentId] as const,
 };
 
 export const conventionKeys = {

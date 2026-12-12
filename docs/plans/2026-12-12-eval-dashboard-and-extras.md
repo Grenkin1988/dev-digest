@@ -1,6 +1,6 @@
 # Development Plan: Eval Dashboard and extras (L06, P1 + P2)
 
-Status: approved
+Status: done
 Plan audit: ready for approval · 2026-12-12 · re-plans 1/2 (2 minor plan gaps found, both fixed)
 
 Suggested file: `docs/plans/2026-12-12-eval-dashboard-and-extras.md`

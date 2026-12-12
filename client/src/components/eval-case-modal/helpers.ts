@@ -2,9 +2,10 @@
    validation and the mapping of server 400/409 details to field errors. */
 // Runtime value: import the contract file directly. The barrel re-exports `./contracts/*.js`
 // specifiers that Next/webpack cannot map to `.ts`; type-only barrel imports are erased.
-import { EvalCaseSave } from "@devdigest/shared/contracts/eval";
-import type { EvalCaseDraft, EvalCaseDto, EvalExpectationItem } from "@devdigest/shared";
+import { EvalCaseSave, EvalExpectationItem } from "@devdigest/shared/contracts/eval";
+import type { EvalCaseDraft, EvalCaseDto } from "@devdigest/shared";
 import { ApiError } from "@/lib/api";
+import { parseDiffFiles, uncitableItems, type UncitableItem } from "./diff-files";
 
 export type FieldKey = "name" | "owner" | "input_diff" | "input_meta" | "expected_output" | "notes" | "form";
 
@@ -65,6 +66,16 @@ export function caseToForm(c: EvalCaseDto): CaseFormState {
   };
 }
 
+/** A new case: nothing filled, an empty expectation array, owned by `ownerId` (an agent or a skill). */
+export function emptyForm(ownerId: string): CaseFormState {
+  return { name: "", ownerAgentId: ownerId, inputDiff: "", metaTitle: "", metaBody: "", expectation: "[]", notes: "", confirmed: false };
+}
+
+/** A duration in seconds with one decimal, e.g. "4.1 s". */
+export function formatDuration(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
 /** The expectation text as items, or `null` when it is not a JSON array. */
 export function parseExpectation(text: string): unknown[] | null {
   try {
@@ -73,6 +84,49 @@ export function parseExpectation(text: string): unknown[] | null {
   } catch {
     return null;
   }
+}
+
+/** What is wrong with the expectation text, if anything (the first problem, in the order of the checks). */
+export type ExpectationCheck =
+  | { ok: true; items: EvalExpectationItem[] }
+  | { ok: false; kind: "json"; reason: string }
+  | { ok: false; kind: "not_array" }
+  | { ok: false; kind: "item"; index: number; message: string }
+  | { ok: false; kind: "uncitable"; problem: UncitableItem };
+
+/**
+ * Checks the expectation text against the contract and the diff: it must be JSON, an array,
+ * every item must fit the contract (AC-52) and be citable in the case diff (SPEC-03 AC-7).
+ * The server re-checks all of it and stays final.
+ */
+export function checkExpectation(text: string, diffText: string): ExpectationCheck {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (e) {
+    return { ok: false, kind: "json", reason: e instanceof Error ? e.message : String(e) };
+  }
+  if (!Array.isArray(parsed)) return { ok: false, kind: "not_array" };
+  const items: EvalExpectationItem[] = [];
+  for (const [index, raw] of parsed.entries()) {
+    const item = EvalExpectationItem.safeParse(raw);
+    if (!item.success) {
+      const issue = item.error.issues[0];
+      const where = issue && issue.path.length > 0 ? `${issue.path.join(".")}: ` : "";
+      return { ok: false, kind: "item", index, message: `${where}${issue?.message ?? ""}`.trim() };
+    }
+    items.push(item.data);
+  }
+  const first = uncitableItems(items, parseDiffFiles(diffText))[0];
+  return first ? { ok: false, kind: "uncitable", problem: first } : { ok: true, items };
+}
+
+/** The expectation with one `must_find` template appended (existing items kept); `null` when it is not a JSON array. */
+export function insertSkeleton(text: string, diffText: string): string | null {
+  const items = parseExpectation(text);
+  if (!items) return null;
+  const file = parseDiffFiles(diffText)[0]?.path ?? "";
+  return formatExpectation([...items, { kind: "must_find", file, start_line: 1 }] as EvalExpectationItem[]);
 }
 
 /** True when the expectation text has at least one `must_not_flag` item. */
@@ -187,10 +241,14 @@ export function buildSaveBody(
   return { ok: false, errors: groupFieldErrors(fields) };
 }
 
-/** Save is allowed once the owner is known and, when needed, the must_not_flag item is confirmed. */
+/**
+ * Save is allowed once the owner is known, the expectation is valid and citable (AC-52) and,
+ * when needed, the must_not_flag item is confirmed.
+ */
 export function canSave(form: CaseFormState, opts: { needsConfirm: boolean; busy: boolean }): boolean {
   if (opts.busy) return false;
   if (form.ownerAgentId === "") return false;
+  if (!checkExpectation(form.expectation, form.inputDiff).ok) return false;
   if (opts.needsConfirm && hasMustNotFlag(form.expectation) && !form.confirmed) return false;
   return true;
 }

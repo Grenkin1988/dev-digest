@@ -27,3 +27,22 @@ export const DRAFT_FALLBACK_NAME = 'Eval case';
 
 /** Agent owner kind (skills arrive with SPEC-04). */
 export const AGENT_OWNER = 'agent' as const;
+
+/** Skill owner kind (SPEC-04): a skill's cases and runs live in the same tables as an agent's. */
+export const SKILL_OWNER = 'skill' as const;
+
+/** Points on an overview card's sparkline (the last N counted runs). */
+export const SPARKLINE_RUNS = 10;
+
+/** Rows of "recent runs" on the overview. */
+export const RECENT_RUNS = 20;
+
+/** A metric must fall by at least this much (2 percentage points) to raise a drop alert. */
+export const DROP_ALERT_THRESHOLD = 0.02;
+
+/** Dashboard range: default and upper bound, in whole days. */
+export const RANGE_DEFAULT_DAYS = 30;
+export const RANGE_MAX_DAYS = 365;
+
+/** One day in milliseconds, for the dashboard range cutoff. */
+export const DAY_MS = 86_400_000;

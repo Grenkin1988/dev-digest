@@ -96,6 +96,9 @@ export const EvalCaseLastResult = z.object({
   status: EvalCaseStatus,
   expected_count: z.number().int().min(0),
   got_count: z.number().int().min(0),
+  /** How long that case took, and what it cost (`null` = no price known). */
+  duration_ms: z.number().int().min(0),
+  cost_usd: z.number().nullable(),
 });
 export type EvalCaseLastResult = z.infer<typeof EvalCaseLastResult>;
 
@@ -134,9 +137,24 @@ export type EvalRunScope = z.infer<typeof EvalRunScope>;
 export const EvalRunStatus = z.enum(['queued', 'running', 'done', 'partial', 'failed']);
 export type EvalRunStatus = z.infer<typeof EvalRunStatus>;
 
-/** Body of `POST /agents/:id/eval-runs`: empty. Any field (even `case_id`) is rejected. */
-export const EvalRunStart = z.object({}).strict();
+/**
+ * Body of `POST /agents/:id/eval-runs`: empty = a full run; `case_id` = a single-case run
+ * (SPEC-04). Any other field is rejected.
+ */
+export const EvalRunStart = z.object({ case_id: z.string().uuid().optional() }).strict();
 export type EvalRunStart = z.infer<typeof EvalRunStart>;
+
+/** Body of `POST /skills/:id/eval-runs`: the host agent is required (SPEC-04). */
+export const EvalSkillRunStart = z
+  .object({ host_agent_id: z.string().uuid(), case_id: z.string().uuid().optional() })
+  .strict();
+export type EvalSkillRunStart = z.infer<typeof EvalSkillRunStart>;
+
+/** Query of `GET /agents/:id/eval-dashboard`: whole days, 1 to 365, default 30. */
+export const EvalDashboardQuery = z.object({
+  days: z.coerce.number().int().min(1).max(365).default(30),
+});
+export type EvalDashboardQuery = z.infer<typeof EvalDashboardQuery>;
 
 export const EvalRunStartResponse = z.object({
   run_id: z.string().uuid(),
@@ -173,6 +191,8 @@ export const EvalSuiteRun = z.object({
   duration_ms: z.number().int().min(0),
   ran_at: z.string(),
   error: z.string().nullable(),
+  /** The host agent of a skill run (SPEC-04); `null` for agent-owned runs. */
+  host_agent_id: z.string().uuid().nullable(),
 });
 export type EvalSuiteRun = z.infer<typeof EvalSuiteRun>;
 
@@ -227,3 +247,90 @@ export const EvalSuiteRunDetail = EvalSuiteRun.extend({
   case_results: z.array(EvalCaseResultDto),
 });
 export type EvalSuiteRunDetail = z.infer<typeof EvalSuiteRunDetail>;
+
+// ---- dashboard and run-all (SPEC-04) ----------------------------------------
+
+/** One point of a card's sparkline (a counted run), oldest first. */
+export const EvalSparkPoint = z.object({
+  ran_at: z.string(),
+  recall: z.number().nullable(),
+  precision: z.number().nullable(),
+  citation_accuracy: z.number().nullable(),
+});
+export type EvalSparkPoint = z.infer<typeof EvalSparkPoint>;
+
+/** One card per agent that has cases; metrics are `null` ("n/a") with no counted run. */
+export const EvalOverviewCard = z.object({
+  agent_id: z.string().uuid(),
+  agent_name: z.string(),
+  provider: z.string(),
+  model: z.string(),
+  last_counted_at: z.string().nullable(),
+  recall: z.number().nullable(),
+  precision: z.number().nullable(),
+  citation_accuracy: z.number().nullable(),
+  /** At most the last 10 counted runs, oldest first. */
+  sparkline: z.array(EvalSparkPoint).max(10),
+});
+export type EvalOverviewCard = z.infer<typeof EvalOverviewCard>;
+
+export const EvalOverviewRun = EvalSuiteRun.extend({ agent_name: z.string() });
+export type EvalOverviewRun = z.infer<typeof EvalOverviewRun>;
+
+export const EvalOverview = z.object({
+  cards: z.array(EvalOverviewCard),
+  /** The 20 newest agent-owned runs of both scopes. */
+  recent_runs: z.array(EvalOverviewRun).max(20),
+});
+export type EvalOverview = z.infer<typeof EvalOverview>;
+
+export const EvalTrendPointDto = z.object({
+  run_id: z.string().uuid(),
+  ran_at: z.string(),
+  agent_version: z.number().int(),
+  dataset_version: z.number().int(),
+  recall: z.number().nullable(),
+  precision: z.number().nullable(),
+  citation_accuracy: z.number().nullable(),
+});
+export type EvalTrendPointDto = z.infer<typeof EvalTrendPointDto>;
+
+/** Where the dataset version changes: between trend points `index - 1` and `index`. */
+export const EvalDatasetChange = z.object({
+  index: z.number().int().min(1),
+  from: z.number().int(),
+  to: z.number().int(),
+});
+export type EvalDatasetChange = z.infer<typeof EvalDatasetChange>;
+
+export const EvalDropAlert = z.object({
+  metric: z.enum(['recall', 'precision', 'citation_accuracy']),
+  /** Percentage points lost against the previous counted run of the same dataset version. */
+  drop_points: z.number(),
+  agent_version: z.number().int(),
+  previous_agent_version: z.number().int(),
+  dataset_version: z.number().int(),
+});
+export type EvalDropAlert = z.infer<typeof EvalDropAlert>;
+
+export const EvalAgentDashboard = z.object({
+  agent_id: z.string().uuid(),
+  days: z.number().int(),
+  latest: EvalSuiteRun.nullable(),
+  previous: EvalSuiteRun.nullable(),
+  trend: z.array(EvalTrendPointDto),
+  dataset_changes: z.array(EvalDatasetChange),
+  alerts: z.array(EvalDropAlert),
+});
+export type EvalAgentDashboard = z.infer<typeof EvalAgentDashboard>;
+
+export const EvalRunAllSkipReason = z.enum(['disabled', 'no_cases', 'too_many_cases', 'active_run']);
+export type EvalRunAllSkipReason = z.infer<typeof EvalRunAllSkipReason>;
+
+export const EvalRunAllResponse = z.object({
+  started: z.array(z.object({ agent_id: z.string().uuid(), run_id: z.string().uuid() })),
+  skipped: z.array(
+    z.object({ agent_id: z.string().uuid(), agent_name: z.string(), reason: EvalRunAllSkipReason }),
+  ),
+});
+export type EvalRunAllResponse = z.infer<typeof EvalRunAllResponse>;

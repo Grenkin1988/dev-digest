@@ -193,4 +193,122 @@ d('eval pipeline (database)', () => {
     expect(await db().select().from(t.evalDatasets).where(eq(t.evalDatasets.ownerId, id))).toHaveLength(0);
     expect(workspaceId).toBeTruthy();
   });
+
+  // ---- SPEC-04: single-case runs, overview, dashboard, skill owner -----------------
+
+  async function newAgent(name: string): Promise<string> {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/agents',
+      payload: { name, provider: 'openrouter', model: 'm', system_prompt: 'p' },
+    });
+    return res.json().id as string;
+  }
+  async function newSkill(name: string): Promise<string> {
+    const [row] = await db()
+      .insert(t.skills)
+      .values({ workspaceId, name, description: 'd', type: 'rubric', source: 'manual', body: 'Skill body.' })
+      .returning({ id: t.skills.id });
+    return row!.id;
+  }
+
+  it('a single-case run stores one case and scope single_case, and never counts toward the cards (AC-54, AC-56)', async () => {
+    const agent = await newAgent('Single-case agent');
+    const first = (await createCase(agent, { name: 'one' })).json().id as string;
+    await createCase(agent, { name: 'two' });
+    const start = await app.inject({ method: 'POST', url: `/agents/${agent}/eval-runs`, payload: { case_id: first } });
+    expect(start.statusCode).toBe(202);
+    const run = await waitForRun(start.json().run_id as string);
+    // Exactly the chosen case ran, and the run is labelled single_case.
+    expect(run).toMatchObject({ scope: 'single_case', status: 'done', progress: { done: 1, total: 1 } });
+    expect(run.case_results.map((r: { case_name: string }) => r.case_name)).toEqual(['one']);
+    // The case list now shows how long the case took and what it cost.
+    const list = (await app.inject({ method: 'GET', url: `/agents/${agent}/eval-cases` })).json();
+    const oneItem = list.find((c: { name: string }) => c.name === 'one');
+    expect(oneItem.last_result).toMatchObject({ status: 'passed', expected_count: 1, got_count: 1 });
+    expect(typeof oneItem.last_result.duration_ms).toBe('number');
+    expect(list.find((c: { name: string }) => c.name === 'two').last_result).toBeNull();
+    // The agent has cases but no counted run: an n/a card; the run still shows in recent runs.
+    const overview = (await app.inject({ method: 'GET', url: '/eval/overview' })).json();
+    expect(overview.cards.find((c: { agent_id: string }) => c.agent_id === agent)).toMatchObject({
+      recall: null,
+      precision: null,
+      citation_accuracy: null,
+      last_counted_at: null,
+      sparkline: [],
+    });
+    expect(overview.recent_runs.find((r: { id: string }) => r.id === run.id)).toMatchObject({ scope: 'single_case', agent_name: 'Single-case agent' });
+    // A case of another agent is refused at the field.
+    const other = await newAgent('Other agent');
+    const foreign = await app.inject({ method: 'POST', url: `/agents/${other}/eval-runs`, payload: { case_id: first } });
+    expect(foreign.statusCode).toBe(400);
+  });
+
+  it('the seeded agent has a counted card and a dashboard with tiles and a trend (AC-43, AC-45)', async () => {
+    const [agent] = await db().select().from(t.agents).where(eq(t.agents.name, SEED_EVAL_AGENT));
+    const overview = (await app.inject({ method: 'GET', url: '/eval/overview' })).json();
+    const card = overview.cards.find((c: { agent_id: string }) => c.agent_id === agent!.id);
+    // Two seeded counted runs: metrics and a two-point sparkline, oldest first.
+    expect(card.recall).not.toBeNull();
+    expect(card.sparkline).toHaveLength(2);
+    expect(card.sparkline[0].ran_at <= card.sparkline[1].ran_at).toBe(true);
+    // Skill-owned runs never reach the overview.
+    expect(overview.recent_runs.every((r: { owner_kind: string }) => r.owner_kind === 'agent')).toBe(true);
+    expect(overview.recent_runs.length).toBeLessThanOrEqual(20);
+    const dash = (await app.inject({ method: 'GET', url: `/agents/${agent!.id}/eval-dashboard?days=365` })).json();
+    expect(dash.latest).not.toBeNull();
+    expect(dash.previous).not.toBeNull();
+    expect(dash.trend).toHaveLength(2);
+    expect((await app.inject({ method: 'GET', url: `/agents/${agent!.id}/eval-dashboard?days=0` })).statusCode).toBe(400);
+  });
+
+  it('the overview sweeps a stale run workspace-wide before reading (AC-24)', async () => {
+    const agent = await newAgent('Stale agent');
+    await createCase(agent);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const original = llm.completeStructured.bind(llm);
+    const spy = vi.spyOn(llm, 'completeStructured').mockImplementation(async (req) => {
+      await gate;
+      return original(req);
+    });
+    const runId = (await app.inject({ method: 'POST', url: `/agents/${agent}/eval-runs`, payload: {} })).json().run_id as string;
+    await db().execute(sql`UPDATE eval_suite_runs SET created_at = now() - interval '31 minutes' WHERE id = ${runId}`);
+    const overview = (await app.inject({ method: 'GET', url: '/eval/overview' })).json();
+    // The overview read itself persisted the failure.
+    expect(overview.recent_runs.find((r: { id: string }) => r.id === runId)).toMatchObject({ status: 'failed', error: 'interrupted' });
+    release();
+    await new Promise((r) => setTimeout(r, 200));
+    spy.mockRestore();
+  });
+
+  it('a skill run stores its host and skill versions, and deleting the skill wipes only its eval data (AC-59, AC-60)', async () => {
+    const host = await newAgent('Skill host');
+    const skill = await newSkill('Eval skill');
+    const survivor = await newSkill('Surviving skill');
+    const caseId = (await app.inject({ method: 'POST', url: `/skills/${skill}/eval-cases`, payload: caseBody() })).json().id as string;
+    await app.inject({ method: 'POST', url: `/skills/${survivor}/eval-cases`, payload: caseBody() });
+    const noHost = await app.inject({ method: 'POST', url: `/skills/${skill}/eval-runs`, payload: {} });
+    expect(noHost.statusCode).toBe(400);
+    const start = await app.inject({ method: 'POST', url: `/skills/${skill}/eval-runs`, payload: { host_agent_id: host, case_id: caseId } });
+    expect(start.statusCode).toBe(202);
+    const run = await waitForRun(start.json().run_id as string);
+    // The run belongs to the skill, was hosted by the agent and is a single-case run.
+    expect(run).toMatchObject({ owner_kind: 'skill', owner_id: skill, host_agent_id: host, scope: 'single_case', status: 'done' });
+    const [row] = await db().select().from(t.evalSuiteRuns).where(eq(t.evalSuiteRuns.id, run.id));
+    expect(row!.snapshot).toMatchObject({ hostAgentId: host, hostAgentVersion: 1, skillId: skill, skillVersion: 1 });
+    expect(row!.skillVersions).toEqual([{ skill_id: skill, version: 1 }]);
+    const history = (await app.inject({ method: 'GET', url: `/skills/${skill}/eval-runs` })).json();
+    expect(history.map((r: { id: string }) => r.id)).toEqual([run.id]);
+
+    expect((await app.inject({ method: 'DELETE', url: `/skills/${skill}` })).statusCode).toBeLessThan(300);
+    // Cases, runs, results and the dataset row of the deleted skill are gone ...
+    expect(await db().select().from(t.evalCases).where(eq(t.evalCases.ownerId, skill))).toHaveLength(0);
+    expect(await db().select().from(t.evalSuiteRuns).where(eq(t.evalSuiteRuns.ownerId, skill))).toHaveLength(0);
+    expect(await db().select().from(t.evalCaseResults).where(eq(t.evalCaseResults.runId, run.id))).toHaveLength(0);
+    expect(await db().select().from(t.evalDatasets).where(eq(t.evalDatasets.ownerId, skill))).toHaveLength(0);
+    // ... and another skill's data is untouched.
+    expect(await db().select().from(t.evalCases).where(eq(t.evalCases.ownerId, survivor))).toHaveLength(1);
+    expect(await datasetVersion(survivor)).toBe(1);
+  });
 });

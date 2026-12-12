@@ -2,9 +2,11 @@ import { describe, it, expect } from "vitest";
 import { estimateTokens, formatDate, resolveTab } from "./helpers";
 
 describe("resolveTab", () => {
-  it("accepts the four tabs and falls back to config", () => {
+  it("accepts every tab, the Evals tab included, and falls back to config", () => {
     expect(resolveTab("versions")).toBe("versions");
-    expect(resolveTab("evals")).toBe("config");
+    // AC-58: the Skill editor has an Evals tab, so ?tab=evals is a real tab now.
+    expect(resolveTab("evals")).toBe("evals");
+    expect(resolveTab("unknown")).toBe("config");
     expect(resolveTab(null)).toBe("config");
   });
 });

@@ -4,6 +4,7 @@ import type {
   EvalCaseMeta,
   EvalMatchPair,
   EvalResultFinding,
+  EvalRunScope,
   EvalRunStatus,
   EvalSkillVersion,
   EvalSuiteOwnerKind,
@@ -18,6 +19,7 @@ import type {
   EvalCaseRow,
   EvalRunSnapshot,
   EvalSuiteRunRow,
+  SkillRow,
 } from '../../db/rows.js';
 import type { CostEstimator } from '../reviews/cost.js';
 import type { SnapshotSkill } from './helpers.js';
@@ -53,6 +55,8 @@ export interface CaseLastResult {
   status: 'passed' | 'failed' | 'error';
   expectedCount: number;
   gotCount: number;
+  durationMs: number;
+  costUsd: number | null;
 }
 
 export interface CaseListRow {
@@ -68,6 +72,8 @@ export interface OwnerSnapshot {
 export interface NewRun {
   workspaceId: string;
   owner: OwnerRef;
+  /** `full` snapshots every case; `single_case` holds exactly one (SPEC-04). */
+  scope: EvalRunScope;
   datasetVersion: number;
   agentVersion: number;
   skillVersions: EvalSkillVersion[];
@@ -137,6 +143,16 @@ export interface EvalStore {
   saveCaseResult(runId: string, result: CaseResultWrite, progressDone: number): Promise<boolean>;
   finishRun(runId: string, finish: RunFinish): Promise<boolean>;
   listRuns(workspaceId: string, owner: OwnerRef): Promise<EvalSuiteRunRow[]>;
+  /** Case counts per owner id of one kind, in one query (run-all, overview). */
+  countCasesByOwner(workspaceId: string, kind: EvalSuiteOwnerKind): Promise<Map<string, number>>;
+  /** The owner's counted runs (full scope, done or partial), newest first. */
+  listCountedRuns(workspaceId: string, owner: OwnerRef): Promise<EvalSuiteRunRow[]>;
+  /** Counted runs of every owner of one kind, newest first. */
+  listCountedRunsByKind(workspaceId: string, kind: EvalSuiteOwnerKind): Promise<EvalSuiteRunRow[]>;
+  /** The newest runs of one owner kind, both scopes and any status. */
+  listRecentRunsByKind(workspaceId: string, kind: EvalSuiteOwnerKind, limit: number): Promise<EvalSuiteRunRow[]>;
+  /** Fail every owner's runs in the workspace that stayed active past the cutoff. Returns how many. */
+  sweepInterruptedAll(workspaceId: string, createdBefore: Date, finishedAt: Date): Promise<number>;
   getRun(workspaceId: string, runId: string): Promise<RunWithResults | undefined>;
   /** Remove the owner's runs (results cascade), cases and dataset version (AC-62). */
   deleteOwnerData(workspaceId: string, owner: OwnerRef): Promise<void>;
@@ -170,6 +186,10 @@ export interface EvalLogger {
 export interface EvalDeps {
   store: EvalStore;
   getAgent: (workspaceId: string, agentId: string) => Promise<AgentRow | undefined>;
+  /** A skill of the workspace (any enabled state), or undefined. */
+  getSkill: (workspaceId: string, skillId: string) => Promise<SkillRow | undefined>;
+  /** Every agent of the workspace (run-all, overview). */
+  listAgents: (workspaceId: string) => Promise<AgentRow[]>;
   /** The agent's linked skills that are globally enabled, in link order. */
   enabledSkills: (agentId: string) => Promise<SnapshotSkill[]>;
   findingSource: (workspaceId: string, findingId: string) => Promise<FindingSource | undefined>;

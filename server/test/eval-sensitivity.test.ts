@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StructuredRequest } from '@devdigest/shared';
 import { SEED_EVAL_CASES, SEED_EVAL_V1_PROMPT } from '../src/db/seed-evals.js';
-import { AGENT_ID, WS, makeAgent, makeEnv, reviewFixture, type EvalEnv } from './helpers/eval-fakes.js';
+import { AGENT_ID, AGENT_REF, WS, makeAgent, makeEnv, reviewFixture, type EvalEnv } from './helpers/eval-fakes.js';
 
 /**
  * AC-39: the seeded case set, run three times against a fake model whose output depends on
@@ -37,7 +37,7 @@ async function runWith(env: EvalEnv, systemPrompt: string) {
     const data = req.schema.parse(fakeModel(req as StructuredRequest<unknown>)) as never;
     return { data, model: req.model, tokensIn: 10, tokensOut: 5, costUsd: 0.001, raw: '{}', attempts: 1 };
   });
-  const { run_id } = await env.service.startRun(WS, AGENT_ID, {});
+  const { run_id } = await env.service.startRun(WS, AGENT_REF, {});
   await env.drain();
   vi.restoreAllMocks();
   return env.service.getRun(WS, run_id);
@@ -51,7 +51,7 @@ describe('seeded set sensitivity (AC-39)', () => {
   it('a bad prompt scores lower than the baseline, and a modified prompt differs from it', async () => {
     const env = makeEnv();
     for (const c of SEED_EVAL_CASES) {
-      await env.service.createCase(WS, AGENT_ID, { name: c.name, input_diff: c.diff, input_meta: c.meta, expected_output: c.expected });
+      await env.service.createCase(WS, AGENT_REF, { name: c.name, input_diff: c.diff, input_meta: c.meta, expected_output: c.expected });
     }
 
     const baseline = await runWith(env, SEED_EVAL_V1_PROMPT);

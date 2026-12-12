@@ -7,13 +7,21 @@
  *   GET    /eval-cases/:id               → one case
  *   PUT    /eval-cases/:id               → edit a case (bumps the dataset version)
  *   DELETE /eval-cases/:id               → delete a case (bumps the version, keeps past results)
- *   POST   /agents/:id/eval-runs         → snapshot + queue a full run (202), executed in process
+ *   POST   /agents/:id/eval-runs         → snapshot + queue a full run, or one case with `case_id` (202)
  *   GET    /agents/:id/eval-runs         → run history, newest first
  *   GET    /eval-runs/:id                → one run with its case results
+ *   GET    /eval/overview                → one card per agent with cases + the 20 newest agent runs
+ *   POST   /eval/run-all                 → one full run per eligible agent (202) + the skipped ones
+ *   GET    /agents/:id/eval-dashboard    → tiles, trend, dataset changes and drop alerts (?days=)
+ *   GET    /skills/:id/eval-cases        → the skill's cases, each with its last result
+ *   POST   /skills/:id/eval-cases        → create a skill case
+ *   POST   /skills/:id/eval-runs         → queue a skill run on a host agent, or one case (202)
+ *   GET    /skills/:id/eval-runs         → the skill's run history, newest first
  *
  * Bodies are transport-loose (`z.unknown()`): the service validates them with the strict
  * contract schemas so every failure is a 400 with `error.details` (a zod body failure at
  * the route would be 422). Every id is checked against the caller's workspace (404).
+ * The dashboard `days` query is loose for the same reason (a bad value is a 400, not a 422).
  */
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
@@ -23,6 +31,9 @@ import {
   EvalCaseDraft,
   EvalCaseDto,
   EvalCaseListResponse,
+  EvalAgentDashboard,
+  EvalOverview,
+  EvalRunAllResponse,
   EvalRunStartResponse,
   EvalSuiteRunDetail,
   EvalSuiteRunListResponse,
@@ -31,6 +42,10 @@ import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 
 const LooseBody = z.unknown();
+const LooseDashboardQuery = z.object({ days: z.unknown().optional() });
+
+const agentOf = (id: string) => ({ kind: 'agent' as const, id });
+const skillOf = (id: string) => ({ kind: 'skill' as const, id });
 
 export default async function evalRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
@@ -51,7 +66,7 @@ export default async function evalRoutes(appBase: FastifyInstance) {
     { schema: { params: IdParams, response: { 200: EvalCaseListResponse } } },
     async (req) => {
       const { workspaceId } = await getContext(container, req);
-      return service.listCases(workspaceId, req.params.id);
+      return service.listCases(workspaceId, agentOf(req.params.id));
     },
   );
 
@@ -60,7 +75,7 @@ export default async function evalRoutes(appBase: FastifyInstance) {
     { schema: { params: IdParams, body: LooseBody, response: { 201: EvalCaseDto } } },
     async (req, reply) => {
       const { workspaceId } = await getContext(container, req);
-      const created = await service.createCase(workspaceId, req.params.id, req.body);
+      const created = await service.createCase(workspaceId, agentOf(req.params.id), req.body);
       reply.code(201);
       return created;
     },
@@ -98,7 +113,7 @@ export default async function evalRoutes(appBase: FastifyInstance) {
     { schema: { params: IdParams, body: LooseBody, response: { 202: EvalRunStartResponse } } },
     async (req, reply) => {
       const { workspaceId } = await getContext(container, req);
-      const started = await service.startRun(workspaceId, req.params.id, req.body);
+      const started = await service.startRun(workspaceId, agentOf(req.params.id), req.body);
       reply.code(202);
       return started;
     },
@@ -109,7 +124,7 @@ export default async function evalRoutes(appBase: FastifyInstance) {
     { schema: { params: IdParams, response: { 200: EvalSuiteRunListResponse } } },
     async (req) => {
       const { workspaceId } = await getContext(container, req);
-      return service.listRuns(workspaceId, req.params.id);
+      return service.listRuns(workspaceId, agentOf(req.params.id));
     },
   );
 
@@ -119,6 +134,67 @@ export default async function evalRoutes(appBase: FastifyInstance) {
     async (req) => {
       const { workspaceId } = await getContext(container, req);
       return service.getRun(workspaceId, req.params.id);
+    },
+  );
+
+  app.get('/eval/overview', { schema: { response: { 200: EvalOverview } } }, async (req) => {
+    const { workspaceId } = await getContext(container, req);
+    return service.overview(workspaceId);
+  });
+
+  app.post('/eval/run-all', { schema: { response: { 202: EvalRunAllResponse } } }, async (req, reply) => {
+    const { workspaceId } = await getContext(container, req);
+    const result = await service.runAll(workspaceId);
+    reply.code(202);
+    return result;
+  });
+
+  app.get(
+    '/agents/:id/eval-dashboard',
+    { schema: { params: IdParams, querystring: LooseDashboardQuery, response: { 200: EvalAgentDashboard } } },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      return service.dashboard(workspaceId, req.params.id, req.query);
+    },
+  );
+
+  app.get(
+    '/skills/:id/eval-cases',
+    { schema: { params: IdParams, response: { 200: EvalCaseListResponse } } },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      return service.listCases(workspaceId, skillOf(req.params.id));
+    },
+  );
+
+  app.post(
+    '/skills/:id/eval-cases',
+    { schema: { params: IdParams, body: LooseBody, response: { 201: EvalCaseDto } } },
+    async (req, reply) => {
+      const { workspaceId } = await getContext(container, req);
+      const created = await service.createCase(workspaceId, skillOf(req.params.id), req.body);
+      reply.code(201);
+      return created;
+    },
+  );
+
+  app.post(
+    '/skills/:id/eval-runs',
+    { schema: { params: IdParams, body: LooseBody, response: { 202: EvalRunStartResponse } } },
+    async (req, reply) => {
+      const { workspaceId } = await getContext(container, req);
+      const started = await service.startRun(workspaceId, skillOf(req.params.id), req.body);
+      reply.code(202);
+      return started;
+    },
+  );
+
+  app.get(
+    '/skills/:id/eval-runs',
+    { schema: { params: IdParams, response: { 200: EvalSuiteRunListResponse } } },
+    async (req) => {
+      const { workspaceId } = await getContext(container, req);
+      return service.listRuns(workspaceId, skillOf(req.params.id));
     },
   );
 }

@@ -1,6 +1,6 @@
 # Spec: Eval Dashboard and extras (L06, tiers P1 and P2)
 Spec ID: SPEC-04
-Status: approved
+Status: implemented
 Packages: server, client (P2 also adds cases under the separate `evals/` harness)
 Supersedes: —
 Depends on: [SPEC-03 Eval Pipeline (L06)](SPEC-03-eval-pipeline.md)
@@ -236,3 +236,20 @@ rendered as plain text, never as HTML.
 
 ## Open questions
 none
+
+## Implementation
+Implemented by `/sdd-run-lite` on 2026-12-12 (plan [2026-12-12-eval-dashboard-and-extras](../docs/plans/2026-12-12-eval-dashboard-and-extras.md), base `e97b902`). Paths: `EVAL` = `server/src/modules/eval`, `CE` = `client/src/components/eval`, `CM` = `client/src/components/eval-case-modal`, `DASH` = `client/src/app/eval/[agentId]/_components`. One reviewer per lane (server, client) read the core files in full; all ACs were marked met. AC-61's real-model run (`cd evals && pnpm eval:skills`, plan step 22) is the user's manual step and was not run in this session.
+
+| AC | Where |
+|----|-------|
+| AC-42 | `client/src/vendor/ui/nav.ts` (SKILLS LAB item); test `client/src/components/app-shell/helpers.test.ts` |
+| AC-43, AC-70 | `EVAL/service.ts:224` (`overview`), `EVAL/dashboard.ts:106` (`overviewCard`), `EVAL/repository.ts` (`listRecentRunsByKind`, `countCasesByOwner`, `listCountedRunsByKind`), `GET /eval/overview`; `client/src/app/eval/_components/EvalOverviewView/EvalOverviewView.tsx` (`AgentCard`, `RecentRuns`), `client/src/lib/hooks/eval.ts` (`useEvalOverview`); tests `server/test/eval-service.test.ts:666`, `server/test/eval-dashboard.test.ts:186,197`, `server/test/eval-routes.test.ts:199`, `EvalOverviewView.test.tsx` |
+| AC-44 | `EVAL/service.ts:273` (`runAll`), `POST /eval/run-all`; `EvalOverviewView.tsx` (`RunAllSummary`, `role="status"`), `useRunAllAgents`; tests `server/test/eval-service.test.ts:792`, `server/test/eval-routes.test.ts:211`, `EvalOverviewView.test.tsx` |
+| AC-45, AC-48, AC-66 | `EVAL/service.ts:246` (`dashboard`), `EVAL/dashboard.ts:27,41,75,100` (`parseRange`, `trendPoints`, `dropAlerts`, `latestAndPrevious`), `GET /agents/:id/eval-dashboard`; `DASH/AgentDashboardView/AgentDashboardView.tsx`, `DASH/AgentDashboardView/helpers.ts` (`parseDaysParam`); tests `server/test/eval-dashboard.test.ts`, `server/test/eval-service.test.ts:732`, `server/test/eval-routes.test.ts:223`, `server/test/eval.it.test.ts:247`, `AgentDashboardView.test.tsx`, `AgentDashboardView/helpers.test.ts` |
+| AC-46, AC-47 | `EVAL/dashboard.ts:58` (`datasetChanges`); `DASH/TrendChart/TrendChart.tsx` (`TrendChart`); tests `server/test/eval-dashboard.test.ts:93`, `TrendChart.test.tsx`, `TrendChart/helpers.test.ts` |
+| AC-49, AC-50, AC-65 | `server/src/modules/agents/repository.ts:190` (`promoteFromVersion`), `server/src/modules/agents/service.ts:158` (`promoteVersion`), `server/src/modules/agents/routes.ts:145`; `CE/CompareView/CompareView.tsx` (`PromoteBar`), `CE/helpers.ts` (`promoteState`), `client/src/lib/hooks/agents.ts` (`useAgentVersions`, `usePromoteAgentVersion`); tests `server/test/agents-promote.test.ts`, `server/test/agents-versions.it.test.ts:193`, `CE/CompareView/CompareView.test.tsx`, `CE/helpers.test.ts` |
+| AC-51, AC-52, AC-53, AC-54, AC-67, AC-69 | `CM/_components/CaseForm.tsx`, `CM/_components/FilesTab.tsx`, `CM/_components/LastResult.tsx`, `CM/diff-files.ts`, `CM/helpers.ts` (`checkExpectation`, `canSave`, `insertSkeleton`); `EVAL/service.ts:136` and `EVAL/repository.ts` (last-result duration and cost); tests `CM/EvalCaseModal.test.tsx`, `CM/diff-files.test.ts`, `CM/helpers.test.ts`, `server/test/eval-service.test.ts:560`, `server/test/eval.it.test.ts:215` |
+| AC-55, AC-56, AC-57 | `EVAL/service.ts:126,179,379` (`listCases`, `startRun`, `queueRun`), `EVAL/dashboard.ts:20` (`isCounted`); `CE/EvalSuitePanel/EvalSuitePanel.tsx`, `CE/CaseList/CaseList.tsx`, `CE/RunHistory/RunHistory.tsx`, `CE/helpers.ts` (`isCountedRun`, `passCount`), `client/src/lib/hooks/eval.ts` (`evalRunBody`, `useStartEvalRun`); tests `server/test/eval-service.test.ts:506`, `server/test/eval-routes.test.ts:179`, `CE/EvalSuitePanel/EvalSuitePanel.test.tsx`, `client/src/lib/hooks/eval.test.ts`, `CM/EvalCaseModal.test.tsx` |
+| AC-58, AC-59, AC-68 | `EVAL/service.ts:352` (`skillRunConfig`), `/skills/:id/eval-cases` and `/skills/:id/eval-runs` in `EVAL/routes.ts`; `client/src/app/skills/_components/SkillEditor/_components/EvalsTab/EvalsTab.tsx`, `.../EvalsTab/helpers.ts` (`defaultHostId`), `client/src/lib/hooks/skills.ts` (`useAgentsSkillLinks`); tests `server/test/eval-service.test.ts:559`, `server/test/eval-routes.test.ts:247`, `server/test/eval.it.test.ts:285`, `SkillEvalsTab.test.tsx`, `CE/EvalSuitePanel/EvalSuitePanel.test.tsx` |
+| AC-60 | `server/src/modules/skills/service.ts:131` (`delete`), `server/src/platform/container.ts:248` (`deleteEvalData`), `EVAL/repository.ts:383` (`deleteOwnerData`); tests `server/test/skills-delete-eval.test.ts`, `server/test/eval.it.test.ts:285` |
+| AC-61 | `evals/skills/unit-testing/unit-testing.cases.ts` (cases "review-notifier …" and "eval-run-store …"), fixtures `evals/skills/unit-testing/fixtures/review-notifier.ts` and `eval-run-store.ts`; `cd evals && pnpm typecheck` green; real-model run is manual (`pnpm eval:skills`) |

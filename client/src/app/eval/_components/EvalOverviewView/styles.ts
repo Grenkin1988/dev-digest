@@ -1,0 +1,40 @@
+import type { CSSProperties } from "react";
+
+/** Co-located styles for the /eval overview. */
+export const s = {
+  wrap: { maxWidth: 1100, display: "flex", flexDirection: "column", gap: 24 } satisfies CSSProperties,
+  header: { display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" } satisfies CSSProperties,
+  h1: { fontSize: 22, fontWeight: 700, margin: 0, flex: 1 } satisfies CSSProperties,
+  h2: { fontSize: 15, fontWeight: 700, margin: 0 } satisfies CSSProperties,
+  summary: { fontSize: 13, color: "var(--text-secondary)", minHeight: 20 } satisfies CSSProperties,
+  section: { display: "flex", flexDirection: "column", gap: 12 } satisfies CSSProperties,
+  grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 12 } satisfies CSSProperties,
+  card: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 8,
+    padding: "14px 16px",
+    borderRadius: 10,
+    border: "1px solid var(--border)",
+    background: "var(--bg-elevated)",
+    color: "var(--text-primary)",
+    textDecoration: "none",
+  } satisfies CSSProperties,
+  cardHead: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 } satisfies CSSProperties,
+  name: { fontSize: 15, fontWeight: 600, overflowWrap: "anywhere" } satisfies CSSProperties,
+  muted: { fontSize: 12.5, color: "var(--text-muted)" } satisfies CSSProperties,
+  metric: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, fontSize: 13 } satisfies CSSProperties,
+  metricValue: { fontWeight: 600 } satisfies CSSProperties,
+  scroll: { overflowX: "auto" } satisfies CSSProperties,
+  table: { width: "100%", borderCollapse: "collapse", fontSize: 13 } satisfies CSSProperties,
+  th: {
+    textAlign: "left",
+    padding: "8px 10px",
+    fontSize: 12,
+    fontWeight: 600,
+    color: "var(--text-muted)",
+    borderBottom: "1px solid var(--border)",
+    whiteSpace: "nowrap",
+  } satisfies CSSProperties,
+  td: { padding: "8px 10px", borderBottom: "1px solid var(--border)", whiteSpace: "nowrap" } satisfies CSSProperties,
+} as const;

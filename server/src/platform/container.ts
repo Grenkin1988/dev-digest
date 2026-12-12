@@ -203,6 +203,8 @@ export class Container {
     return (this._evalService ??= new EvalService({
       store: this.evalRepo,
       getAgent: (ws, id) => this.agentsRepo.getById(ws, id),
+      getSkill: (ws, id) => this.skillsRepo.getById(ws, id),
+      listAgents: (ws) => this.agentsRepo.list(ws),
       enabledSkills: async (agentId) => (await this.agentsRepo.enabledLinkedSkills(agentId)).map((l) => l.skill),
       findingSource: async (ws, findingId) => {
         const ctx = await this.reviewRepo.findingContext(findingId);
@@ -243,7 +245,10 @@ export class Container {
   }
 
   get skillsService(): SkillsService {
-    return (this._skillsService ??= new SkillsService({ repo: this.skillsRepo }));
+    return (this._skillsService ??= new SkillsService({
+      repo: this.skillsRepo,
+      deleteEvalData: (ws, skillId) => this.evalRepo.deleteOwnerData(ws, { kind: 'skill', id: skillId }),
+    }));
   }
 
   get conventionsService(): ConventionsService {

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { EvalExpectationItem } from '@devdigest/shared';
 import { MockLLMProvider } from '../../src/adapters/mocks.js';
 import { parseUnifiedDiff } from '../../src/adapters/git/diff-parser.js';
-import type { AgentRow, EvalCaseResultRow, EvalCaseRow, EvalSuiteRunRow } from '../../src/db/rows.js';
+import type { AgentRow, EvalCaseResultRow, EvalCaseRow, EvalSuiteRunRow, SkillRow } from '../../src/db/rows.js';
 import { EvalService } from '../../src/modules/eval/service.js';
 import type {
   CaseListRow,
@@ -25,6 +25,10 @@ export const WS = '11111111-1111-4111-8111-111111111111';
 export const OTHER_WS = '99999999-9999-4999-8999-999999999999';
 export const AGENT_ID = '22222222-2222-4222-8222-222222222222';
 export const FINDING_ID = '33333333-3333-4333-8333-333333333333';
+/** The owner reference of the main agent, as the service takes it. */
+export const AGENT_REF = { kind: 'agent' as const, id: AGENT_ID };
+export const SKILL_ID = '44444444-4444-4444-8444-444444444444';
+export const HOST_ID = '55555555-5555-4555-8555-555555555555';
 
 const ACTIVE = new Set(['queued', 'running']);
 const key = (o: OwnerRef) => `${o.kind}:${o.id}`;
@@ -71,6 +75,8 @@ export class InMemoryEvalStore implements EvalStore {
               status: newest.status,
               expectedCount: newest.expectation.filter((i) => i.kind === 'must_find').length,
               gotCount: newest.kept.length,
+              durationMs: newest.durationMs,
+              costUsd: newest.costUsd,
             }
           : null,
       };
@@ -154,7 +160,7 @@ export class InMemoryEvalStore implements EvalStore {
       workspaceId: run.workspaceId,
       ownerKind: run.owner.kind,
       ownerId: run.owner.id,
-      scope: 'full',
+      scope: run.scope,
       status: 'queued',
       progressDone: 0,
       progressTotal: run.total,
@@ -231,6 +237,85 @@ export class InMemoryEvalStore implements EvalStore {
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
+  async countCasesByOwner(ws: string, kind: OwnerRef['kind']): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    for (const c of this.cases.values()) {
+      if (c.workspaceId === ws && c.ownerKind === kind) counts.set(c.ownerId, (counts.get(c.ownerId) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  private newestFirst(rows: EvalSuiteRunRow[]): EvalSuiteRunRow[] {
+    return rows.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  private isCounted(r: EvalSuiteRunRow): boolean {
+    return r.scope === 'full' && (r.status === 'done' || r.status === 'partial');
+  }
+
+  async listCountedRuns(ws: string, owner: OwnerRef): Promise<EvalSuiteRunRow[]> {
+    return this.newestFirst(
+      [...this.runs.values()].filter(
+        (r) => r.workspaceId === ws && key({ kind: r.ownerKind, id: r.ownerId }) === key(owner) && this.isCounted(r),
+      ),
+    );
+  }
+
+  async listCountedRunsByKind(ws: string, kind: OwnerRef['kind']): Promise<EvalSuiteRunRow[]> {
+    return this.newestFirst(
+      [...this.runs.values()].filter((r) => r.workspaceId === ws && r.ownerKind === kind && this.isCounted(r)),
+    );
+  }
+
+  async listRecentRunsByKind(ws: string, kind: OwnerRef['kind'], limit: number): Promise<EvalSuiteRunRow[]> {
+    return this.newestFirst([...this.runs.values()].filter((r) => r.workspaceId === ws && r.ownerKind === kind)).slice(0, limit);
+  }
+
+  async sweepInterruptedAll(ws: string, createdBefore: Date, finishedAt: Date): Promise<number> {
+    let n = 0;
+    for (const r of this.runs.values()) {
+      if (r.workspaceId === ws && ACTIVE.has(r.status) && r.createdAt < createdBefore) {
+        this.runs.set(r.id, { ...r, status: 'failed', error: 'interrupted', finishedAt });
+        n++;
+      }
+    }
+    return n;
+  }
+
+  /** Test seam: put a finished run straight into the store. */
+  addRun(over: Partial<EvalSuiteRunRow> & Pick<EvalSuiteRunRow, 'ownerKind' | 'ownerId'>): EvalSuiteRunRow {
+    const row: EvalSuiteRunRow = {
+      id: randomUUID(),
+      workspaceId: WS,
+      scope: 'full',
+      status: 'done',
+      progressDone: 1,
+      progressTotal: 1,
+      datasetVersion: 1,
+      agentVersion: 1,
+      skillVersions: [],
+      provider: 'openai',
+      model: 'gpt-4.1',
+      strategy: 'single-pass',
+      snapshot: { systemPrompt: '', strategy: 'single-pass', skills: [], cases: [] },
+      recall: 1,
+      precision: 1,
+      citationAccuracy: 1,
+      invalidCitations: 0,
+      passed: 1,
+      scored: 1,
+      costUsd: null,
+      durationMs: 1,
+      error: null,
+      createdAt: this.clock.now(),
+      startedAt: null,
+      finishedAt: null,
+      ...over,
+    };
+    this.runs.set(row.id, row);
+    return row;
+  }
+
   async getRun(ws: string, runId: string): Promise<RunWithResults | undefined> {
     const run = this.runs.get(runId);
     if (!run || run.workspaceId !== ws) return undefined;
@@ -274,6 +359,23 @@ export const mustFind = (file: string, start: number, end?: number): EvalExpecta
   start_line: start,
   ...(end !== undefined ? { end_line: end } : {}),
 });
+
+export function makeSkill(over: Partial<SkillRow> = {}): SkillRow {
+  return {
+    id: SKILL_ID,
+    workspaceId: WS,
+    name: 'SQL safety',
+    description: 'Flags unsafe SQL',
+    type: 'rubric',
+    source: 'manual',
+    body: 'Never build SQL by concatenation.',
+    enabled: true,
+    version: 2,
+    evidenceFiles: null,
+    createdAt: FIXED_NOW,
+    ...over,
+  };
+}
 
 export function makeAgent(over: Partial<AgentRow> = {}): AgentRow {
   return {
@@ -322,6 +424,10 @@ export interface EvalEnv {
   deps: EvalDeps;
   llm: MockLLMProvider;
   agent: { current: AgentRow };
+  /** Further agents of the workspace (run-all, overview, hosts). */
+  moreAgents: { current: AgentRow[] };
+  /** The skill a skill run targets; `undefined` = unknown skill. */
+  skill: { current: SkillRow | undefined };
   skills: { current: SnapshotSkill[] };
   finding: { current: FindingSource | undefined };
   clock: { t: Date; now: () => Date; advance: (ms: number) => void };
@@ -342,11 +448,16 @@ export function makeEnv(opts: { structured?: unknown; agent?: Partial<AgentRow> 
   const llm = new MockLLMProvider('openai', { structured: opts.structured ?? reviewFixture() });
   const agent = { current: makeAgent(opts.agent) };
   const skills: { current: SnapshotSkill[] } = { current: [] };
+  const moreAgents: { current: AgentRow[] } = { current: [] };
+  const skill: { current: SkillRow | undefined } = { current: makeSkill() };
+  const allAgents = () => [agent.current, ...moreAgents.current];
   const finding: { current: FindingSource | undefined } = { current: undefined };
   const scheduled: (() => Promise<void>)[] = [];
   const deps: EvalDeps = {
     store,
-    getAgent: async (ws, id) => (agent.current.workspaceId === ws && agent.current.id === id ? agent.current : undefined),
+    getAgent: async (ws, id) => allAgents().find((a) => a.workspaceId === ws && a.id === id),
+    getSkill: async (ws, id) => (skill.current && skill.current.workspaceId === ws && skill.current.id === id ? skill.current : undefined),
+    listAgents: async (ws) => allAgents().filter((a) => a.workspaceId === ws),
     enabledSkills: async () => skills.current,
     findingSource: async (ws, id) => (finding.current && finding.current.workspaceId === ws && finding.current.finding.id === id ? finding.current : undefined),
     llm: async () => llm,
@@ -365,6 +476,8 @@ export function makeEnv(opts: { structured?: unknown; agent?: Partial<AgentRow> 
     deps,
     llm,
     agent,
+    moreAgents,
+    skill,
     skills,
     finding,
     clock,

@@ -27,9 +27,15 @@ vi.mock("@/lib/hooks/eval", async (importOriginal) => ({
   useUpdateEvalCase: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
+vi.mock("@/lib/hooks/agents", () => ({
+  useAgentVersions: () => ({ data: [{ agent_id: "ag1", version: 2, created_at: "2026-12-01T00:00:00Z" }] }),
+  usePromoteAgentVersion: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
 import { EvalsTab } from "./EvalsTab";
 
-const AGENT = { id: "ag1", name: "Security reviewer" } as Agent;
+const AGENT = { id: "ag1", name: "Security reviewer", version: 2 } as Agent;
+const OWNER = { kind: "agent", id: "ag1" };
 const NOW = new Date("2026-12-10T12:00:00Z");
 
 let n = 0;
@@ -58,6 +64,7 @@ function run(over: Partial<EvalSuiteRun> = {}): EvalSuiteRun {
     duration_ms: 1000,
     ran_at: "2026-12-09T10:00:00Z",
     error: null,
+    host_agent_id: null,
     ...over,
   };
 }
@@ -179,7 +186,7 @@ describe("EvalsTab case list (AC-28, AC-8, AC-9)", () => {
     setup(
       [],
       [
-        aCase({ id: "c1", name: "case-ran", last_result: { status: "failed", expected_count: 2, got_count: 1 } }),
+        aCase({ id: "c1", name: "case-ran", last_result: { status: "failed", expected_count: 2, got_count: 1, duration_ms: 1000, cost_usd: null } }),
         aCase({ id: "c2", name: "case-empty", expected_output: [] }),
       ],
     );
@@ -213,7 +220,7 @@ describe("EvalsTab case list (AC-28, AC-8, AC-9)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete case stripe-key-leak" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     await vi.waitFor(() => expect(h.delMutate).toHaveBeenCalledTimes(1));
-    expect(h.delMutate.mock.calls[0]![0]).toEqual({ id: "c1", agentId: "ag1" });
+    expect(h.delMutate.mock.calls[0]![0]).toEqual({ id: "c1", owner: OWNER });
   });
 });
 
@@ -222,7 +229,7 @@ describe("EvalsTab run (AC-26)", () => {
     setup([], [aCase()]);
     render(tree());
     fireEvent.click(screen.getByRole("button", { name: "Run eval" }));
-    expect(h.startMutate).toHaveBeenCalledWith("ag1");
+    expect(h.startMutate).toHaveBeenCalledWith({ owner: OWNER }, expect.any(Object));
   });
 
   it("shows k/N progress in a live region and blocks a second run while one is active", () => {

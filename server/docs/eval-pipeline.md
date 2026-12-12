@@ -2,7 +2,7 @@
 
 Type: reference. Spec: [SPEC-03](../../specs/SPEC-03-eval-pipeline.md). Plan: [2026-12-11-eval-pipeline](../../docs/plans/2026-12-11-eval-pipeline.md).
 
-The eval pipeline scores an agent's current config against a set of curated cases. A case is a frozen diff plus an expectation list (`must_find` / `must_not_flag`). Scoring is mechanical: no model judges the result (`src/modules/eval/run-executor.ts:20-22`). It lives in `src/modules/eval/` and runs only for agent owners (`constants.ts:28-29`, `AGENT_OWNER`). This page covers the P0 scope (AC-1..41, AC-62..64). SPEC-04 items (dashboard, Run all, skill-owned evals) are not implemented.
+The eval pipeline scores an agent's current config against a set of curated cases. A case is a frozen diff plus an expectation list (`must_find` / `must_not_flag`). Scoring is mechanical: no model judges the result (`src/modules/eval/run-executor.ts:20-22`). It lives in `src/modules/eval/` and runs only for agent owners (`constants.ts:28-29`, `AGENT_OWNER`). This page covers the P0 scope (AC-1..41, AC-62..64) and, in the SPEC-04 section below, the dashboard, Run all, Promote, single-case runs and skill-owned evals.
 
 ## Data flow
 
@@ -114,6 +114,103 @@ A run stays active only while its executor runs in this process. To avoid runs s
 - The check measures from **creation**, not from the last progress (`helpers.ts:153-161`).
 
 Known limitation (SI1, accepted): a healthy full run can last longer than 30 minutes (a case takes about 47 s, see `reviewer-core/INSIGHTS.md`, 2026-12-02; 50 cases is about 40 minutes). Any read or start after minute 30 then marks it `failed` / "interrupted", and a new run is allowed. The executor does not corrupt the row: every write is conditional on the run still being `queued` or `running` (`repository.ts:246-287`), so it stops quietly at its next write (`run-executor.ts:35,41`; the discard is logged at `:60`). The remaining cases are lost. The same quiet stop applies when the agent, and with it the run, is deleted mid-run.
+
+## SPEC-04: dashboard, Run all, Promote, single-case and skill runs
+
+Spec: [SPEC-04](../../specs/SPEC-04-eval-dashboard-and-extras.md). Plan: [2026-12-12-eval-dashboard-and-extras](../../docs/plans/2026-12-12-eval-dashboard-and-extras.md). This section covers AC-43..60, 65, 66, 68 and 70. The runs it adds go through the same snapshot and executor as the P0 runs above.
+
+### Routes
+
+All routes are in `src/modules/eval/routes.ts` unless noted. Every id is checked against the caller's workspace (404 otherwise).
+
+| Method | Route | Behaviour | Evidence |
+|--------|-------|-----------|----------|
+| GET | `/eval/overview` | One card per agent that has cases, plus the 20 newest agent-owned runs of both scopes. | `routes.ts:140-143`, `service.ts:224-243` |
+| POST | `/eval/run-all` | One full run per eligible agent. 202 `{started, skipped}`. | `routes.ts:145-150`, `service.ts:273-298` |
+| GET | `/agents/:id/eval-dashboard?days=` | Tiles, trend, dataset changes and drop alerts. | `routes.ts:152-159`, `service.ts:246-267` |
+| POST | `/agents/:id/eval-runs` | With `{case_id}`: a single-case run (`scope: 'single_case'`). With `{}`: a full run. | `service.ts:343-348,388-392` |
+| POST | `/agents/:id/versions/:version/promote` | Copy a stored version's config onto the agent as a new version. 200 with the agent. | `agents/routes.ts:145-152`, `agents/service.ts:158-178` |
+| GET | `/skills/:id/eval-cases` | The skill's cases with `last_result`. | `routes.ts:161-168`, `service.ts:126-141` |
+| POST | `/skills/:id/eval-cases` | Create a skill case. 201. Bumps the skill's dataset version. | `routes.ts:170-179`, `service.ts:149-156` |
+| POST | `/skills/:id/eval-runs` | Queue a skill run on a host agent, or one case. 202. | `routes.ts:181-190`, `service.ts:352-376` |
+| GET | `/skills/:id/eval-runs` | The skill's run history, newest first. Sweeps first. | `routes.ts:192-199`, `service.ts:214-219` |
+
+A skill's cases are edited and deleted through the existing `/eval-cases/:id` routes, which do not look at the owner kind (`service.ts:158-171`).
+
+### Which runs count
+
+Cards, tiles, trends and alerts use only **counted** runs: `scope` is `full` and status is `done` or `partial` (`dashboard.ts:19-22` `isCounted`; the same filter in SQL at `repository.ts:22` `COUNTED`). A `single_case` run is never counted, whatever its status. It still shows in run history and in the overview's recent-runs list (`repository.ts:341-352` `listRecentRunsByKind` has no scope filter). A `failed` or still-active run is not counted either.
+
+A single-case run is a normal run over one case: the same snapshot, the same executor and the same metrics. `queueRun` swaps the case list for the chosen case and sets `scope: 'single_case'` (`service.ts:388-392`). The one-case run skips the empty and the 50-case checks (`service.ts:393-397`). A `case_id` that is not a case of this owner gives 400 with `details.fields.case_id` (`service.ts:203-206`). The one-active-run limit still applies, so a second run of any scope gives 409 (`service.ts:190-193`).
+
+### Dashboard
+
+`GET /agents/:id/eval-dashboard` returns `{agent_id, days, latest, previous, trend, dataset_changes, alerts}` (`service.ts:259-266`).
+
+- **Range.** `days` is a whole number from 1 to 365, default 30 (`contracts/eval.ts:153-157` `EvalDashboardQuery`, `constants.ts:44-45`). The route keeps the query loose so a bad value is a 400 with `details.fields`, not a 422 (`routes.ts:24,45`, `service.ts:247-252`, `dashboard.ts:27-31` `parseRange`). The agent is checked after the range (`service.ts:253`).
+- **Tiles.** `latest` and `previous` are the two newest counted runs over **all** time, not only the range (`dashboard.ts:100-103` `latestAndPrevious`, fed from `service.ts:256`). Both are `null` when missing.
+- **Trend.** Counted runs at or after `now - days`, oldest first (`dashboard.ts:41-55` `trendPoints`, cutoff at `service.ts:257`). The clock is injected through `deps.now()`.
+- **Dataset changes.** One entry `{index, from, to}` wherever a trend point's `dataset_version` differs from the previous point (`dashboard.ts:58-68` `datasetChanges`). So a change is only visible between two points inside the range.
+- **Drop alerts.** The latest counted run `L` is compared with the newest earlier counted run `P` on the **same dataset version**, searched over all counted runs and not just the range (`dashboard.ts:75-79`). One alert per metric (`recall`, `precision`, `citation_accuracy`) that fell by at least 2 percentage points (`constants.ts:41` `DROP_ALERT_THRESHOLD`, `dashboard.ts:81-96`). A `null` on either side raises nothing (`dashboard.ts:84`). If no earlier run shares the dataset version, there are no alerts (`dashboard.ts:79`). `drop_points` is in percentage points (`dashboard.ts:89`).
+
+### Overview
+
+`GET /eval/overview` sweeps interrupted runs of every owner in the workspace first (`service.ts:225`, `repository.ts:354-367` `sweepInterruptedAll`). A card exists for each agent with at least one case (`service.ts:240`). It carries the latest counted metrics and up to 10 sparkline points, oldest first (`dashboard.ts:105-131` `overviewCard`, `constants.ts:35` `SPARKLINE_RUNS`). An agent with cases but no counted run gets a card with `null` metrics and an empty sparkline. Skill-owned runs and cases are never read here: the queries filter on the `agent` owner kind (`service.ts:228-230`). `recent_runs` is the 20 newest agent-owned runs of both scopes, each with `agent_name` (`constants.ts:38` `RECENT_RUNS`, `service.ts:241`).
+
+### Run all
+
+`POST /eval/run-all` goes through every agent in the workspace once (`service.ts:284-295`). An agent is skipped, with a reason, in this order:
+
+| Reason | Cause | Evidence |
+|--------|-------|----------|
+| `disabled` | the agent is not enabled | `service.ts:286` |
+| `no_cases` | the agent has no cases | `service.ts:287` |
+| `too_many_cases` | more than 50 cases | `service.ts:288` |
+| `active_run` | a run is already queued or running (the unique index fires) | `service.ts:292` |
+
+Every other agent gets a full run, queued with the same snapshot as a single start (`service.ts:290`). Only after the loop are the executors scheduled, so all started runs execute concurrently and none waits for the previous one (`service.ts:296`). An active run, an empty case set or too many cases is reported by `queueRun` as a value, so it becomes a skip and not an error (`service.ts:55-60`). The response is always 202, even when nothing started (`routes.ts:148-149`). Note that a single start of a **disabled** agent is allowed (see Routes above), while Run all skips it.
+
+```mermaid
+flowchart TD
+  A[POST /eval/run-all] --> S[sweep interrupted runs]
+  S --> L{next agent}
+  L -->|disabled| K1[skipped: disabled]
+  L -->|0 cases| K2[skipped: no_cases]
+  L -->|over 50 cases| K3[skipped: too_many_cases]
+  L -->|else| Q[queueRun: snapshot + insert]
+  Q -->|unique index fires| K4[skipped: active_run]
+  Q -->|queued| ST[started: agent_id, run_id]
+  K1 --> L
+  K2 --> L
+  K3 --> L
+  K4 --> L
+  ST --> L
+  L -->|none left| SC[schedule every started run]
+  SC --> R[202 started + skipped]
+```
+
+### Promote
+
+`POST /agents/:id/versions/:version/promote` copies seven config fields from a stored version onto the agent: provider, model, system prompt, output schema, strategy, CI fail-on and repo intel (`agents/service.ts:167-175`, `agents/repository.ts:17-18` `PromoteConfig`). The agent's name, description and skill links stay (`agents/service.ts:154-155`).
+
+- The result is always a **new** version, current + 1, even when the values equal the current config (`agents/repository.ts:182-184,204`). The agent update and the new `agent_versions` row are written in one transaction, and the snapshot reads the agent's current skill links inside it (`agents/repository.ts:193-221`).
+- Promoting the current version gives 400 (`agents/service.ts:161-163`). An unknown agent gives 404 (`agents/service.ts:160`). A version with no stored snapshot gives 404, with no fallback to a run's copy (`agents/service.ts:164-165`).
+- Eval data is not touched. The next run snapshots the new version (`service.ts:331-340`).
+
+### Skill-owned runs
+
+A skill has its own cases and its own dataset version, in the same tables as an agent's (`constants.ts:31-32` `SKILL_OWNER`, `service.ts:126-156`, `repository.ts:420-428` `bumpDataset` keyed by owner). A skill has no model of its own, so a run needs a **host agent**.
+
+- **Body.** `{host_agent_id, case_id?}`, strict (`contracts/eval.ts:147-151` `EvalSkillRunStart`). A missing or malformed `host_agent_id`, or any extra field, gives 400 "A skill run needs a host agent" (`service.ts:353-358`). An unknown skill or host agent gives 404 (`service.ts:359-360`).
+- **Config.** The run uses the host's provider, model, strategy and system prompt, and exactly one skill: the skill under test, whatever the host's own skill links or `enabled` flags are (`service.ts:361-367`). The host's other skills are not loaded (AC-68).
+- **Snapshot.** The host is stored in the run snapshot as `hostAgentId`, `hostAgentVersion`, `skillId` and `skillVersion` (`service.ts:368-373,421`, `db/schema/eval.ts:81-85`). The run's `agent_version` is the host's version at start (`service.ts:362`) and `skill_versions` lists the skill (`service.ts:405`). Later edits to the host or the skill do not change a run in flight.
+- **Run DTO.** `host_agent_id` is read from the snapshot for skill runs and is `null` for agent runs (`helpers.ts:330`, `contracts/eval.ts:194-195`). The run keeps `owner_kind: 'skill'` and `owner_id` of the skill.
+- **Same rules as an agent run.** Full runs and single-case runs, the 50-case limit, one active run per skill (409 text says "skill", `service.ts:191`), the 30-minute interrupt and the sweep on list (`service.ts:216`).
+- **Not on the dashboard.** Skill runs never reach the agent overview or the agent dashboard (see Overview).
+
+### Delete removes eval data
+
+Deleting a skill first checks the skill is in the caller's workspace, then removes its eval data, then the skill (`skills/service.ts:131-135`). A foreign or unknown id returns `false` before anything is deleted (`skills/service.ts:132`). The wiring is `evalRepo.deleteOwnerData` with owner kind `skill` (`platform/container.ts:250`). It deletes, in one transaction, the skill's runs (results cascade), cases and dataset row, because `owner_id` has no foreign key (`repository.ts:383-406`). Agent delete uses the same method with kind `agent` (`platform/container.ts:193`). Runs of **other** owners that merely list the skill in their snapshot are not removed.
 
 ## Verify
 

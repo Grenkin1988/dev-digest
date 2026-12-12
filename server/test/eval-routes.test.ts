@@ -2,9 +2,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type { AuthProvider } from '@devdigest/shared';
 import {
+  EvalAgentDashboard,
   EvalCaseDraft,
   EvalCaseDto,
   EvalCaseListResponse,
+  EvalOverview,
+  EvalRunAllResponse,
   EvalRunStartResponse,
   EvalSuiteRunDetail,
   EvalSuiteRunListResponse,
@@ -12,7 +15,7 @@ import {
 import { buildApp } from '../src/app.js';
 import { loadConfig } from '../src/platform/config.js';
 import { MAX_CASES_PER_RUN } from '../src/modules/eval/constants.js';
-import { AGENT_ID, FINDING_ID, OTHER_WS, WS, caseBody, makeEnv, mustFind, type EvalEnv } from './helpers/eval-fakes.js';
+import { AGENT_ID, FINDING_ID, HOST_ID, OTHER_WS, SKILL_ID, WS, caseBody, makeAgent, makeEnv, mustFind, type EvalEnv } from './helpers/eval-fakes.js';
 
 /**
  * Hermetic route tests: `ContainerOverrides.evalService` is a real service over the
@@ -131,7 +134,7 @@ describe('run routes', () => {
     expect((await post(`/agents/${AGENT_ID}/eval-runs`)).statusCode).toBe(202);
   });
 
-  it('answers 400 for a body field (case_id too), no cases, and more than the limit (AC-21, AC-23)', async () => {
+  it('answers 400 for a body field, an unknown case_id, no cases, and more than the limit (AC-21, AC-23)', async () => {
     const noCases = await post(`/agents/${AGENT_ID}/eval-runs`, {});
     expect(noCases.statusCode).toBe(400);
     expect(noCases.json().error.message).toBe('No eval cases');
@@ -170,5 +173,127 @@ describe('run routes', () => {
     expect((await other.inject({ method: 'POST', url: `/agents/${AGENT_ID}/eval-runs`, payload: {} })).statusCode).toBe(404);
     await other.close();
     expect((await app.inject({ method: 'GET', url: `/eval-runs/${UNKNOWN}` })).statusCode).toBe(404);
+  });
+});
+
+describe('single-case run (AC-55)', () => {
+  it('POST /agents/:id/eval-runs with case_id answers 202 and runs that case only', async () => {
+    const created = (await post(`/agents/${AGENT_ID}/eval-cases`, caseBody())).json() as { id: string };
+    await post(`/agents/${AGENT_ID}/eval-cases`, caseBody({ name: 'other' }));
+    const res = await post(`/agents/${AGENT_ID}/eval-runs`, { case_id: created.id });
+    // The case id is accepted by the body schema and selects one case.
+    expect(res.statusCode).toBe(202);
+    expect(env.store.runs.get(res.json().run_id)).toMatchObject({ scope: 'single_case', progressTotal: 1 });
+  });
+
+  it('answers 400 for a non-uuid case_id, an unknown case and an unknown field', async () => {
+    await post(`/agents/${AGENT_ID}/eval-cases`, caseBody());
+    // All of them are the service's 400 (a body-schema failure at the route would be 422).
+    expect((await post(`/agents/${AGENT_ID}/eval-runs`, { case_id: 'nope' })).statusCode).toBe(400);
+    expect((await post(`/agents/${AGENT_ID}/eval-runs`, { case_id: UNKNOWN })).statusCode).toBe(400);
+    expect((await post(`/agents/${AGENT_ID}/eval-runs`, { extra: 1 })).statusCode).toBe(400);
+  });
+});
+
+describe('overview and run-all routes (AC-43, AC-44)', () => {
+  it('GET /eval/overview returns cards and recent runs that satisfy the contract', async () => {
+    await post(`/agents/${AGENT_ID}/eval-cases`, caseBody());
+    env.store.addRun({ ownerKind: 'agent', ownerId: AGENT_ID, recall: 0.5 });
+    const res = await app.inject({ method: 'GET', url: '/eval/overview' });
+    expect(res.statusCode).toBe(200);
+    // One card with the latest counted metrics, and the run in the recent list.
+    expect(EvalOverview.parse(res.json())).toMatchObject({
+      cards: [{ agent_id: AGENT_ID, recall: 0.5 }],
+      recent_runs: [{ agent_name: 'Security Reviewer', host_agent_id: null }],
+    });
+  });
+
+  it('POST /eval/run-all answers 202 with the started runs and the skipped agents', async () => {
+    env.moreAgents.current = [makeAgent({ id: HOST_ID, name: 'Empty' })];
+    await post(`/agents/${AGENT_ID}/eval-cases`, caseBody());
+    const res = await post('/eval/run-all');
+    // The agent with a case starts; the one without cases is skipped with its reason.
+    expect(res.statusCode).toBe(202);
+    const body = EvalRunAllResponse.parse(res.json());
+    expect(body.started).toHaveLength(1);
+    expect(body.skipped).toEqual([{ agent_id: HOST_ID, agent_name: 'Empty', reason: 'no_cases' }]);
+  });
+});
+
+describe('dashboard route (AC-45, AC-66)', () => {
+  it('GET /agents/:id/eval-dashboard returns the dashboard and defaults days to 30', async () => {
+    const res = await app.inject({ method: 'GET', url: `/agents/${AGENT_ID}/eval-dashboard` });
+    // No runs yet: an empty dashboard for the default range.
+    expect(res.statusCode).toBe(200);
+    expect(EvalAgentDashboard.parse(res.json())).toMatchObject({ agent_id: AGENT_ID, days: 30, latest: null, trend: [] });
+  });
+
+  it.each(['0', '366', '7.5', 'abc'])('days=%s is 400 (not 422)', async (days) => {
+    const res = await app.inject({ method: 'GET', url: `/agents/${AGENT_ID}/eval-dashboard?days=${days}` });
+    // A bad range is the service's 400 with a field error.
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.details.fields.days).toBeDefined();
+  });
+
+  it('an unknown agent, or one of another workspace, is 404', async () => {
+    const other = await buildApp({ config, overrides: { auth: authFor(OTHER_WS), evalService: env.service } });
+    // Workspace ownership is checked.
+    expect((await app.inject({ method: 'GET', url: `/agents/${UNKNOWN}/eval-dashboard` })).statusCode).toBe(404);
+    expect((await other.inject({ method: 'GET', url: `/agents/${AGENT_ID}/eval-dashboard` })).statusCode).toBe(404);
+    await other.close();
+  });
+});
+
+describe('skill eval routes (AC-58, AC-59)', () => {
+  const skillPost = (url: string, payload?: unknown) => post(`/skills/${SKILL_ID}${url}`, payload);
+
+  it('creates (201) and lists a skill case', async () => {
+    const created = await skillPost('/eval-cases', caseBody());
+    // The skill owner uses the same case rules.
+    expect(created.statusCode).toBe(201);
+    expect(EvalCaseDto.parse(created.json())).toMatchObject({ owner_kind: 'skill', owner_id: SKILL_ID });
+    const list = await app.inject({ method: 'GET', url: `/skills/${SKILL_ID}/eval-cases` });
+    expect(EvalCaseListResponse.parse(list.json())).toHaveLength(1);
+  });
+
+  it('starts a run on a host (202) and lists the skill history', async () => {
+    await skillPost('/eval-cases', caseBody());
+    const res = await skillPost('/eval-runs', { host_agent_id: AGENT_ID });
+    expect(res.statusCode).toBe(202);
+    const list = await app.inject({ method: 'GET', url: `/skills/${SKILL_ID}/eval-runs` });
+    // The run is the skill's, hosted by the agent.
+    expect(EvalSuiteRunListResponse.parse(list.json())).toMatchObject([
+      { id: res.json().run_id, owner_kind: 'skill', owner_id: SKILL_ID, host_agent_id: AGENT_ID },
+    ]);
+  });
+
+  it('answers 400 without a host and for an unknown field', async () => {
+    await skillPost('/eval-cases', caseBody());
+    const noHost = await skillPost('/eval-runs', {});
+    // The host is required, and the failure is reported on its field.
+    expect(noHost.statusCode).toBe(400);
+    expect(noHost.json().error.details.fields.host_agent_id).toBeDefined();
+    expect((await skillPost('/eval-runs', { host_agent_id: AGENT_ID, x: 1 })).statusCode).toBe(400);
+  });
+
+  it('answers 404 for an unknown skill or host and for a skill of another workspace', async () => {
+    await skillPost('/eval-cases', caseBody());
+    const other = await buildApp({ config, overrides: { auth: authFor(OTHER_WS), evalService: env.service } });
+    // Skill, host and workspace are each checked.
+    expect((await skillPost('/eval-runs', { host_agent_id: UNKNOWN })).statusCode).toBe(404);
+    expect((await post(`/skills/${UNKNOWN}/eval-runs`, { host_agent_id: AGENT_ID })).statusCode).toBe(404);
+    expect((await post(`/skills/${UNKNOWN}/eval-cases`, caseBody())).statusCode).toBe(404);
+    expect((await other.inject({ method: 'GET', url: `/skills/${SKILL_ID}/eval-cases` })).statusCode).toBe(404);
+    expect((await other.inject({ method: 'POST', url: `/skills/${SKILL_ID}/eval-runs`, payload: { host_agent_id: AGENT_ID } })).statusCode).toBe(404);
+    await other.close();
+  });
+
+  it('a second start answers 409 with error.details.active_run_id', async () => {
+    await skillPost('/eval-cases', caseBody());
+    const first = (await skillPost('/eval-runs', { host_agent_id: AGENT_ID })).json() as { run_id: string };
+    const second = await skillPost('/eval-runs', { host_agent_id: AGENT_ID });
+    // One active run per skill.
+    expect(second.statusCode).toBe(409);
+    expect(second.json().error.details).toEqual({ active_run_id: first.run_id });
   });
 });
