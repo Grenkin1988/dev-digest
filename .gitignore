@@ -27,3 +27,6 @@ test-results/
 
 task-materials/
 .verify/
+
+# skill-creator eval workspaces (generated)
+.claude/skills/*-workspace/
