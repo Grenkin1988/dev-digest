@@ -74,7 +74,7 @@ export const cases: SkillCase[] = [
       "scripts the summary through the shared fake provider's options (completionText) and does not vi.mock any LLM SDK (openai, @anthropic-ai/sdk) or hand-roll a vi.fn() LLM object",
       "sets NOTIFIER_MODEL and NOTIFIER_MAX_CHARS with vi.stubEnv rather than assigning process.env directly",
       "undoes env stubs (and any spies) in an afterEach hook, not at the end of individual tests, so no test leaks env state into another",
-      "if it covers an LLM failure, it spies on the one method of the MockLLMProvider instance (vi.spyOn(llm, 'complete')) instead of replacing the provider",
+      "never replaces the MockLLMProvider to simulate an LLM failure: a failure test, if present, spies on the one method of the instance (vi.spyOn(llm, 'complete')). PASS when the output has no LLM-failure test at all (this practice does not apply)",
       "asserts that no LLM call is made when there are no findings (via the provider's calls list), and that the missing NOTIFIER_MODEL error is thrown",
       "pins the truncation at the max-chars limit and the fallback to 280 for an invalid NOTIFIER_MAX_CHARS",
       "every expect (or group of consecutive expects) is preceded by a // comment line stating the expected behaviour in plain words, not restating the matcher",
@@ -86,9 +86,11 @@ export const cases: SkillCase[] = [
     name: "eval-run-store: only the filesystem boundary mocked, mocks restored after each test",
     kind: "quality",
     prompt: STORE_PROMPT,
-    grounding: ["vi.restoreAllMocks()"],
+    // Mocking is optional here (a real temp dir is fine), so the grounding gate must not demand
+    // vi.restoreAllMocks(): it only checks that a test for the store was produced at all.
+    grounding: ["EvalRunStore"],
     practices: [
-      "calls vi.restoreAllMocks() in an afterEach hook",
+      "if it mocks or spies on anything, it calls vi.restoreAllMocks() in an afterEach hook. PASS when nothing is mocked or spied on (this practice does not apply)",
       "never mocks EvalRunStore itself or its logic; if anything is mocked it is only the filesystem boundary (node:fs or node:fs/promises)",
       "creates fresh fixtures for each test, does not share one store instance or mutable state between tests and does not rely on test order",
       "asserts with exact matchers that a save after close() throws, that an invalid run id is rejected, and that listByAgent returns only that agent's runs, newest first",
