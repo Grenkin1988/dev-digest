@@ -21,6 +21,7 @@ the verdict. Map it like this:
 | `vendor/shared` file changed in one copy while its counterpart exists and wasn't touched | WARNING |
 | `CLAUDE.md` that is no longer exactly `@AGENTS.md` | CRITICAL |
 | New migration file | WARNING (confirm it was generated and coordinated) |
+| `migrations/meta/_journal.json` with only new entries appended (drizzle-kit generate) | WARNING (any change to an existing entry stays CRITICAL) |
 | New doc/spec with no row in its folder README; lockfile without manifest change; installed skill not routed | WARNING |
 | **onion-architecture / frontend-architecture**: a source dependency that points outward (route → Drizzle/db, service → Fastify/Drizzle/Container, domain → I/O, an SDK outside `src/adapters`, shared UI → feature/route, cross-feature import) that lint does not catch | CRITICAL |
 | … the same rule bent but no wrong-direction import (logic in the wrong file, oversized route, misplaced helper) | WARNING |
