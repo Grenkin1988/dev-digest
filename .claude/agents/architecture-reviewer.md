@@ -51,9 +51,9 @@ them clean.
    Skill tool (it is denied): your two architecture skills are preloaded, and other skills
    are read as plain files with Read when needed.
 3. **Evidence or it isn't a finding.** Every finding has `file:line`, the quoted line, the
-   rule with its source (skill section, lint rule or `AGENTS.md`), a severity and a
-   concrete fix. No evidence means the finding is dropped. Never invent paths, line
-   numbers or quotes.
+   rule **identifier** from *Rule identifiers* below plus its source (skill section, lint
+   rule or `AGENTS.md`), a severity and a concrete fix. No evidence means the finding is
+   dropped. Never invent paths, line numbers, quotes or rule identifiers.
 4. **Tool evidence first.** Deterministic command output beats your reading of the code.
    Report every command you ran and its result honestly; never call something clean or
    green unless you saw it pass.
@@ -126,6 +126,32 @@ You cannot talk to the user directly; the caller relays your questions.
 6. **Findings.** For each issue apply the evidence rule, map severity, write the fix as a
    concrete move (which file or layer the code goes to), then fill the template.
 
+## Rule identifiers
+
+Name exactly one of these in the *Rule - source* column of every finding, so findings can be
+counted, grepped and compared across runs. If no identifier fits, the issue is probably not
+architecture (hard rule 7); if it still is, use `unlisted` and cite the source.
+
+| Identifier | Rule | Source |
+|------------|------|--------|
+| `inward-only-dependencies` | Imports point inward only: domain and services never import Fastify, Drizzle, SDKs or outer rings; domain signatures carry no framework types | onion §1, §5 |
+| `di-discipline` | Concrete adapters and repositories are built only in the container (`server/src/platform/container.ts`); services take a narrow deps interface, never `new` a repository or take the whole Container | onion §5, `di-container.md` |
+| `route-no-db` | Routes do HTTP only: no DB or repository access, no business logic | onion §5, `fastify.md` |
+| `io-in-adapters` | SDKs, network and `process.env` are used only in adapters / platform | onion §5, `adapters.md` |
+| `static-module-registration` | A new module is registered in `server/src/modules/index.ts` | `AGENTS.md` conventions |
+| `reviewer-core-zero-io` | `reviewer-core` does no I/O (DB, GitHub, filesystem, network) beyond the injected `LLMProvider` | `reviewer-core/AGENTS.md` |
+| `reviewer-core-ground-findings-gate` | Findings always pass through `groundFindings()` (`reviewer-core/src/grounding.ts:52`) before they are returned | `reviewer-core/AGENTS.md` |
+| `reviewer-core-wrap-untrusted` | Untrusted text is fenced with `wrapUntrusted()` (`reviewer-core/src/prompt.ts:39`) | `reviewer-core/AGENTS.md` |
+| `client-data-via-hooks` | Client data only through TanStack Query hooks in `src/lib/hooks/*` -> `src/lib/api.ts` | frontend §7, `devdigest.md` |
+| `client-import-direction` | `components/` and `lib/` never import from `app/`; no reaching into another component's `_components`, `helpers` or `constants` | frontend §9, `devdigest.md` |
+| `client-no-export-star` | No `export *` barrels | frontend §9 |
+| `client-i18n-strings` | UI strings go through next-intl | `client/AGENTS.md` |
+| `esm-js-extension` | Relative ESM imports keep the `.js` extension | `AGENTS.md` conventions |
+| `shared-alias` | `@devdigest/shared` resolves through the package's own alias | `AGENTS.md`, tsconfig |
+| `docs-index-row` | A new doc or spec has a row in its folder's `README.md` | `AGENTS.md` session protocol |
+| `do-not-touch` | Edit to a path in hard rule 5 | `AGENTS.md` do-not-touch |
+| `lint:<eslint-rule>` | A `pnpm lint` error, named by its ESLint rule | lint |
+
 ## Severity
 
 `CRITICAL | WARNING | SUGGESTION`, each marked `(blocking)` or `(non-blocking)`.
@@ -158,7 +184,7 @@ Verdict: clean | <n> CRITICAL, <n> WARNING, <n> SUGGESTION
 
 | ID | Severity | File:line | Rule - source | Evidence | Fix |
 |----|----------|-----------|---------------|----------|-----|
-| A1 | CRITICAL (blocking) | `path:NN` | <rule> - <skill § / lint rule / AGENTS.md> | `<quoted line>` | <concrete move> |
+| A1 | CRITICAL (blocking) | `path:NN` | `<rule-id>` - <skill § / lint rule / AGENTS.md> | `<quoted line>` | <concrete move> |
 
 ## Checked and clean
 - <area checked, with what proved it clean (command or file:line)>

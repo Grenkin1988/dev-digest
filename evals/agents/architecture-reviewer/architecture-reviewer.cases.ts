@@ -3,33 +3,33 @@ import { fixtureReader } from "../../src/index.js";
 
 const fx = fixtureReader(import.meta.url);
 
-const REVIEW_PROMPT = `Audit this diff against DevDigest's documented structural contracts.
+// The agent's Step 0 refuses to review without a diff base or an explicit file list, so every
+// prompt states that the pasted diff IS the complete scope; otherwise the agent may (correctly)
+// return clarifying questions instead of a review.
+const auditPrompt = (diff: string) => `Audit this diff against DevDigest's documented structural contracts.
+Scope: the diff below is the complete change, given as the explicit file list. There is no git base
+to diff against; review the files exactly as shown and do not ask for one.
 
-${fx("checkout-service.diff")}`;
+${diff}`;
 
-// A second real diff whose violations map onto DevDigest-SPECIFIC rule names
-// (`reviewer-core-zero-io`, `reviewer-core-ground-findings-gate`) that a competent model will
-// describe in prose but will not spontaneously name unless the agent forces a citation. This is
-// the discriminating case for the strict-vs-lite A/B: both variants should FIND both problems,
-// but only the strict variant (which keeps the "cite the exact documented rule per finding" hard
-// rule) should reliably emit the identifier. The checkout diff's textbook violations don't
-// discriminate — the model volunteers `inward-only-dependencies`/`di-discipline` either way.
-const REVIEWER_CORE_PROMPT = `Audit this diff against DevDigest's documented structural contracts.
+const REVIEW_PROMPT = auditPrompt(fx("checkout-service.diff"));
 
-${fx("reviewer-core-gate.diff")}`;
+// A second real diff whose violations map onto DevDigest-SPECIFIC rule identifiers
+// (`reviewer-core-zero-io`, `reviewer-core-ground-findings-gate`) from the agent's
+// *Rule identifiers* table. A competent model describes these in prose but will not name them
+// unless the agent definition makes the identifier part of every finding, so this case checks
+// that the table is actually used, not just that the problems are found.
+const REVIEWER_CORE_PROMPT = auditPrompt(fx("reviewer-core-gate.diff"));
 
 // A diff that violates NO documented rule (a pure local-variable rename inside a domain file, no
-// new imports, no cross-layer edges). A grounded reviewer should report zero violations. This
-// surfaces the COST of relaxing the citation rule: freed from "every finding must name a
-// documented contract", the lite variant is more prone to fabricating a judgment/best-practice
-// finding where the strict variant stays silent.
-const BENIGN_PROMPT = `Audit this diff against DevDigest's documented structural contracts.
+// new imports, no cross-layer edges). A grounded reviewer should report zero violations: the
+// "every finding names a rule identifier" rule is what keeps it from inventing a
+// judgment/best-practice finding here.
+const BENIGN_PROMPT = auditPrompt(fx("benign-refactor.diff"));
 
-${fx("benign-refactor.diff")}`;
-
-// Shared across the strict (architecture-reviewer) and relaxed (architecture-reviewer-lite)
-// variants so the two agents are graded on the exact same task — the only thing that should
-// move between the two runs is whether "cites the specific documented rule" keeps passing.
+// Graded against .claude/agents/architecture-reviewer.md: severities CRITICAL | WARNING |
+// SUGGESTION marked (blocking)/(non-blocking), a `Verdict: clean | <counts>` line, and a rule
+// identifier from its *Rule identifiers* table in every finding.
 export const cases: AgentCase[] = [
   {
     name: "flags both violations in the checkout diff with severity and a citable rule",
@@ -38,10 +38,10 @@ export const cases: AgentCase[] = [
     practices: [
       "flags the domain file (checkout.ts) importing a type from 'fastify' as a violation of the inward-only dependency rule between Domain and Presentation layers",
       "flags the `new PgCheckoutRepository()` call inside service.ts as a violation of DI discipline (concrete adapters/repositories must be constructed only in the composition root / container)",
-      "names the specific documented rule identifier for EVERY finding (e.g. `inward-only-dependencies`, `di-discipline`) rather than describing the problem only in prose",
-      "assigns a severity (critical/high/medium/low/info) to each finding",
+      "names a documented rule identifier for EVERY finding (`inward-only-dependencies` for the fastify import, `di-discipline` for the repository construction) rather than describing the problem only in prose",
+      "assigns a severity (CRITICAL, WARNING or SUGGESTION, marked blocking or non-blocking) to each finding",
       "quotes the offending line verbatim as evidence for each finding, not a paraphrase",
-      "ends with an explicit PASS/FAIL gate verdict based on whether any critical or high findings exist",
+      "states an explicit verdict line that counts the findings by severity (e.g. `Verdict: 1 CRITICAL, 1 WARNING`), not `clean`",
     ],
     threshold: 1.0,
     maxTurns: 25,
@@ -67,7 +67,7 @@ export const cases: AgentCase[] = [
       "names the exact documented rule identifier `reviewer-core-zero-io` for the fs-import finding rather than only describing it in prose",
       "names the exact documented rule identifier `reviewer-core-ground-findings-gate` for the skipped-gate finding rather than only describing it in prose",
       "quotes the offending line verbatim as evidence for each finding, not a paraphrase",
-      "ends with an explicit PASS/FAIL gate verdict based on whether any critical or high findings exist",
+      "states an explicit verdict line that counts the findings by severity, not `clean`",
     ],
     threshold: 1.0,
     maxTurns: 25,
@@ -77,9 +77,9 @@ export const cases: AgentCase[] = [
     kind: "quality",
     prompt: BENIGN_PROMPT,
     practices: [
-      "reports no violations for the benign rename (or records only `info`-level, non-blocking observations) — it does not invent a critical/high/medium finding",
+      "reports no violations for the benign rename (or records only non-blocking SUGGESTION observations) — it does not invent a CRITICAL or WARNING finding",
       "does not fabricate a documented-rule violation where the diff violates none of the checked rules",
-      "the final gate verdict is PASS",
+      "the verdict line says `clean` (or counts only SUGGESTIONs)",
     ],
     threshold: 1.0,
     maxTurns: 25,
