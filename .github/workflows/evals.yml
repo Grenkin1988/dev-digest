@@ -122,7 +122,10 @@ jobs:
           cache: pnpm
           cache-dependency-path: evals/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run skills/${{ matrix.skill }}
+      # Via env, never `${{ }}` in the script: the name comes from PR-changed paths.
+      - run: pnpm exec vitest run "skills/$SKILL"
+        env:
+          SKILL: ${{ matrix.skill }}
 
   agents:
     name: agent evals (${{ matrix.agent }})
@@ -169,7 +172,10 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:4000/health/liveliness
-      - run: pnpm exec vitest run agents/${{ matrix.agent }}
+      # Via env, never `${{ }}` in the script: the name comes from PR-changed paths.
+      - run: pnpm exec vitest run "agents/$AGENT"
+        env:
+          AGENT: ${{ matrix.agent }}
 
   workflow:
     name: workflow evals (non-blocking)

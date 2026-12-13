@@ -34,12 +34,18 @@ function hasEvals(tier, name) {
   return readdirSync(dir).some((f) => f.endsWith(".eval.ts"));
 }
 
+/**
+ * Names come from PR-controlled paths and become matrix values in evals.yml: keep only plain
+ * names so a crafted path (`x;curl …`) can never reach a job as a value.
+ */
+const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
+
 /** Collect distinct artifact names touched under a `.claude` and/or `evals` prefix. */
 function touched(reClaude, reEvals) {
   const names = new Set();
   for (const f of changed) {
     const m = f.match(reClaude) ?? f.match(reEvals);
-    if (m) names.add(m[1]);
+    if (m && SAFE_NAME.test(m[1])) names.add(m[1]);
   }
   return [...names].sort();
 }
