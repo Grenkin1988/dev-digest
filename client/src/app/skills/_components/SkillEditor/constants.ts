@@ -1,6 +1,6 @@
 import type { IconName } from "@devdigest/ui";
 
-export const TAB_KEYS = ["config", "context", "preview", "stats", "versions"] as const;
+export const TAB_KEYS = ["config", "context", "preview", "stats", "versions", "evals"] as const;
 export type SkillTab = (typeof TAB_KEYS)[number];
 export const DEFAULT_TAB: SkillTab = "config";
 
@@ -17,7 +17,5 @@ export const TABS: readonly EditorTab[] = [
   { key: "preview", labelKey: "editor.tabs.preview", icon: "Eye" },
   { key: "stats", labelKey: "editor.tabs.stats", icon: "BarChart" },
   { key: "versions", labelKey: "editor.tabs.versions", icon: "History" },
+  { key: "evals", labelKey: "editor.tabs.evals", icon: "FlaskConical" },
 ];
-
-/** Above this many diff cells (lines x lines) we skip the LCS and show a plain replace. */
-export const MAX_DIFF_CELLS = 4_000_000;

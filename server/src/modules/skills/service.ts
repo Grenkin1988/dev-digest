@@ -62,13 +62,17 @@ export interface ImportPreview {
 
 export interface SkillsServiceDeps {
   repo: SkillsRepository;
+  /** Remove the skill's eval cases, runs, results and dataset version (no FK on `owner_id`). */
+  deleteEvalData: (workspaceId: string, skillId: string) => Promise<void>;
 }
 
 export class SkillsService {
   private readonly repo: SkillsRepository;
+  private readonly deleteEvalData: SkillsServiceDeps['deleteEvalData'];
 
   constructor(deps: SkillsServiceDeps) {
     this.repo = deps.repo;
+    this.deleteEvalData = deps.deleteEvalData;
   }
 
   async list(workspaceId: string): Promise<Skill[]> {
@@ -120,7 +124,13 @@ export class SkillsService {
     return row ? toSkillDto(row) : undefined;
   }
 
+  /**
+   * Delete a skill plus its eval data (AC-60). Workspace ownership is proven first so a
+   * foreign id never wipes anyone's eval data.
+   */
   async delete(workspaceId: string, id: string): Promise<boolean> {
+    if (!(await this.repo.getById(workspaceId, id))) return false;
+    await this.deleteEvalData(workspaceId, id);
     return this.repo.deleteById(workspaceId, id);
   }
 

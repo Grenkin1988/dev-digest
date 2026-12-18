@@ -5,7 +5,7 @@
 import React from "react";
 import { useTranslations } from "next-intl";
 import { Button, Modal } from "@devdigest/ui";
-import { isSameText, lineDiff } from "../../helpers";
+import { isSameText, lineDiff } from "@/lib/line-diff";
 import { s } from "./styles";
 
 export function VersionDiffModal({

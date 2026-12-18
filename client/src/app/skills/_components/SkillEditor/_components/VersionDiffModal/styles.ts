@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { DiffLine } from "../../helpers";
+import type { DiffLine } from "@/lib/line-diff";
 
 /** Co-located styles for VersionDiffModal. */
 export const s = {

@@ -22,6 +22,10 @@ export {
   useUpdateAgent,
   useDeleteAgent,
   useProviderModels,
+  useAgentVersions,
+  usePromoteAgentVersion,
+  type AgentVersionSummary,
+  type PromoteAgentVersionInput,
   type CreateAgentInput,
   type UpdateAgentInput,
 } from "./agents";
@@ -56,6 +60,7 @@ export {
   useRestoreSkillVersion,
   useImportSkillPreview,
   useAgentSkills,
+  useAgentsSkillLinks,
   useSetAgentSkills,
   type SkillVersion,
   type SkillCardStats,
@@ -84,4 +89,24 @@ export {
   useDocIndexStatus,
   useReindexDocs,
 } from "./project-context";
-export { projectContextKeys, settingsKeys, conventionKeys, intentKeys, blastKeys, repoKeys, pullKeys, reviewKeys, agentKeys, skillKeys } from "./keys";
+export {
+  useEvalCaseDraft,
+  useEvalCases,
+  useCreateEvalCase,
+  useUpdateEvalCase,
+  useDeleteEvalCase,
+  useStartEvalRun,
+  useEvalRuns,
+  useEvalRun,
+  useEvalOverview,
+  useEvalDashboard,
+  useRunAllAgents,
+  evalPollInterval,
+  isActiveEvalRun,
+  EVAL_POLL_MS,
+  type CreateEvalCaseInput,
+  type UpdateEvalCaseInput,
+  type DeleteEvalCaseInput,
+  type StartEvalRunInput,
+} from "./eval";
+export { evalKeys, projectContextKeys, settingsKeys, conventionKeys, intentKeys, blastKeys, repoKeys, pullKeys, reviewKeys, agentKeys, skillKeys } from "./keys";

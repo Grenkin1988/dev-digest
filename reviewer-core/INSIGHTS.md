@@ -42,3 +42,4 @@ Every entry belongs under one of the 7 sections below. Written by the
 ## Session Notes
 
 ## Open Questions
+- **2026-12-12** — Unverified at scale (1 observation): the review prompt carries the raw unified diff with NO per-line numbers, so the model must count new-side lines from the `@@` header and can cite off by one. Seen in the SPEC-03 eval (Security Reviewer, deepseek/deepseek-v4-flash): a correct CRITICAL command-injection finding cited `convert.ts:3` (function signature) instead of `:4` (the `exec` call), which grounding kept (line 3 is in the diff) and eval matching scored as a miss. If eval recall shows repeated near-miss citations, consider annotating diff lines with their numbers in the prompt (reviewer-core change, needs a spec) rather than loosening eval matching. Evidence: `reviewer-core/src/review/run.ts:232` (assemblePrompt with diff.raw), `reviewer-core/src/review/run.ts:237` (single-pass chunk uses diff.raw).

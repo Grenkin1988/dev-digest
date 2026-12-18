@@ -8,6 +8,7 @@ vi.mock("@/lib/hooks/reviews", () => ({
   useFindingAction: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
+import { EvalCaseActionProvider } from "@/components/finding-card";
 import { FindingsPanel } from "./FindingsPanel";
 
 afterEach(() => {
@@ -129,5 +130,30 @@ describe("FindingsPanel severity counters + filter", () => {
       </NextIntlClientProvider>,
     );
     expect(counter(/Critical/)).toHaveTextContent("0");
+  });
+});
+
+describe("FindingsPanel: Turn into eval case (AC-63)", () => {
+  it("offers the action next to Accept and Dismiss, enabled for a decided finding", () => {
+    const open = vi.fn();
+    const accepted = { ...CRIT, accepted_at: "2026-11-21T10:00:00Z" };
+    renderWithIntl(
+      <EvalCaseActionProvider openEvalCase={open}>
+        <FindingsPanel findings={[accepted]} prId="pr1" />
+      </EvalCaseActionProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Accept" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dismiss" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Turn into eval case" }));
+    expect(open).toHaveBeenCalledWith(accepted);
+  });
+
+  it("keeps the action disabled for an undecided finding", () => {
+    renderWithIntl(
+      <EvalCaseActionProvider openEvalCase={vi.fn()}>
+        <FindingsPanel findings={[CRIT]} prId="pr1" />
+      </EvalCaseActionProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Turn into eval case" })).toBeDisabled();
   });
 });

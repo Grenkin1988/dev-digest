@@ -2,9 +2,9 @@
    stats, import preview) and for an agent's ordered skill links. */
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueries, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
-import { agentKeys, skillKeys } from "./keys";
+import { agentKeys, evalKeys, skillKeys } from "./keys";
 import type { AgentSkillLink, Skill, SkillSource, SkillType } from "@devdigest/shared";
 
 export interface SkillVersion {
@@ -126,6 +126,10 @@ export function useDeleteSkill() {
       qc.removeQueries({ queryKey: skillKeys.detail(id) });
       // Links to the deleted skill vanish server-side (cascade).
       qc.invalidateQueries({ queryKey: ["agent-skills"] });
+      // The skill's eval cases and run history go with it (server deletes them too).
+      const owner = { kind: "skill", id } as const;
+      qc.removeQueries({ queryKey: evalKeys.cases(owner) });
+      qc.removeQueries({ queryKey: evalKeys.runs(owner) });
     },
   });
 }
@@ -158,6 +162,20 @@ export function useAgentSkills(agentId: string | null | undefined) {
     queryFn: () => api.get<AgentSkillLink[]>(`/agents/${agentId}/skills`),
     enabled: !!agentId,
   });
+}
+
+/**
+ * The skill links of several agents at once, keyed by agent id (`undefined` until loaded).
+ * Shares the cache entries of `useAgentSkills`.
+ */
+export function useAgentsSkillLinks(agentIds: readonly string[]): Record<string, AgentSkillLink[] | undefined> {
+  const results = useQueries({
+    queries: agentIds.map((id) => ({
+      queryKey: agentKeys.skills(id),
+      queryFn: () => api.get<AgentSkillLink[]>(`/agents/${id}/skills`),
+    })),
+  });
+  return Object.fromEntries(agentIds.map((id, i) => [id, results[i]?.data]));
 }
 
 /** Replace the agent's ordered set of linked skills (attach / detach / reorder). */

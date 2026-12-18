@@ -23,6 +23,7 @@ vi.mock("@/lib/hooks/reviews", () => ({
 }));
 vi.mock("@/lib/hooks/smart-diff", () => ({ useSmartDiff: h.useSmartDiff }));
 
+import { EvalCaseActionProvider } from "@/components/finding-card";
 import { DiffTab } from "./DiffTab";
 
 const PATCH = "@@ -10,2 +10,3 @@\n const a = 1;\n+const window = 2;\n const z = 3;";
@@ -222,5 +223,35 @@ describe("DiffTab deep-link target (AC-47, AC-48)", () => {
     setup([REVIEW]);
     expect(scrollIntoView).not.toHaveBeenCalled();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("DiffTab: Turn into eval case (AC-63)", () => {
+  it("offers the action on a diff finding card, enabled once the finding is decided", () => {
+    const open = vi.fn();
+    // The diff overlay hides dismissed findings, so an accepted one is the decided case here.
+    const accepted = { ...FINDING, accepted_at: "2026-11-21T10:00:00Z" };
+    h.usePrReviews.mockReturnValue({ data: [{ ...REVIEW, findings: [accepted] }] });
+    render(
+      <NextIntlClientProvider locale="en" messages={{ prReview, shell, brief }}>
+        <EvalCaseActionProvider openEvalCase={open}>
+          <DiffTab prId="pr1" files={FILES} />
+        </EvalCaseActionProvider>
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Turn into eval case" }));
+    expect(open).toHaveBeenCalledWith(accepted);
+  });
+
+  it("keeps it disabled while the finding is undecided", () => {
+    h.usePrReviews.mockReturnValue({ data: [REVIEW] });
+    render(
+      <NextIntlClientProvider locale="en" messages={{ prReview, shell, brief }}>
+        <EvalCaseActionProvider openEvalCase={vi.fn()}>
+          <DiffTab prId="pr1" files={FILES} />
+        </EvalCaseActionProvider>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Turn into eval case" })).toBeDisabled();
   });
 });

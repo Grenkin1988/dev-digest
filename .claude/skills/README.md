@@ -14,6 +14,7 @@ Reusable AI skills that provide specialized knowledge and workflows. Canonical l
 | [onion-architecture](onion-architecture/SKILL.md) | Backend | Onion/ports-and-adapters layering for server modules: routes, services, Drizzle repositories, DI container, adapters |
 | [frontend-architecture](frontend-architecture/SKILL.md) | Frontend | UI architecture: where components, constants, helpers, business logic live; boundaries, barrels, App Router structure |
 | [react-testing-library](react-testing-library/SKILL.md) | Frontend | General-purpose React Testing Library guide with Vitest |
+| [unit-testing](unit-testing/SKILL.md) | Full-stack | Rules for plain `*.test.ts` unit tests: fixed clock, cleanup, I/O-only mocks, LLM via fake provider, no dynamic snapshots, behaviour comment before each assertion |
 | [zod](zod/SKILL.md) | Full-stack | Zod schema validation, parsing, error handling, type inference |
 | [typescript-expert](typescript-expert/SKILL.md) | Full-stack | Type-level programming, performance, tooling, migrations |
 | [security](security/SKILL.md) | Full-stack | OWASP Top 10:2025, auth, injection, uploads, secrets |

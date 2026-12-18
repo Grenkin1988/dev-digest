@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
 import type { CiFailOn, Provider, ReviewStrategy } from '@devdigest/shared';
@@ -13,6 +13,31 @@ import { isConfigChange } from './helpers.js';
 
 import type { AgentRow, AgentVersionRow } from '../../db/rows.js';
 export type { AgentRow, AgentVersionRow };
+
+/** The 7 config fields a promote copies from a stored version (name, description and skills stay). */
+export interface PromoteConfig {
+  provider: Provider;
+  model: string;
+  systemPrompt: string;
+  outputSchema: unknown;
+  strategy: ReviewStrategy;
+  ciFailOn: CiFailOn;
+  repoIntel: boolean;
+}
+
+/** The immutable config snapshot stored in `agent_versions.config_json`. */
+function versionConfig(row: AgentRow, skills: string[]) {
+  return {
+    provider: row.provider,
+    model: row.model,
+    system_prompt: row.systemPrompt,
+    output_schema: row.outputSchema,
+    strategy: row.strategy,
+    ci_fail_on: row.ciFailOn,
+    repo_intel: row.repoIntel,
+    skills,
+  };
+}
 
 export interface InsertAgent {
   workspaceId: string;
@@ -149,21 +174,53 @@ export class AgentsRepository {
     const skills = await this.skillIdsForAgent(row.id);
     await this.db
       .insert(t.agentVersions)
-      .values({
-        agentId: row.id,
-        version,
-        configJson: {
-          provider: row.provider,
-          model: row.model,
-          system_prompt: row.systemPrompt,
-          output_schema: row.outputSchema,
-          strategy: row.strategy,
-          ci_fail_on: row.ciFailOn,
-          repo_intel: row.repoIntel,
-          skills,
-        },
-      })
+      .values({ agentId: row.id, version, configJson: versionConfig(row, skills) })
       .onConflictDoNothing();
+  }
+
+  /**
+   * Promote: copy a stored version's 7 config fields onto the agent as a NEW version
+   * (current + 1), always, even when the values equal the current config. Name,
+   * description and skill links stay. The update and the snapshot share one transaction,
+   * and the snapshot reads the agent's current skill ids inside it. Returns undefined
+   * when the agent is not in the workspace.
+   */
+  async promoteFromVersion(
+    workspaceId: string,
+    id: string,
+    config: PromoteConfig,
+  ): Promise<AgentRow | undefined> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(t.agents)
+        .set({
+          provider: config.provider,
+          model: config.model,
+          systemPrompt: config.systemPrompt,
+          outputSchema: (config.outputSchema as object | null) ?? null,
+          strategy: config.strategy,
+          ciFailOn: config.ciFailOn,
+          repoIntel: config.repoIntel,
+          version: sql`${t.agents.version} + 1`,
+        })
+        .where(and(eq(t.agents.workspaceId, workspaceId), eq(t.agents.id, id)))
+        .returning();
+      if (!row) return undefined;
+      const links = await tx
+        .select({ skillId: t.agentSkills.skillId })
+        .from(t.agentSkills)
+        .where(eq(t.agentSkills.agentId, id))
+        .orderBy(asc(t.agentSkills.order));
+      await tx.insert(t.agentVersions).values({
+        agentId: id,
+        version: row.version,
+        configJson: versionConfig(
+          row,
+          links.map((l) => l.skillId),
+        ),
+      });
+      return row;
+    });
   }
 
   // ---- agent_versions (immutable config snapshots) ------------------------

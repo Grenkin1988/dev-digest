@@ -66,6 +66,28 @@ test("ruleChecks: migrations, vendor, CLAUDE.md stubs, docs README, lockfiles", 
   assert.deepEqual(by("client/pnpm-lock.yaml"), ["WARNING"]);
 });
 
+test("ruleChecks: an append-only migration journal is a WARNING, any other journal edit stays CRITICAL", () => {
+  const J = "server/src/db/migrations/meta/_journal.json";
+  const append = [
+    "--- a/x", "+++ b/x", "@@ -106,6 +106,13 @@",
+    '       "tag": "0014_amazing_king_cobra",', '       "breakpoints": true',
+    "-    }", "+    },", "+    {", '+      "idx": 15,', '+      "version": "7",', '+      "when": 1797065538932,',
+    '+      "tag": "0015_eval_pipeline",', '+      "breakpoints": true', "+    }",
+    "   ]", " }", "\\ No newline at end of file",
+  ].join("\n");
+  const retag = ["@@ -1,3 +1,3 @@", '-      "tag": "0014_amazing_king_cobra",', '+      "tag": "0014_renamed",'].join("\n");
+  const run = (diff) => ruleChecks([{ path: J, status: "M" }], () => null, () => diff)
+    .filter((f) => f.file === J).map((f) => f.severity);
+  // Expected: appending a new entry (what drizzle-kit generate does) is only a coordination warning.
+  assert.deepEqual(run(append), ["WARNING"]);
+  // Expected: changing an existing entry is a hand edit of an applied migration and blocks.
+  assert.deepEqual(run(retag), ["CRITICAL"]);
+  // Expected: an append that also changes an existing entry still blocks.
+  assert.deepEqual(run(append + "\n" + retag), ["CRITICAL"]);
+  // Expected: with no diff available the rule fails closed.
+  assert.deepEqual(run(""), ["CRITICAL"]);
+});
+
 test("driftCheck flags installed-but-unrouted skills", () => {
   const { unknown } = driftCheck(["onion-architecture", "mermaid-diagram", "brand-new-skill"]);
   assert.deepEqual(unknown, ["brand-new-skill"]);

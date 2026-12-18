@@ -1,0 +1,220 @@
+# Harness evals — skills (.claude/skills), subagents (.claude/agents) and the workflow tier
+# (CLAUDE.md + on-disk config). See evals/README.md.
+#
+# Only the artifacts a PR touches are evaluated (evals/scripts/ci-detect.mjs):
+#   quality  → BLOCKING, static SKILL.md checks, no model, no cost (runs on every PR that triggers this)
+#   skills   → non-blocking, content tier, deepseek/deepseek-chat  (direct OpenRouter call, no proxy)
+#   agents   → non-blocking, tool tier,   deepseek/deepseek-chat   (via the LiteLLM proxy in evals/proxy)
+#   workflow → non-blocking, tool tier,   deepseek/deepseek-chat   (via the LiteLLM proxy in evals/proxy)
+# LLM-judged jobs run one sample at threshold 1.0, too noisy to gate a merge: they report only.
+# Judges are DeepSeek too. Every Claude model alias (sonnet/opus/haiku, subagents) is mapped to
+# DeepSeek, so a CI run bills no Claude tokens.
+# Manual runs (workflow_dispatch) evaluate every artifact that has evals.
+#
+# Needs the repo Actions secret OPENROUTER_API_KEY (not exposed to fork PRs).
+name: evals
+
+on:
+  pull_request:
+    paths:
+      - '.claude/**'
+      - 'CLAUDE.md'
+      - 'evals/**'
+      - '.github/workflows/evals.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EVAL_BACKEND: openrouter
+  OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    outputs:
+      skills: ${{ steps.detect.outputs.skills }}
+      agents: ${{ steps.detect.outputs.agents }}
+      run_workflow: ${{ steps.detect.outputs.run_workflow }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Detect changed skills and agents
+        id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            CHANGED_FILES="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
+          else
+            # Manual run: treat every harness file as changed → run all suites that have evals.
+            CHANGED_FILES="$(git ls-files .claude evals CLAUDE.md)"
+          fi
+          export CHANGED_FILES
+          node evals/scripts/ci-detect.mjs
+          {
+            echo '### Eval change detection'
+            echo
+            echo "- skills: \`$(grep -h '^skills=' "$GITHUB_OUTPUT" | cut -d= -f2-)\`"
+            echo "- agents: \`$(grep -h '^agents=' "$GITHUB_OUTPUT" | cut -d= -f2-)\`"
+            echo "- workflow tier: \`$(grep -h '^run_workflow=' "$GITHUB_OUTPUT" | cut -d= -f2-)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The only BLOCKING eval job: deterministic, no model, no API cost.
+  quality:
+    name: skill structure (static)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: evals
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm eval:quality
+
+  skills:
+    name: skill evals (${{ matrix.skill }})
+    needs: changes
+    if: needs.changes.outputs.skills != '[]'
+    runs-on: ubuntu-latest
+    # One LLM-judged sample at threshold 1.0 is too noisy to gate a merge: report only.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        skill: ${{ fromJSON(needs.changes.outputs.skills) }}
+    defaults:
+      run:
+        working-directory: evals
+    env:
+      EVAL_MODEL: deepseek/deepseek-chat
+      EVAL_JUDGE_MODEL: deepseek/deepseek-chat
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # Via env, never `${{ }}` in the script: the name comes from PR-changed paths.
+      - run: pnpm exec vitest run "skills/$SKILL"
+        env:
+          SKILL: ${{ matrix.skill }}
+
+  agents:
+    name: agent evals (${{ matrix.agent }})
+    needs: changes
+    if: needs.changes.outputs.agents != '[]'
+    runs-on: ubuntu-latest
+    # One LLM-judged sample at threshold 1.0 is too noisy to gate a merge: report only.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      max-parallel: 1 # tool tiers: keep OpenRouter concurrency low (rate limits)
+      matrix:
+        agent: ${{ fromJSON(needs.changes.outputs.agents) }}
+    defaults:
+      run:
+        working-directory: evals
+    env:
+      EVAL_MODEL: deepseek/deepseek-chat
+      EVAL_JUDGE_MODEL: deepseek/deepseek-chat
+      # DeepSeek can't speak the Anthropic wire protocol the Agent SDK uses: go through the proxy.
+      OPENROUTER_BASE_URL: http://localhost:4000
+      # Agent definitions say `model: sonnet|opus`, and the SDK uses the haiku slot for background
+      # calls: map every alias to DeepSeek so nothing is billed on Claude models.
+      ANTHROPIC_DEFAULT_SONNET_MODEL: deepseek/deepseek-chat
+      ANTHROPIC_DEFAULT_OPUS_MODEL: deepseek/deepseek-chat
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: deepseek/deepseek-chat
+      CLAUDE_CODE_SUBAGENT_MODEL: deepseek/deepseek-chat
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Start LiteLLM proxy
+        run: |
+          docker compose -f proxy/docker-compose.yml up -d
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4000/health/liveliness >/dev/null && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:4000/health/liveliness
+      # Via env, never `${{ }}` in the script: the name comes from PR-changed paths.
+      - run: pnpm exec vitest run "agents/$AGENT"
+        env:
+          AGENT: ${{ matrix.agent }}
+
+  workflow:
+    name: workflow evals (non-blocking)
+    needs: changes
+    if: needs.changes.outputs.run_workflow == 'true'
+    runs-on: ubuntu-latest
+    # Activation cases are behaviour-shaped and flaky on cheap models — report, never block the PR.
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: evals
+    env:
+      # evals/README.md measured deepseek-chat doing dispatch work inline instead of launching the
+      # subagent, so the dispatch cases will likely fail here; google/gemini-2.5-flash is the
+      # README's tested cheap alternative if those cases should pass.
+      EVAL_MODEL: deepseek/deepseek-chat
+      EVAL_JUDGE_MODEL: deepseek/deepseek-chat
+      OPENROUTER_BASE_URL: http://localhost:4000
+      ANTHROPIC_DEFAULT_SONNET_MODEL: deepseek/deepseek-chat
+      ANTHROPIC_DEFAULT_OPUS_MODEL: deepseek/deepseek-chat
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: deepseek/deepseek-chat
+      CLAUDE_CODE_SUBAGENT_MODEL: deepseek/deepseek-chat
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: evals/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Start LiteLLM proxy
+        run: |
+          docker compose -f proxy/docker-compose.yml up -d
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4000/health/liveliness >/dev/null && break
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:4000/health/liveliness
+      - run: pnpm eval:workflow

@@ -16,7 +16,7 @@ export async function waitForPrRuns(
   prId: string,
   opts: { expected?: number; timeoutMs?: number } = {},
 ): Promise<Array<typeof t.agentRuns.$inferSelect>> {
-  const { expected, timeoutMs = 10_000 } = opts;
+  const { expected, timeoutMs = 60_000 } = opts;
   const start = Date.now();
   for (;;) {
     const runs = await db.select().from(t.agentRuns).where(eq(t.agentRuns.prId, prId));
@@ -28,7 +28,7 @@ export async function waitForPrRuns(
         ? terminal.length >= expected
         : runs.length > 0 && terminal.length === runs.length;
     if (done) return runs;
-    if (Date.now() - start > timeoutMs) return runs;
+    if (Date.now() - start > timeoutMs) throw new Error(`waitForPrRuns: ${terminal.length}/${expected ?? runs.length} runs of PR ${prId} finished within ${timeoutMs} ms`);
     await new Promise((r) => setTimeout(r, 25));
   }
 }

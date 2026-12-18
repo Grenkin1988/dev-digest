@@ -1,7 +1,7 @@
 /* The key VALUES are a contract between screens (one screen reads a key,
    another invalidates it). Pin them so a refactor cannot silently split a cache. */
 import { describe, it, expect } from "vitest";
-import { agentKeys, blastKeys, conventionKeys, intentKeys, projectContextKeys, pullKeys, repoKeys, reviewKeys, settingsKeys, skillKeys, smartDiffKeys } from "./keys";
+import { agentKeys, blastKeys, conventionKeys, evalKeys, intentKeys, projectContextKeys, pullKeys, repoKeys, reviewKeys, settingsKeys, skillKeys, smartDiffKeys } from "./keys";
 
 describe("project context keys", () => {
   it("keep the values the picker, tabs and page share", () => {
@@ -17,6 +17,36 @@ describe("project context keys", () => {
     expect(projectContextKeys.docs("r1", "x").slice(0, projectContextKeys.docsAll.length)).toEqual([
       ...projectContextKeys.docsAll,
     ]);
+  });
+});
+
+describe("eval keys", () => {
+  const agent = { kind: "agent", id: "a1" } as const;
+  const skill = { kind: "skill", id: "s1" } as const;
+
+  it("keep the values the eval screens, the case modal and the delete cleanup share (owner-keyed)", () => {
+    expect(evalKeys.all).toEqual(["eval"]);
+    expect(evalKeys.cases(agent)).toEqual(["eval", "cases", "agent", "a1"]);
+    expect(evalKeys.cases(skill)).toEqual(["eval", "cases", "skill", "s1"]);
+    expect(evalKeys.runs(agent)).toEqual(["eval", "runs", "agent", "a1"]);
+    expect(evalKeys.runs(skill)).toEqual(["eval", "runs", "skill", "s1"]);
+    expect(evalKeys.run("r1")).toEqual(["eval", "run", "r1"]);
+    expect(evalKeys.draft("f1")).toEqual(["eval", "draft", "f1"]);
+    expect(evalKeys.overview).toEqual(["eval", "overview"]);
+    expect(evalKeys.dashboard("a1", 30)).toEqual(["eval", "dashboard", "a1", 30]);
+    expect(evalKeys.dashboardAll("a1")).toEqual(["eval", "dashboard", "a1"]);
+    expect(agentKeys.versions("a1")).toEqual(["agent-versions", "a1"]);
+  });
+
+  it("an agent and a skill with the same id never share a cache entry", () => {
+    expect(evalKeys.cases({ kind: "agent", id: "x" })).not.toEqual(evalKeys.cases({ kind: "skill", id: "x" }));
+  });
+
+  it("the prefix reaches every owner, run, finding and dashboard key; dashboardAll reaches every range", () => {
+    for (const key of [evalKeys.cases(agent), evalKeys.runs(skill), evalKeys.run("r1"), evalKeys.draft("f1"), evalKeys.overview, evalKeys.dashboard("a1", 7)]) {
+      expect(key.slice(0, evalKeys.all.length)).toEqual([...evalKeys.all]);
+    }
+    expect(evalKeys.dashboard("a1", 7).slice(0, evalKeys.dashboardAll("a1").length)).toEqual([...evalKeys.dashboardAll("a1")]);
   });
 });
 

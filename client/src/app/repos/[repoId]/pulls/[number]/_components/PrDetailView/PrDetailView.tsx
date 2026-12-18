@@ -8,6 +8,8 @@ import { useTranslations } from "next-intl";
 import { Skeleton, ErrorState } from "@devdigest/ui";
 import { AppShell } from "@/components/app-shell";
 import { RepoNotFound } from "@/components/repo-not-found";
+import { EvalCaseActionProvider } from "@/components/finding-card";
+import { EvalCaseModal } from "@/components/eval-case-modal";
 import { usePullByNumber } from "@/lib/hooks/core";
 import { useInvalidateAfterRun, usePrReviews } from "@/lib/hooks/reviews";
 import { useActiveRepo, useRepoNotFound } from "@/lib/repo-context";
@@ -31,6 +33,8 @@ export function PrDetailView({ repoId, number }: { repoId: string; number: strin
   const { data: reviews } = usePrReviews(prId);
   const invalidate = useInvalidateAfterRun(prId);
   const { tab, setTab, traceRunId, setTrace, diffTarget } = usePrDetailParams(repoId, number);
+  // The finding being turned into an eval case (the modal loads its draft by id).
+  const [evalFindingId, setEvalFindingId] = React.useState<string | null>(null);
 
   // Reviews come newest-first; each is its own run (grouped into accordions).
   const runs = reviews ?? [];
@@ -77,51 +81,57 @@ export function PrDetailView({ repoId, number }: { repoId: string; number: strin
 
   return (
     <AppShell crumb={crumb}>
-      <PrDetailHeader
-        pr={pr}
-        prId={prId}
-        tab={tab}
-        findingsCount={findingsCount}
-        githubUrl={repoFullName ? githubPrUrl(repoFullName, pr.number) : null}
-        onSetTab={setTab}
-        onRunStart={() => setTab("findings")}
-        onRunsStarted={() => invalidate.activeRuns()}
-      />
-
-      <div style={s.body}>
-        {tab === "overview" && <OverviewTab pr={pr} repoId={repoId} repoFullName={repoFullName} />}
-
-        {tab === "findings" && (
-          <FindingsTab
-            prId={prId}
-            runs={runs}
-            prCommits={pr.commits}
-            github={{ repoFullName, headSha: pr.head_sha }}
-            onOpenTrace={setTrace}
-          />
-        )}
-
-        {tab === "diff" && (
-          <DiffTab
-            prId={prId}
-            files={pr.files}
-            canComment={pr.status === "open"}
-            repoFullName={repoFullName}
-            headSha={pr.head_sha}
-            target={diffTarget}
-          />
-        )}
-      </div>
-
-      {prId && traceRunId && (
-        <RunTraceDrawer
-          runId={traceRunId}
-          prNumber={pr.number}
-          findings={traceRun?.findings ?? []}
-          agentName={traceRun?.agent_name ?? null}
-          onClose={() => setTrace(null)}
+      <EvalCaseActionProvider openEvalCase={(f) => setEvalFindingId(f.id)}>
+        <PrDetailHeader
+          pr={pr}
+          prId={prId}
+          tab={tab}
+          findingsCount={findingsCount}
+          githubUrl={repoFullName ? githubPrUrl(repoFullName, pr.number) : null}
+          onSetTab={setTab}
+          onRunStart={() => setTab("findings")}
+          onRunsStarted={() => invalidate.activeRuns()}
         />
-      )}
+
+        <div style={s.body}>
+          {tab === "overview" && <OverviewTab pr={pr} repoId={repoId} repoFullName={repoFullName} />}
+
+          {tab === "findings" && (
+            <FindingsTab
+              prId={prId}
+              runs={runs}
+              prCommits={pr.commits}
+              github={{ repoFullName, headSha: pr.head_sha }}
+              onOpenTrace={setTrace}
+            />
+          )}
+
+          {tab === "diff" && (
+            <DiffTab
+              prId={prId}
+              files={pr.files}
+              canComment={pr.status === "open"}
+              repoFullName={repoFullName}
+              headSha={pr.head_sha}
+              target={diffTarget}
+            />
+          )}
+        </div>
+
+        {prId && traceRunId && (
+          <RunTraceDrawer
+            runId={traceRunId}
+            prNumber={pr.number}
+            findings={traceRun?.findings ?? []}
+            agentName={traceRun?.agent_name ?? null}
+            onClose={() => setTrace(null)}
+          />
+        )}
+
+        {evalFindingId && (
+          <EvalCaseModal source={{ kind: "finding", findingId: evalFindingId }} onClose={() => setEvalFindingId(null)} />
+        )}
+      </EvalCaseActionProvider>
     </AppShell>
   );
 }

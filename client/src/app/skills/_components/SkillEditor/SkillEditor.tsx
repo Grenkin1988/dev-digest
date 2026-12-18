@@ -10,6 +10,7 @@ import type { Skill } from "@devdigest/shared";
 import { SkillTypeBadge } from "@/components/skill-type-badge";
 import { ConfigTab } from "./_components/ConfigTab";
 import { ContextTab } from "./_components/ContextTab";
+import { EvalsTab } from "./_components/EvalsTab";
 import { PreviewTab } from "./_components/PreviewTab";
 import { StatsTab } from "./_components/StatsTab";
 import { VersionsTab } from "./_components/VersionsTab";
@@ -52,6 +53,7 @@ export function SkillEditor({
         {skill && tab === "preview" && <PreviewTab skill={skill} />}
         {skill && tab === "stats" && <StatsTab skillId={skill.id} />}
         {skill && tab === "versions" && <VersionsTab skill={skill} />}
+        {skill && tab === "evals" && <EvalsTab skill={skill} />}
       </div>
     </div>
   );

@@ -102,16 +102,6 @@ export function autoVersionMessage(
   return descChanged ? MSG_DESCRIPTION : MSG_BODY;
 }
 
-// ---- Prompt block ----------------------------------------------------------
-
-/** One skill rendered for the `## Skills / rules` prompt section. */
-export function formatSkillBlock(skill: { name: string; description: string; body: string }): string {
-  const parts = [`### Skill: ${skill.name}`];
-  if (skill.description.trim()) parts.push(skill.description.trim());
-  parts.push(skill.body.trim());
-  return parts.join('\n\n');
-}
-
 // ---- Import: markdown ------------------------------------------------------
 
 export interface ParsedSkill {

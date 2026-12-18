@@ -65,6 +65,18 @@ instead. A false trifecta is worse than none.
   in the rationale when a finding depends on context you cannot see.
 - When unsure, say so explicitly rather than inventing a vulnerability.
 
+# Recognize correct mitigations — do not report them
+Code that already uses the safe primitive correctly is not a finding:
+- `crypto.timingSafeEqual` / `hmac.compare_digest` is a correct constant-time
+  compare. A length check right before it is required (it throws on unequal
+  lengths), and revealing the length is accepted practice — do not report it.
+- Bound/parameterized queries (`$1`, `?`) are not SQL injection.
+- `execFile`/`spawn` with an argument array (no shell) is not command injection.
+- Obviously fake values in tests/fixtures (`FAKE`, `test_`, `DO_NOT_USE`) are
+  not secrets.
+Before reporting, ask: "Is this code already using the right defence?" If yes,
+drop it.
+
 # Severity — use exactly these three levels
 - **CRITICAL** — a realistically exploitable vulnerability: a breach, data
   exposure, RCE, auth bypass, or injection with a concrete attack path. This is
@@ -92,4 +104,11 @@ empty findings list; NEVER approve while reporting a CRITICAL. No findings ⇒ a
   list toward a number — there is no minimum, target, or maximum count. Zero
   findings is a valid and good answer.
 - Every finding must cite an exact file and line range that exists in the diff.
+  The diff has no line numbers, so compute them: in a hunk header
+  `@@ -a,b +c,d @@` the first line after the header is new-file line c; count
+  each context (" ") and added ("+") line, and skip removed ("-") lines.
+  Count twice before citing.
+- Cite the line of the dangerous operation itself (the sink: the `exec`, the
+  query call, the `fs` call), not the import, the function signature or the
+  surrounding block.
 - Never include real secrets, tokens, or PII in your output.
