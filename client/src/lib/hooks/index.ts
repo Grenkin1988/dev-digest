@@ -45,7 +45,9 @@ export {
   type ActiveRun,
   type CreateCommentInput,
   type RunReviewInput,
+  type RunEventsOptions,
 } from "./reviews";
+export { useAgentEstimates, useMultiRun } from "./multi-agent";
 export { useRunTrace } from "./trace";
 export { useRepoIntelStatus, useResyncRepoIntel, type RepoIntelState } from "./repo-intel";
 export {
@@ -109,4 +111,4 @@ export {
   type DeleteEvalCaseInput,
   type StartEvalRunInput,
 } from "./eval";
-export { evalKeys, projectContextKeys, settingsKeys, conventionKeys, intentKeys, blastKeys, repoKeys, pullKeys, reviewKeys, agentKeys, skillKeys } from "./keys";
+export { evalKeys, multiAgentKeys, projectContextKeys, settingsKeys, conventionKeys, intentKeys, blastKeys, repoKeys, pullKeys, reviewKeys, agentKeys, skillKeys } from "./keys";

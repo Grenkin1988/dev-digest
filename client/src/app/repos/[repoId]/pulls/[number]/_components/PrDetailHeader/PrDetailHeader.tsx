@@ -1,8 +1,9 @@
 "use client";
 
+import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Icon, Avatar, Badge, Button, Tabs } from "@devdigest/ui";
-import { RunReviewDropdown } from "../RunReviewDropdown";
+import { AgentPicker } from "../AgentPicker";
 import type { PrDetail } from "@/lib/types";
 import { s } from "./styles";
 import { useStickyOffsetVar } from "./useStickyOffsetVar";
@@ -33,8 +34,11 @@ export function PrDetailHeader({
   onRunsStarted,
 }: PrDetailHeaderProps) {
   const t = useTranslations("prReview.header");
+  const tPicker = useTranslations("prReview.agentPicker");
   const statusColor = STATUS_COLOR[pr.status] ?? "var(--warn)";
   const rootRef = useStickyOffsetVar();
+  const router = useRouter();
+  const { repoId } = useParams<{ repoId: string }>();
 
   return (
     <div ref={rootRef} style={s.root}>
@@ -82,8 +86,16 @@ export function PrDetailHeader({
           >
             {t("viewOnGithub")}
           </Button>
+          <Button
+            kind="secondary"
+            size="sm"
+            icon="Users"
+            onClick={() => router.push(`/repos/${repoId}/multi-agent?pr=${pr.number}`)}
+          >
+            {tPicker("multiAgentView")}
+          </Button>
           {prId && (
-            <RunReviewDropdown
+            <AgentPicker
               prId={prId}
               warnMerged={pr.status === "merged" || pr.status === "closed"}
               onRunStart={onRunStart}

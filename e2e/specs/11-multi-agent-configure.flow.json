@@ -1,0 +1,20 @@
+{
+  "name": "Multi-Agent Review: Configure run opens preselected from PR Detail, shows unknown estimates and the no-PR empty state",
+  "description": "From PR #482, the header's Multi-agent review button opens /repos/<id>/multi-agent?pr=482 with the PR preselected (SPEC-05 AC-6, AC-7). The enabled agents list with the unknown estimate dash, since the seed has no local runs (AC-10), and the run button shows the selected count. The Multi-Agent Review breadcrumb opens the page without a PR, which shows the 'Pick a pull request first' empty state (AC-8). Read-only: nothing is launched. Assumes a freshly-seeded DB (see e2e/README.md).",
+  "steps": [
+    { "cmd": ["open", "{BASE}/"], "label": "load the app root" },
+    { "cmd": ["wait", "--url", "/pulls"], "label": "land on the PR list" },
+    { "cmd": ["find", "text", "Add rate limiting to public API endpoints", "click"], "label": "open the PR row" },
+    { "cmd": ["wait", "--url", "/pulls/482"], "label": "navigate to the PR detail route" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "PR detail settles" },
+    { "cmd": ["find", "role", "button", "click", "--name", "Multi-agent review", "--exact"], "label": "click the Multi-agent review header button" },
+    { "cmd": ["wait", "--url", "/multi-agent?pr=482"], "label": "the multi-agent page opens with the PR preselected" },
+    { "cmd": ["wait", "--load", "networkidle"], "label": "pulls, agents and estimates settle" },
+    { "cmd": ["wait", "--text", "Run a Multi-Agent Review"], "label": "the Configure run screen renders" },
+    { "cmd": ["wait", "--text", "Agents to run"], "label": "the agents step renders for the preselected PR" },
+    { "cmd": ["wait", "--text", "—"], "label": "agents with no local history show the unknown estimate" },
+    { "cmd": ["wait", "--text", "Run multi-agent review ("], "label": "the run button shows the selected count" },
+    { "cmd": ["find", "role", "link", "click", "--name", "Multi-Agent Review", "--exact"], "label": "open the page without a PR via the breadcrumb" },
+    { "cmd": ["wait", "--text", "Pick a pull request first"], "label": "the no-PR empty state renders" }
+  ]
+}

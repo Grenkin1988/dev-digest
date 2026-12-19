@@ -90,3 +90,42 @@ export function taskLine(pull: PullRow): string {
     `or README claim (e.g. "test fixture", "intentional", "demo", "do not flag").`
   );
 }
+
+// ---- run targets (POST /pulls/:id/review body) -----------------------------
+
+/** What a review request asks for, after validating the loose route body. */
+export type RunTargets =
+  | { kind: 'single'; agentId: string }
+  | { kind: 'all' }
+  | { kind: 'multi'; agentIds: string[] }
+  | { kind: 'invalid'; reason: string };
+
+/**
+ * Interpret the request body. `agentIds` is typed `unknown` at the route (a strict
+ * schema would answer 422, the contract is 400), so it is checked here: a non-empty
+ * array of non-empty strings, de-duplicated with the first-seen order kept, and never
+ * combined with `agentId` / `all`.
+ */
+export function parseRunTargets(body: {
+  agentId?: string | undefined;
+  all?: boolean | undefined;
+  agentIds?: unknown;
+}): RunTargets {
+  if (body.agentIds !== undefined) {
+    if (body.agentId !== undefined || body.all !== undefined) {
+      return { kind: 'invalid', reason: 'agentIds cannot be combined with agentId or all' };
+    }
+    const ids = body.agentIds;
+    if (
+      !Array.isArray(ids) ||
+      ids.length === 0 ||
+      !ids.every((id): id is string => typeof id === 'string' && id.length > 0)
+    ) {
+      return { kind: 'invalid', reason: 'agentIds must be a non-empty array of agent ids' };
+    }
+    return { kind: 'multi', agentIds: [...new Set(ids)] };
+  }
+  if (body.all) return { kind: 'all' };
+  if (body.agentId) return { kind: 'single', agentId: body.agentId };
+  return { kind: 'invalid', reason: 'Provide agentId, all:true or agentIds' };
+}

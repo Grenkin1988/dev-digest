@@ -6,7 +6,7 @@ import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, API_BASE } from "../api";
 import { notify } from "../toast";
-import { intentKeys, pullKeys, reviewKeys, smartDiffKeys } from "./keys";
+import { intentKeys, multiAgentKeys, pullKeys, reviewKeys, smartDiffKeys } from "./keys";
 import type {
   FindingActionKind,
   PrReviewComment,
@@ -157,15 +157,18 @@ export interface RunReviewInput {
   prId: string;
   agentId?: string;
   all?: boolean;
+  /** Multi-agent launch: one run per distinct agent id; the response carries `multi_agent_run_id`. */
+  agentIds?: string[];
 }
 
 export function useRunReview() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ prId, agentId, all }: RunReviewInput) =>
+    mutationFn: ({ prId, agentId, all, agentIds }: RunReviewInput) =>
       api.post<ReviewRunResponse>(`/pulls/${prId}/review`, {
         ...(agentId ? { agentId } : {}),
         ...(all ? { all } : {}),
+        ...(agentIds ? { agentIds } : {}),
       }),
     onSuccess: (_d, { prId }) => {
       qc.invalidateQueries({ queryKey: reviewKeys.forPr(prId) });
@@ -198,6 +201,8 @@ export function useFindingAction() {
         // Dismissing changes the smart diff's finding_lines.
         qc.invalidateQueries({ queryKey: smartDiffKeys.forPr(prId) });
       }
+      // Multi-agent columns and disagreement groups follow the finding's status.
+      qc.invalidateQueries({ queryKey: multiAgentKeys.all });
       // The PR list's severity counters come from the server now (they skip
       // dismissed findings), so refresh the list rows too.
       qc.invalidateQueries({ queryKey: pullKeys.lists });
@@ -209,11 +214,23 @@ export function useFindingAction() {
  * Subscribe to a run's SSE event stream. Returns the accumulated RunEvents and a
  * `running` flag (true until the stream closes). Live status for the
  * RunReviewDropdown / Live Log. Multiple runIds are subscribed in parallel.
+ *
+ * `toastErrors` (default true) raises an error toast for each SSE `error` event; the
+ * Multi-Agent page turns it off because it shows each failure in its column.
+ * `onRunEnd(runId)` is called once when that run's stream closes.
  */
-export function useRunEvents(runIds: string[]) {
+export interface RunEventsOptions {
+  toastErrors?: boolean;
+  onRunEnd?: (runId: string) => void;
+}
+
+export function useRunEvents(runIds: string[], opts: RunEventsOptions = {}) {
   const [events, setEvents] = React.useState<RunEvent[]>([]);
   const [running, setRunning] = React.useState(false);
   const key = runIds.join(",");
+  // Latest options without re-subscribing the streams when the caller re-renders.
+  const optsRef = React.useRef(opts);
+  optsRef.current = opts;
 
   React.useEffect(() => {
     if (runIds.length === 0) return;
@@ -231,7 +248,9 @@ export function useRunEvents(runIds: string[]) {
           // Runtime agent failures arrive as SSE `error` events (not as a
           // mutation/query error), so the global error toast never sees them —
           // surface them here so the user gets a notification without a reload.
-          if (parsed.kind === "error" && parsed.msg) notify.error(parsed.msg);
+          if (parsed.kind === "error" && parsed.msg && (optsRef.current.toastErrors ?? true)) {
+            notify.error(parsed.msg);
+          }
         } catch {
           /* ignore non-JSON keepalive frames (and dataless native error events) */
         }
@@ -244,6 +263,7 @@ export function useRunEvents(runIds: string[]) {
       }
       es.onerror = () => {
         es.close();
+        optsRef.current.onRunEnd?.(runId);
         open -= 1;
         if (open <= 0) setRunning(false);
       };

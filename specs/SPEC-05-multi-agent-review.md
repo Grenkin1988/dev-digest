@@ -1,6 +1,6 @@
 # Spec: Multi-Agent Review
 Spec ID: SPEC-05
-Status: approved
+Status: implemented
 Packages: client, server
 Supersedes: —
 
@@ -299,3 +299,24 @@ the same additions; the user allowed these small changes. The unused `MultiAgent
   (used by mcp-server) also create a multi-run, or only `agentIds`? Default if unanswered: only
   `agentIds` creates a multi-run; legacy calls behave exactly as today. — affects: AC-15,
   AC-18, External contracts (Q1)
+
+## Implementation
+Implemented by `/sdd-run-lite` on 2026-12-19 (plan [2026-12-19-multi-agent-review](../docs/plans/2026-12-19-multi-agent-review.md), base `d7c2b90`, lanes L1 server · L2 client foundation · L3 client screens, 1 fix round). Q1 was answered in planning: only `agentIds` creates a multi-run; `{agentId}` and `{all}` behave as before. Paths: `MA` = `server/src/modules/multi-agent`, `RV` = `server/src/modules/reviews`, `PAGE` = `client/src/app/repos/[repoId]/multi-agent`, `PRC` = `client/src/app/repos/[repoId]/pulls/[number]/_components`. Every row was checked by a lane reviewer against the code; `scripts/verify.sh --full` and the hermetic e2e (11/11 flows) were green after the fix round.
+
+| AC | Where |
+|----|-------|
+| AC-1..AC-5 | `PRC/AgentPicker/AgentPicker.tsx` (`AgentPicker`); `client/src/lib/agent-order.ts` (`sortAgentsByName`); `client/src/lib/toast.tsx:11-19,64-71,130-137` (action link, 8 s); tests `PRC/AgentPicker/AgentPicker.test.tsx`, `client/src/lib/toast.test.tsx:39-75` |
+| AC-3 (server), AC-15, AC-16, AC-17 | `RV/helpers.ts` (`parseRunTargets`); `RV/service.ts:73-91` (`startReview`); `RV/routes.ts` (`RunBody`); `server/src/modules/agents/repository.ts` (`listByIds`); `RV/repository/run.repo.ts:210-240` (`createMultiRun`); tests `server/test/multi-agent.it.test.ts:168,228,248`, `server/test/reviews-helpers.test.ts` |
+| AC-6 | `PRC/PrDetailHeader/PrDetailHeader.tsx` (multi-agent button); test `PRC/PrDetailHeader/PrDetailHeader.test.tsx` |
+| AC-7, AC-8 | `PAGE/_components/MultiAgentView/MultiAgentView.tsx:31` (`key={pr ?? "none"}`), `PAGE/_components/MultiAgentView/useMultiAgentParams.ts`, `PAGE/_components/ConfigureRun/ConfigureRun.tsx`; tests `PAGE/_components/MultiAgentView/MultiAgentView.test.tsx`, `PAGE/_components/ConfigureRun/ConfigureRun.test.tsx`; e2e `e2e/specs/11-multi-agent-configure.flow.json` |
+| AC-9..AC-14 | `PAGE/_components/ConfigureRun/ConfigureRun.tsx`, `PAGE/_components/ConfigureRun/helpers.ts` (`estimateTotal`, `formatEstimate`); `client/src/lib/hooks/reviews.ts:157-171` (`useRunReview`, `agentIds`); `client/src/lib/hooks/multi-agent.ts:11-16` (`useAgentEstimates`); tests `ConfigureRun.test.tsx`, `ConfigureRun/helpers.test.ts`; AC-10 also e2e flow 11 |
+| AC-18 | `RV/service.ts:86-90` (legacy path, no multi-run); test `server/test/multi-agent.it.test.ts:266` |
+| AC-19, AC-20, AC-21 | `RV/run-executor.ts` (`runJob`, `Promise.allSettled`); `RV/service.ts:160`; tests `server/test/multi-agent.it.test.ts:284,299,321,352`; AC-20 UI in `PAGE/_components/ColumnsView/ColumnsView.tsx`, test `MultiRunResults.test.tsx` |
+| AC-22 | `MA/repository.ts:16-60` (`estimateRuns`); `MA/helpers.ts:31-50` (`estimateFromRuns`); `MA/routes.ts:22-29`; tests `server/test/multi-agent.it.test.ts:461`, `server/test/multi-agent-helpers.test.ts` |
+| AC-23..AC-27, AC-46 | `MA/service.ts:22-75` (`get`); `MA/repository.ts:62-115`; `MA/routes.ts:31-38`; `MA/helpers.ts:70-113`; `server/src/vendor/shared/contracts/observability.ts` (`MultiAgentRun`); tests `server/test/multi-agent.it.test.ts:195,228,377,406,443`, `server/test/multi-agent-routes.test.ts`; UI (AC-25, AC-26) `PAGE/_components/ColumnsView/ColumnsView.tsx`, `PAGE/helpers.ts` (`columnName`) |
+| AC-28 | `PAGE/_components/MultiAgentView/MultiAgentView.tsx`; `client/src/lib/hooks/multi-agent.ts:19-27` (`useMultiRun`, 4 s poll); tests `client/src/lib/hooks/multi-agent.test.tsx:101-161`, `MultiRunResults.test.tsx` |
+| AC-29, AC-31 | `MA/helpers.ts:57-78` (`multiRunTotals`, `sortColumns`); `PAGE/_components/MultiRunResults/MultiRunResults.tsx` (meta line); tests `server/test/multi-agent-helpers.test.ts`, `MultiRunResults.test.tsx` |
+| AC-30, AC-32, AC-34..AC-38, AC-45 | `PAGE/_components/MultiRunResults/MultiRunResults.tsx`, `PAGE/_components/MultiRunResults/helpers.ts` (`failureToastFor`), `PAGE/_components/TabsView/TabsView.tsx`, `client/src/components/run-trace-drawer/RunTraceDrawer.tsx:27-28,44-46` (`toastErrors`); `client/src/lib/hooks/reviews.ts:221-268` (`useRunEvents` options); tests `PAGE/_components/MultiRunResults/MultiRunResults.test.tsx`, `client/src/lib/hooks/multi-agent.test.tsx:67-96`, moved `client/src/components/run-trace-drawer/RunTraceDrawer.test.tsx` |
+| AC-33 | `client/src/lib/hooks/reviews.ts:204-205` (`useFindingAction` invalidates `multi-run`), `client/src/lib/hooks/keys.ts:40-46`; `PAGE/_components/TabsView/TabsView.tsx`; `MA/grouping.ts:97` (dismissed skipped); tests `client/src/lib/hooks/multi-agent.test.tsx:48-64`, `MultiRunResults.test.tsx:280`, `server/test/multi-agent.it.test.ts:424` |
+| AC-39, AC-42 | `PAGE/_components/DisagreementBlock/DisagreementBlock.tsx`, `PAGE/_components/DisagreementBlock/helpers.ts` (`visibleGroups`); test `PAGE/_components/DisagreementBlock/DisagreementBlock.test.tsx` |
+| AC-40, AC-41, AC-43, AC-44 | `MA/grouping.ts:31-33,54-91,93-130` (`groupFindings`); UI `DisagreementBlock.tsx`, `DisagreementBlock/helpers.ts` (`verdictLabelKey`); tests `server/test/multi-agent-grouping.test.ts`, `server/test/multi-agent.it.test.ts:424`, `DisagreementBlock.test.tsx` |

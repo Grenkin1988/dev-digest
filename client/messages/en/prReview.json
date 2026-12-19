@@ -41,6 +41,18 @@
     "mergedWarning": "Already merged — review is informational",
     "mergedTooltip": "This PR is already merged; running a review won’t affect the merged code."
   },
+  "agentPicker": {
+    "title": "Pick agents to run",
+    "selectAll": "Select all",
+    "clear": "Clear",
+    "run": "Run {count, plural, one {# agent} other {# agents}}",
+    "configureAgents": "Configure agents…",
+    "mergedWarning": "Already merged — review is informational",
+    "noAgents": "No enabled agents.",
+    "multiAgentView": "Multi-agent review",
+    "toastStarted": "{count, plural, one {# agent started} other {# agents started}}",
+    "toastOpen": "Open multi-agent view"
+  },
   "runStatus": {
     "elapsed": "Running · {count} agent(s)",
     "approved": "approved",

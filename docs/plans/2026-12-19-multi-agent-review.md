@@ -1,6 +1,6 @@
 # Development Plan: Multi-Agent Review (SPEC-05)
 
-Status: approved
+Status: done
 Plan audit: ready for approval · 2026-12-19 · re-plans 0/2 (1 plan gap — ambiguous findings.ts:49 citation — fixed in place by the main session)
 Step 0 gate: confirmed by the user on 2026-12-19 (implementer may edit the six vendor/shared contract files, server/client pairs byte-identical).
 
@@ -525,3 +525,9 @@ Steps 11 and 12 (main session) run after L3. Step 0 (user) runs before L1 and L2
 - **The `RunReviewDropdown` smoke test is removed** with the component (`RunReviewDropdown.test.tsx:28`). `AgentPicker.test.tsx` replaces it.
 - **Removed contract names.** `observability.ts` drops `MultiAgentRun`/`AgentColumn`/`Conflict`. Only the barrel re-exports them (`vendor/shared/index.ts:26`, both copies), and no code imports them (grep).
 - **Non-blocking spec questions:** none left open (Q1 answered).
+
+## Execution notes (`/sdd-run-lite`, 2026-12-19)
+- Result: done. Fix rounds 1/2 (L1-R1, L2-R1, L3-R1 blocking; L2-R2, L3-R2 non-blocking, fixed by user choice). Final `scripts/verify.sh` and hermetic e2e (11/11) green.
+- Files beyond Scope: `server/src/modules/multi-agent/deps.ts` (`MultiAgentStore` port for service tests); `client/src/lib/format-duration.ts` (+test), `client/src/lib/agent-order.test.ts`; `client/src/app/repos/[repoId]/multi-agent/helpers.ts` (shared by three sibling components); extra `styles.ts` files; `MultiAgentView/MultiAgentView.test.tsx` (fix round, AC-7/AC-8 URL-state test).
+- L1-R1 root cause: `multi-agent.it.test.ts` mocked only the `openai` LLM provider, while seeded agents and the PR-intent resolver use `openrouter`, so runs called the live API. `run-executor.ts` was not at fault.
+- Not done: the doc-writer pass in *After implementation* (`server/docs/architecture.md`, `client/docs/architecture.md`) — the lite pipeline runs it only when Scope lists `<pkg>/docs/**`, and Scope does not.
