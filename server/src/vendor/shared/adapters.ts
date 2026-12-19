@@ -138,6 +138,19 @@ export interface CommitFilesPayload {
   base: string;
   message: string;
   files: CommitFile[];
+  /**
+   * When true the commit's parent is the `base` head even if `branch` exists, and
+   * the branch is force-updated to it (reset to base). Used when no PR is open.
+   */
+  resetToBase?: boolean;
+}
+
+/** One GitHub Actions workflow run, as listed for ingest. */
+export interface WorkflowRunMeta {
+  id: number;
+  url: string;
+  startedAt: string;
+  prNumber: number | null;
 }
 
 export interface GitHubClient {
@@ -164,6 +177,23 @@ export interface GitHubClient {
   getIssue(repo: RepoRef, n: number): Promise<IssueMeta>;
   /** GET /user — for "posting as @user". */
   currentLogin(): Promise<string>;
+  /** The repository's default branch name. */
+  getDefaultBranch(repo: RepoRef): Promise<string>;
+  /** OAuth scopes of the token (`x-oauth-scopes`); null when GitHub does not report them. */
+  tokenScopes(): Promise<string[] | null>;
+  /** Most recent runs of one workflow file, newest first (at most `limit`). */
+  listWorkflowRuns(repo: RepoRef, workflowFile: string, limit: number): Promise<WorkflowRunMeta[]>;
+  /**
+   * Text of `fileName` inside the zip artifact `artifactName` of a run, or null when
+   * the artifact is missing, expired, over `maxBytes`, or lacks that file.
+   */
+  readRunArtifact(
+    repo: RepoRef,
+    runId: number,
+    artifactName: string,
+    fileName: string,
+    maxBytes: number,
+  ): Promise<string | null>;
 }
 
 // ---------- Git (simple-git, heavy) ----------

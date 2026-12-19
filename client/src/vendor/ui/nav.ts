@@ -40,6 +40,8 @@ export const NAV: NavGroup[] = [
     items: [
       // SPEC-05: the key matches activeKeyFor("/repos/:id/multi-agent") in components/app-shell.
       { key: "multi-agent", label: "Multi-Agent Review", icon: "Users", href: "/repos/:repoId/multi-agent" },
+      // SPEC-06 AC-27: last item of GLOBAL, as in the CI Runs design (N13).
+      { key: "ci-runs", label: "CI Runs", icon: "Workflow", href: "/ci-runs" },
     ],
   },
 ];

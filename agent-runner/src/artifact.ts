@@ -1,4 +1,4 @@
-import type { Finding } from '@devdigest/shared';
+import type { Finding, Verdict } from '@devdigest/shared';
 import { CiResultArtifact } from '@devdigest/shared';
 import { RunnerError } from './errors.js';
 
@@ -11,6 +11,12 @@ export interface BuildResultArtifactInput {
   durationMs: number;
   agent: string;
   prNumber: number;
+  /** Deterministic review verdict (from the computed event), when known. */
+  verdict?: Verdict;
+  agentId?: string;
+  /** `owner/name` of the reviewed repository. */
+  repo?: string;
+  headSha?: string;
 }
 
 function severityCounts(findings: Finding[]): { critical: number; warning: number; suggestion: number } {
@@ -41,6 +47,11 @@ export function buildResultArtifact(input: BuildResultArtifactInput): CiResultAr
     agent: input.agent,
     version: RUNNER_VERSION,
     pr_number: input.prNumber,
+    // Optional AC-28 fields: keys are set only when defined.
+    ...(input.verdict !== undefined ? { verdict: input.verdict } : {}),
+    ...(input.agentId !== undefined ? { agent_id: input.agentId } : {}),
+    ...(input.repo !== undefined ? { repo: input.repo } : {}),
+    ...(input.headSha !== undefined ? { head_sha: input.headSha } : {}),
   };
   const result = CiResultArtifact.safeParse(candidate);
   if (!result.success) {
