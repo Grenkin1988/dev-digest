@@ -115,6 +115,15 @@ export const evalKeys = {
   dashboardAll: (agentId: Id) => ["eval", "dashboard", agentId] as const,
 };
 
+export const ciKeys = {
+  /** Prefix of every CI runs list (the /ci-runs page and each agent's CI tab). */
+  runsAll: ["ci", "runs"] as const,
+  /** CI runs of one agent, or of all agents when `agentId` is omitted. */
+  runs: (agentId?: Id) => ["ci", "runs", agentId ?? "all"] as const,
+  /** Where one agent is installed in CI (agent CI tab). */
+  installations: (agentId: Id) => ["ci", "installations", agentId] as const,
+};
+
 export const conventionKeys = {
   /** Saved convention candidates of one repo (Conventions page). */
   list: (repoId: Id) => ["conventions", repoId] as const,

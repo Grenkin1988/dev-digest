@@ -16,6 +16,7 @@ import type {
   PrReviewComment,
   OpenPrPayload,
   CommitFilesPayload,
+  WorkflowRunMeta,
   IssueMeta,
   GitClient,
   CloneOptions,
@@ -35,6 +36,7 @@ import type {
 import { parseUnifiedDiff } from './git/diff-parser.js';
 import { RepoFileError, type RepoFileAtRef } from '../modules/intent/ports.js';
 import type { DocTreeEntry, ProjectDocSource } from '../modules/project-context/ports.js';
+import type { RunnerBundleSource } from '../modules/ci/ports.js';
 
 /**
  * Deterministic MOCK adapters for tests/dev — NO real network. Each mirrors the
@@ -134,6 +136,23 @@ export class MockGitHubClient implements GitHubClient {
   public openedPrs: OpenPrPayload[] = [];
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
+
+  /** CI export/ingest scripting (SPEC-05). Every field is plain data a test can set. */
+  public defaultBranch = 'main';
+  /** Throw this from `getDefaultBranch` (e.g. an error with `status: 404`). */
+  public defaultBranchError: Error | null = null;
+  /** `null` = GitHub did not report scopes. */
+  public scopes: string[] | null = ['repo', 'workflow'];
+  /** Workflow runs per `owner/name`, newest first. */
+  public workflowRuns: Record<string, WorkflowRunMeta[]> = {};
+  /** Throw from `listWorkflowRuns` for these `owner/name` repos. */
+  public listRunsErrors: Record<string, Error> = {};
+  /** Artifact text per `owner/name#runId`; a missing key means "no artifact". */
+  public artifacts: Record<string, string | null> = {};
+  /** Throw from `readRunArtifact` for these `owner/name#runId` keys. */
+  public artifactErrors: Record<string, Error> = {};
+  /** Every call to a CI-related method, in order (`method` + `args`). */
+  public ciCalls: { method: string; args: unknown[] }[] = [];
 
   constructor(private opts: MockGitHubOptions = {}) {}
 
@@ -238,6 +257,59 @@ export class MockGitHubClient implements GitHubClient {
 
   async currentLogin(): Promise<string> {
     return this.opts.login ?? 'mock-user';
+  }
+
+  async getDefaultBranch(repo: RepoRef): Promise<string> {
+    this.ciCalls.push({ method: 'getDefaultBranch', args: [repo] });
+    if (this.defaultBranchError) throw this.defaultBranchError;
+    return this.defaultBranch;
+  }
+
+  async tokenScopes(): Promise<string[] | null> {
+    this.ciCalls.push({ method: 'tokenScopes', args: [] });
+    return this.scopes;
+  }
+
+  async listWorkflowRuns(
+    repo: RepoRef,
+    workflowFile: string,
+    limit: number,
+  ): Promise<WorkflowRunMeta[]> {
+    this.ciCalls.push({ method: 'listWorkflowRuns', args: [repo, workflowFile, limit] });
+    const key = `${repo.owner}/${repo.name}`;
+    const err = this.listRunsErrors[key];
+    if (err) throw err;
+    // Like GitHub, honour `per_page`: never return more than `limit`.
+    return (this.workflowRuns[key] ?? []).slice(0, limit);
+  }
+
+  async readRunArtifact(
+    repo: RepoRef,
+    runId: number,
+    artifactName: string,
+    fileName: string,
+    maxBytes: number,
+  ): Promise<string | null> {
+    this.ciCalls.push({
+      method: 'readRunArtifact',
+      args: [repo, runId, artifactName, fileName, maxBytes],
+    });
+    const key = `${repo.owner}/${repo.name}#${runId}`;
+    const err = this.artifactErrors[key];
+    if (err) throw err;
+    return this.artifacts[key] ?? null;
+  }
+}
+
+// ---------- Fake CI runner bundle ----------
+/** In-memory `RunnerBundleSource` (`ContainerOverrides.runnerBundle`). `null` = not built. */
+export class FakeRunnerBundle implements RunnerBundleSource {
+  public reads = 0;
+  constructor(private text: string | null = '// runner bundle') {}
+
+  async read(): Promise<string | null> {
+    this.reads += 1;
+    return this.text;
   }
 }
 

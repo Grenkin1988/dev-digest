@@ -10,8 +10,10 @@ import type {
   PrReviewComment,
   OpenPrPayload,
   CommitFilesPayload,
+  WorkflowRunMeta,
   IssueMeta,
 } from '@devdigest/shared';
+import { strFromU8, unzipSync } from 'fflate';
 import { withRetry, withTimeout } from '../../platform/resilience.js';
 
 const TIMEOUT = 30_000;
@@ -275,13 +277,18 @@ export class OctokitGitHubClient implements GitHubClient {
           const g = this.octokit.rest.git;
 
           // Parent commit: the target branch if it already exists, else the base.
+          // With `resetToBase` the parent is always the base head; an existing branch is
+          // then force-moved to the new commit (so a stale, PR-less branch is reset).
           let parentSha: string;
           let branchExists = false;
           try {
             const ref = await g.getRef({ owner, repo: name, ref: `heads/${payload.branch}` });
-            parentSha = ref.data.object.sha;
             branchExists = true;
+            parentSha = ref.data.object.sha;
           } catch {
+            parentSha = '';
+          }
+          if (!branchExists || payload.resetToBase) {
             const baseRef = await g.getRef({ owner, repo: name, ref: `heads/${payload.base}` });
             parentSha = baseRef.data.object.sha;
           }
@@ -370,5 +377,91 @@ export class OctokitGitHubClient implements GitHubClient {
       withTimeout(this.octokit.rest.users.getAuthenticated(), TIMEOUT),
     );
     return res.data.login;
+  }
+
+  async getDefaultBranch(repo: RepoRef): Promise<string> {
+    const res = await withRetry(() =>
+      withTimeout(this.octokit.rest.repos.get({ owner: repo.owner, repo: repo.name }), TIMEOUT),
+    );
+    return res.data.default_branch;
+  }
+
+  async tokenScopes(): Promise<string[] | null> {
+    const res = await withRetry(() =>
+      withTimeout(this.octokit.rest.users.getAuthenticated(), TIMEOUT),
+    );
+    // Fine-grained tokens send no `x-oauth-scopes` header: report "unknown", not "none".
+    const header = res.headers['x-oauth-scopes'];
+    if (typeof header !== 'string') return null;
+    return header
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+  }
+
+  async listWorkflowRuns(
+    repo: RepoRef,
+    workflowFile: string,
+    limit: number,
+  ): Promise<WorkflowRunMeta[]> {
+    const res = await withRetry(() =>
+      withTimeout(
+        this.octokit.rest.actions.listWorkflowRuns({
+          owner: repo.owner,
+          repo: repo.name,
+          workflow_id: workflowFile,
+          per_page: limit,
+        }),
+        TIMEOUT,
+      ),
+    );
+    return res.data.workflow_runs.slice(0, limit).map((run) => ({
+      id: run.id,
+      url: run.html_url,
+      startedAt: run.run_started_at ?? run.created_at,
+      prNumber: run.pull_requests?.[0]?.number ?? null,
+    }));
+  }
+
+  async readRunArtifact(
+    repo: RepoRef,
+    runId: number,
+    artifactName: string,
+    fileName: string,
+    maxBytes: number,
+  ): Promise<string | null> {
+    const list = await withRetry(() =>
+      withTimeout(
+        this.octokit.rest.actions.listWorkflowRunArtifacts({
+          owner: repo.owner,
+          repo: repo.name,
+          run_id: runId,
+          name: artifactName,
+        }),
+        TIMEOUT,
+      ),
+    );
+    const artifact = list.data.artifacts.find((a) => a.name === artifactName);
+    // Expired artifacts cannot be downloaded; oversized ones are never fetched.
+    if (!artifact || artifact.expired || artifact.size_in_bytes > maxBytes) return null;
+
+    const dl = await withRetry(() =>
+      withTimeout(
+        this.octokit.rest.actions.downloadArtifact({
+          owner: repo.owner,
+          repo: repo.name,
+          artifact_id: artifact.id,
+          archive_format: 'zip',
+        }),
+        TIMEOUT,
+      ),
+    );
+    const bytes = new Uint8Array(dl.data as ArrayBuffer);
+    // Only the one expected file is inflated, and only when its declared size fits.
+    const files = unzipSync(bytes, {
+      filter: (f) => f.name === fileName && f.originalSize <= maxBytes,
+    });
+    const entry = files[fileName];
+    return entry ? strFromU8(entry) : null;
   }
 }

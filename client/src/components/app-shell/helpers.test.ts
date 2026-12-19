@@ -35,3 +35,11 @@ describe("Multi-Agent Review nav item (SPEC-05)", () => {
     expect(item?.href).toBe("/repos/:repoId/multi-agent");
   });
 });
+
+describe("CI Runs nav item (AC-27)", () => {
+  it("is active on /ci-runs and sits in SKILLS LAB", () => {
+    expect(activeKeyFor("/ci-runs")).toBe("ci-runs");
+    const lab = NAV.find((g) => g.section === "SKILLS LAB");
+    expect(lab?.items.some((i) => i.href === "/ci-runs" && i.key === "ci-runs")).toBe(true);
+  });
+});

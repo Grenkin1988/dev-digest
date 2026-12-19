@@ -99,6 +99,8 @@ export type AppConfig = {
     budgetTokens: number;
     maxDocBytes: number;
   };
+  /** Absolute path of the built CI runner bundle (derived from the cwd; no env var). */
+  runnerBundlePath: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
@@ -133,5 +135,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       budgetTokens: parsed.PROJECT_CONTEXT_BUDGET_TOKENS,
       maxDocBytes: parsed.PROJECT_CONTEXT_MAX_DOC_BYTES,
     },
+    runnerBundlePath: resolve(process.cwd(), '..', 'agent-runner', 'dist', 'index.js'),
   };
 }

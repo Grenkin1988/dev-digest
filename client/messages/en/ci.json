@@ -19,8 +19,21 @@
       "source": "Source",
       "findings": "Findings",
       "cost": "Cost",
-      "status": "Status"
+      "status": "Status",
+      "repo": "Repository",
+      "agent": "Agent",
+      "verdict": "Verdict",
+      "duration": "Duration",
+      "deletedAgent": "deleted agent",
+      "run": "Run"
     },
+    "verdict": {
+      "approve": "Approve",
+      "comment": "Comment",
+      "request_changes": "Request changes"
+    },
+    "failedBanner": "Could not read: {repos}",
+    "loadError": "Could not load CI runs",
     "view": "View",
     "status": {
       "succeeded": "Succeeded",
@@ -72,9 +85,55 @@
     "installCardTitle": "Open a PR with these files",
     "installCardBody": "DevDigest opens a PR in {repo} titled “Add DevDigest CI review” with the {count} generated files.",
     "ownerRepo": "owner/repo",
-    "secretNote": "Add {key} to the repo's Actions secrets before the workflow runs."
+    "secretNote": "Add {key} to the repo's Actions secrets before the workflow runs.",
+    "comingSoon": "coming soon",
+    "close": "Close",
+    "workflowLabel": "Workflow file contents",
+    "runnerNote": "Runner bundle: shipped as-is, contents are not shown.",
+    "pickFile": "Select a file to see its contents.",
+    "triggers": {
+      "opened": "Pull request opened",
+      "synchronize": "New commits pushed (always on)",
+      "reopened": "Pull request reopened"
+    },
+    "mergeHint": "To block merges, set “Fail CI on” for the agent and make the DevDigest check a required status check in the repository settings.",
+    "installAction": {
+      "openPr": "Open a PR with these files",
+      "zip": "Copy files as a zip"
+    },
+    "secretsNote": "Add OPENROUTER_API_KEY to the repository Actions secrets before the workflow runs.",
+    "scopesNote": "The studio GitHub token needs the repo and workflow scopes.",
+    "zip": "Download zip",
+    "zipping": "Preparing zip…",
+    "successTitle": "Pull request ready",
+    "successLink": "View pull request",
+    "regenerateFailed": "Could not generate the files.",
+    "errors": {
+      "generic": "Could not export to CI. Try again.",
+      "ci_invalid_workflow": "The workflow file is not valid YAML.",
+      "ci_unsupported_provider": "This agent uses a provider CI export does not support yet.",
+      "ci_unsupported_target": "This CI target is not supported yet.",
+      "ci_repo_required": "Enter the target repository as owner/name.",
+      "ci_runner_missing": "The CI runner bundle is not built on the server.",
+      "ci_repo_conflict": "Another agent is already installed in this repository.",
+      "ci_repo_not_accessible": "The repository does not exist or the GitHub token cannot access it.",
+      "ci_missing_workflow_scope": "The GitHub token is missing the workflow scope.",
+      "ci_github_token_missing": "No GitHub token is configured. Add one in Settings."
+    }
   },
   "ciTab": {
+    "failOnLabel": "Fail CI on",
+    "installations": "Installations",
+    "outdated": "Outdated",
+    "version": "v{version}",
+    "status": {
+      "pr_open": "PR open"
+    },
+    "notInCiTitle": "Not in CI yet",
+    "addToCi": "Add to CI",
+    "recentRuns": "Recent CI runs",
+    "prLink": "PR",
+    "noRuns": "No CI runs for this agent yet.",
     "heading": "Continuous Integration",
     "subtitle": "Run this agent automatically on pull requests in a target repo.",
     "exportToCi": "Export to CI",

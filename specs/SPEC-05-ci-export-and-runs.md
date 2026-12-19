@@ -1,6 +1,6 @@
 # Spec: Export an agent to GitHub Actions and see its CI runs
 Spec ID: SPEC-05
-Status: approved
+Status: implemented
 Packages: client, server, agent-runner
 Supersedes: —
 
@@ -361,3 +361,29 @@ All contract and DB changes below touch do-not-touch paths and **require coordin
 - [NEEDS CLARIFICATION] (non-blocking) The exact HTTP status and body GitHub returns for a
   missing `workflow` scope on the Git Data API are not documented (R1). The detection rule is
   left to the plan and must be checked against a real token. Affects: AC-18 (Q34)
+
+## Implementation
+
+Implemented on 2026-12-19 by plan `docs/plans/2026-12-19-ci-export-and-runs.md` (`/sdd-run-lite`, 1 fix round).
+Every AC below is `met` per the per-lane reviews.
+
+| AC | Where |
+|----|-------|
+| AC-1, AC-2, AC-3, AC-4 | client: `client/src/app/agents/[id]/_components/AgentEditor/_components/CiTab/CiTab.tsx:17-101` (`CiTab`), `CiTab/helpers.ts` (`isOutdated`), `AgentEditor/constants.ts:16`, `AgentEditor.tsx:33`, `AgentDetailView/constants.ts:2`; server: `server/src/modules/ci/service.ts:165` (`listInstallations`), `:172` (`listRuns`), `:258` (`toInstallation`), `:266` (`exported_version`), `routes.ts:37,46`. Tests: `CiTab/CiTab.test.tsx`, `CiTab/helpers.test.ts`, `server/test/ci-service.test.ts:212,254,422`, `server/test/ci-routes.test.ts:86,101` |
+| AC-5, AC-6, AC-9, AC-10, AC-11 | `.../CiTab/_components/ExportWizard/ExportWizard.tsx:34-313` (`ExportWizard`, `PreviewStep`), `ExportWizard/helpers.ts` (`wizardReducer`, `buildExportBody`, `isValidRepo`), `ExportWizard/constants.ts` (`CI_TARGETS`). Tests: `ExportWizard/ExportWizard.test.tsx`, `ExportWizard/helpers.test.ts` |
+| AC-7 | `server/src/modules/ci/helpers.ts:92` (`buildCiFiles`), `server/src/modules/ci/service.ts:111`; `ExportWizard.tsx:260-313` (runner by name only). Tests: `server/test/ci-service.test.ts:21`, `ExportWizard.test.tsx:78` |
+| AC-8, AC-12, AC-13 | `server/src/modules/ci/workflow.ts:20` (`generateWorkflow`), `server/src/modules/ci/constants.ts:50` (`ACTION_PINS`); `ExportWizard.tsx:161-197`. Tests: `server/test/ci-workflow.test.ts:25-84`, `ExportWizard.test.tsx:93` |
+| AC-14 | `server/src/modules/ci/helpers.ts:69` (`buildManifestYaml`). Test: `server/test/ci-helpers.test.ts:106` |
+| AC-15, AC-16, AC-17, AC-18 | `server/src/modules/ci/service.ts:85` (`exportCi`), `server/src/adapters/github/octokit.ts:268` (`commitFiles` with `resetToBase`), `:381-400` (`getDefaultBranch`, `tokenScopes`), `server/src/modules/ci/repository.ts:73` (`upsertInstallation`); client `ExportWizard.tsx:74-80,250-254` (`onInstall`, error banner), `ExportWizard/helpers.ts:87-90` (`errorKey`), `client/messages/en/ci.json:111-122`. Tests: `server/test/ci-service.test.ts:75-252`, `server/test/github-ci-methods.test.ts:48-111`, `server/test/ci-routes.test.ts:37-84`, `ExportWizard.test.tsx:110,128,143` |
+| AC-19 | `ExportWizard.tsx:82-88` (`onZip`), `ExportWizard/helpers.ts:66-75,93-109` (`buildExportBody`, `buildZip`, `downloadZip`). Tests: `ExportWizard.test.tsx:154,169`, `ExportWizard/helpers.test.ts:87` |
+| AC-20, AC-21, AC-22 | `server/src/modules/ci/service.ts:187` (`refreshRuns`), `helpers.ts:125` (`artifactToRunRow`), `repository.ts:101,110`, `octokit.ts` (`listWorkflowRuns`, `readRunArtifact`), `server/src/db/migrations/0016_military_paper_doll.sql:9`; client `client/src/app/ci-runs/_components/CiRunsView/CiRunsView.tsx:14-72`, `client/src/lib/hooks/ci.ts:18-24` (`useRefreshCiRuns`). Tests: `server/test/ci-service.test.ts:275-391`, `server/test/ci-store.it.test.ts:94`, `server/test/github-ci-methods.test.ts:113-190`, `CiRunsView.test.tsx:45-65` |
+| AC-23 | `server/src/modules/ci/helpers.ts:146` (`prId:null`), `server/src/db/schema/runs.ts`. Test: `server/test/ci-store.it.test.ts:135` |
+| AC-24 | `server/src/modules/ci/repository.ts:120` (`listCiRuns`), `service.ts:271` (`toRun`); `client/src/components/ci-runs-table/CiRunsTable.tsx:22-83`, `ci-runs-table/helpers.ts` (`isGithubUrl`, `formatDuration`). Tests: `server/test/ci-store.it.test.ts:107,119`, `server/test/ci-service.test.ts:414,439`, `CiRunsTable.test.tsx`, `ci-runs-table/helpers.test.ts` |
+| AC-25, AC-26 | `CiRunsView.tsx:63-64` (empty state), `:41-48` (refreshing). Tests: `CiRunsView.test.tsx:72,79` |
+| AC-27 | `client/src/vendor/ui/nav.ts:36`. Test: `client/src/components/app-shell/helpers.test.ts:26-31` |
+| AC-28 | `agent-runner/src/artifact.ts:50-53` (`buildResultArtifact`), `agent-runner/src/context.ts:44,92` (`headSha`), `agent-runner/src/run.ts:38-42,155-158` (`VERDICT_BY_EVENT`, `runCi`). Tests: `agent-runner/src/artifact.test.ts:27,43,60`, `agent-runner/src/run.test.ts:365,395` |
+
+Known open items:
+- SI2 (failed in the step 11 smoke check, `node:22-slim`): a target repo whose root `package.json` has `"type":"commonjs"` makes the runner crash with `SyntaxError: Cannot use import statement outside a module`, exit 1. Also, `isDirectRun` (`agent-runner/src/index.ts:65`) exits 0 silently when the runner path needs URL encoding (e.g. a space) or on a Windows host. Follow-up: `.devdigest/runner/package.json` with `{"type":"module"}` (needs a revise of AC-7) and a `pathToFileURL`-based `isDirectRun`.
+- `ci_installations` has no unique `(agent_id, repo)` index; `upsertInstallation` is select-then-insert, so concurrent installs could duplicate a row (race accepted as IMP2).
+- A failed installations fetch on the CI tab shows the "Not in CI yet" empty state.

@@ -165,6 +165,8 @@ export const AgentManifest = z.object({
   // CI gate policy (see CiFailOn) — when the posted review should BLOCK
   // (REQUEST_CHANGES + fail the check) vs just comment. Default: block on critical.
   ci_fail_on: CiFailOn.default('critical'),
+  // Studio agent id (written on export so the runner can echo it in the result).
+  agent_id: z.string().optional(),
 });
 export type AgentManifest = z.infer<typeof AgentManifest>;
 /** Caller-facing input type — `.default()` fields stay optional. */
@@ -172,13 +174,20 @@ export type AgentManifestInput = z.input<typeof AgentManifest>;
 
 /** Request body for `POST /agents/:id/export-ci`. */
 export const CiExportInput = z.object({
-  repo: z.string().min(1), // "owner/name"
+  /** "owner/name"; required only for `open_pr` (checked by the service). */
+  repo: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/)
+    .optional(),
   target: CiTarget.default('gha'),
-  /** "open_pr" opens a PR with the files; "files" just returns/persists them. */
+  /** "open_pr" opens a PR with the files; "files" just returns them (no side effects). */
   action: z.enum(['open_pr', 'files']).default('open_pr'),
   post_as: z.enum(['github_review', 'pr_comment', 'none']).default('github_review'),
-  triggers: z.array(z.string()).default(['opened', 'synchronize', 'reopened']),
-  base: z.string().default('main'),
+  triggers: z
+    .array(z.enum(['opened', 'synchronize', 'reopened']))
+    .default(['opened', 'synchronize']),
+  /** Hand-edited workflow text; replaces the generated one when present. */
+  workflow: z.string().max(65536).optional(),
 });
 export type CiExportInput = z.infer<typeof CiExportInput>;
 /** Caller-facing input type — `.default()` fields stay optional (web hooks). */
@@ -191,12 +200,15 @@ export const CiInstallation = z.object({
   repo: z.string(),
   target_type: CiTarget,
   installed_at: z.string(),
+  status: z.enum(['pr_open']),
+  exported_version: z.number().int(),
+  pr_url: z.string().nullable(),
 });
 export type CiInstallation = z.infer<typeof CiInstallation>;
 
 /** Response of `POST /agents/:id/export-ci`. */
 export const CiExport = z.object({
-  installation: CiInstallation,
+  installation: CiInstallation.nullable(),
   files: z.array(CiFile),
   pr_url: z.string().nullable(),
 });
@@ -218,8 +230,18 @@ export const CiRun = z.object({
   source: z.string().nullable(),
   agent: z.string().nullish(),
   duration_s: z.number().nullish(),
+  repo: z.string().nullable(),
+  verdict: Verdict.nullable(),
+  agent_id: z.string().nullable(),
 });
 export type CiRun = z.infer<typeof CiRun>;
+
+/** Response of `POST /ci/runs/refresh`. */
+export const CiRefreshResult = z.object({
+  new_runs: z.number().int(),
+  failed_repos: z.array(z.string()),
+});
+export type CiRefreshResult = z.infer<typeof CiRefreshResult>;
 
 /**
  * The artifact shape uploaded by the CI action (`devdigest-result.json`).
@@ -235,6 +257,10 @@ export const CiResultArtifact = z.object({
   agent: z.string(),
   version: z.string().nullish(),
   pr_number: z.number().int().nullish(),
+  verdict: Verdict.optional(),
+  agent_id: z.string().optional(),
+  repo: z.string().optional(),
+  head_sha: z.string().optional(),
 });
 export type CiResultArtifact = z.infer<typeof CiResultArtifact>;
 

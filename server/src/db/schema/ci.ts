@@ -9,6 +9,10 @@ export const ciInstallations = pgTable('ci_installations', {
   repo: text('repo').notNull(),
   targetType: text('target_type', { enum: ['gha', 'circle', 'jenkins', 'cli'] }).notNull(),
   installedAt: timestamp('installed_at', { withTimezone: true }).defaultNow().notNull(),
+  status: text('status', { enum: ['pr_open'] }).notNull().default('pr_open'),
+  /** The agent `version` the files were exported with (drives the "Outdated" badge). */
+  exportedVersion: integer('exported_version').notNull().default(1),
+  prUrl: text('pr_url'),
 });
 
 export const ciRuns = pgTable('ci_runs', {

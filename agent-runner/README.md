@@ -80,6 +80,11 @@ pnpm build          # ncc build src/index.ts -o dist  →  dist/index.js
 `dist/` and `node_modules/` are git-ignored — `dist/index.js` is a generated
 artifact, regenerate it with `pnpm build`.
 
+The bundle is not committed. The DevDigest server reads `agent-runner/dist/index.js`
+when an agent is exported to CI (`POST /agents/:id/export-ci`) and commits it to the
+target repo as `.devdigest/runner/index.js`. Without a local build the export answers
+`ci_runner_missing` (503), so run `pnpm build` here once before exporting.
+
 ## Runtime environment (set by the target repo's workflow)
 
 The runner reads these directly from `process.env`. This is the **correct and

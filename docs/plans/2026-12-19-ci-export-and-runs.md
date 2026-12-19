@@ -1,6 +1,7 @@
 # Development Plan: Export an agent to GitHub Actions and see its CI runs
 
-Status: approved
+Status: done
+Run: 2026-12-19 `/sdd-run-lite` · fix rounds 1/2 · open: SI2 failed in the step 11 smoke check (follow-up), installations unique-index race, failed-fetch empty state (see the spec's *Implementation*)
 Plan audit: ready for approval · 2026-12-19 · re-plans 0/2 (2 minor plan gaps found: Q31–Q33 added to Risks as resolved, one line-number fix; both fixed by the main session)
 
 Spec: `specs/SPEC-05-ci-export-and-runs.md` (approved)
