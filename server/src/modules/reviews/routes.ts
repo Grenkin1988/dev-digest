@@ -5,16 +5,24 @@ import type { RunEvent } from '@devdigest/shared';
 import { getContext } from '../_shared/context.js';
 import { IdParams } from '../_shared/schemas.js';
 import { NotFoundError } from '../../platform/errors.js';
+import { z } from 'zod';
 
 /**
  * reviews module.
- *   POST   /pulls/:id/review  {agentId} | {all:true}  → run review(s); returns runs
+ *   POST   /pulls/:id/review  {agentId} | {all:true} | {agentIds}  → run review(s); returns runs
+ *                             ({agentIds} also returns multi_agent_run_id)
  *   GET    /runs/:id/events                            → SSE stream of RunEvent (replay-first)
  *   GET    /runs/:id/trace                             → the single-document RunTrace
  *   GET    /pulls/:id/reviews                          → persisted reviews + findings for a PR
  *   POST   /findings/:id/(accept|dismiss)              → finding actions
  */
 const FINDING_ACTIONS = ['accept', 'dismiss'] as const;
+
+/**
+ * Transport shape of a launch. `agentIds` is deliberately `unknown`: the service
+ * validates it and answers 400 (a strict schema here would turn that into 422).
+ */
+const RunBody = RunRequest.extend({ agentIds: z.unknown().optional() });
 export default async function reviewsRoutes(appBase: FastifyInstance) {
   const app = appBase.withTypeProvider<ZodTypeProvider>();
   const { container } = app;
@@ -26,23 +34,23 @@ export default async function reviewsRoutes(appBase: FastifyInstance) {
   app.post(
     '/pulls/:id/review',
     {
-      schema: { params: IdParams, body: RunRequest.default({}) },
+      schema: { params: IdParams, body: RunBody.default({}) },
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
     },
     async (req) => {
     const { workspaceId } = await getContext(container, req);
-    const body = req.body;
-    const targets = await service.resolveTargets(workspaceId, {
-      ...(body.agentId !== undefined ? { agentId: body.agentId } : {}),
-      ...(body.all !== undefined ? { all: body.all } : {}),
-    });
-    const { runs, reviews } = await service.runReview(
+    const { runs, reviews, multi_agent_run_id } = await service.startReview(
       workspaceId,
       req.params.id,
-      targets,
+      req.body,
       req.log,
     );
-    return { pr_id: req.params.id, runs, reviews };
+    return {
+      pr_id: req.params.id,
+      runs,
+      reviews,
+      ...(multi_agent_run_id ? { multi_agent_run_id } : {}),
+    };
   });
 
   // ---- SSE: live run events (replay buffer first, then live; ends on done) -

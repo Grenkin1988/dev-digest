@@ -1,0 +1,71 @@
+{
+  "breadcrumb": {
+    "root": "Multi-Agent Review",
+    "configure": "Configure run"
+  },
+  "configure": {
+    "title": "Run a Multi-Agent Review",
+    "subtitle": "Pick a pull request and choose which agents to fan out — they run in parallel and you compare their findings side by side.",
+    "prStep": "Pull request",
+    "prPlaceholder": "Select a pull request…",
+    "prEmptyTitle": "Pick a pull request first",
+    "prEmptyBody": "Choose a pull request above, then pick the agents to run.",
+    "prLoadFailed": "Could not load pull requests.",
+    "mergedWarning": "PR is merged — you can still run it",
+    "closedWarning": "PR is closed — you can still run it",
+    "agentsStep": "Agents to run",
+    "selectAll": "Select all",
+    "clear": "Clear",
+    "noAgents": "No enabled agents. Enable an agent first.",
+    "estimateUnknown": "—",
+    "run": "Run multi-agent review ({count})",
+    "starting": "Starting…",
+    "estimateTotal": "≈ {time} · {cost} · parallel fan-out",
+    "estimatePlusUnknown": " + unknown"
+  },
+  "results": {
+    "title": "Multi-Agent Review",
+    "configureRun": "Configure run",
+    "meta": "{count, plural, one {# agent} other {# agents}} · parallel · {duration} · {cost}",
+    "metaUnknown": "—",
+    "view": "View",
+    "columns": "Columns",
+    "tabs": "Tabs",
+    "loading": "Loading run…",
+    "noRun": "No run selected",
+    "noRunBody": "Start a multi-agent review to see results here.",
+    "errorTitle": "Could not load this run",
+    "errorBody": "The multi-agent run could not be loaded. Check that the API is running and try again.",
+    "retry": "Retry"
+  },
+  "column": {
+    "status": {
+      "running": "running",
+      "done": "done",
+      "failed": "failed",
+      "cancelled": "cancelled"
+    },
+    "deletedAgent": "Deleted agent",
+    "running": "Running…",
+    "reason": "reason: {message}",
+    "noFindings": "No findings",
+    "viewTrace": "View trace",
+    "findings": "{count, plural, one {# finding} other {# findings}}"
+  },
+  "failureToast": "{agent} failed: {message}",
+  "disagree": {
+    "title": "Where agents disagree",
+    "onlyConflicts": "Show only conflicts",
+    "conflict": "CONFLICT",
+    "empty": "No overlapping findings yet",
+    "verdict": {
+      "critical": "CRITICAL",
+      "warning": "WARNING",
+      "suggestion": "SUGGESTION",
+      "didNotFlag": "did not flag",
+      "didNotRun": "did not run",
+      "pending": "pending",
+      "count": "×{count}"
+    }
+  }
+}

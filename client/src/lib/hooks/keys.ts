@@ -37,6 +37,16 @@ export const reviewKeys = {
   trace: (runId: Id) => ["run-trace", runId] as const,
 };
 
+export const multiAgentKeys = {
+  /** Per-agent time/cost estimates (Configure run). */
+  estimates: ["agent-estimates"] as const,
+  /** Prefix of every multi-run (finding actions invalidate it). */
+  all: ["multi-run"] as const,
+  run: (id: Id) => ["multi-run", id] as const,
+  /** A PR's newest multi-runs (PR Detail's "Latest multi-agent run" link). */
+  forPr: (prId: Id) => ["multi-run", "for-pr", prId] as const,
+};
+
 export const intentKeys = {
   /** Stored PR intent + staleness (Overview → Intent card). */
   forPr: (prId: Id) => ["pr-intent", prId] as const,

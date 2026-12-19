@@ -34,6 +34,21 @@ the plan is the one in `docs/plans/` naming this spec (or `--plan`), `Status: ap
 The plan needs no change: Tests rows owned by `test-writer` are written by the
 implementer of that package's lane.
 
+Bootstrap the checkout before any lane starts: run `scripts/verify.sh --bootstrap` once. It
+installs every package's deps from its own lockfile where `node_modules` is missing or is a
+link to another checkout, and does nothing when all are in place. A fresh git worktree has no
+`node_modules`. In the SPEC-05 run, lanes worked around that with a junction to the main
+checkout, so ESLint could not resolve its plugins and a lint error first surfaced in step 2,
+and the main session spent many turns installing deps (`docs/retros/ledger.md`, 2026-12-19).
+If the bootstrap fails, stop and show `.verify/<pkg>-install.log`. Tell implementers in their
+brief that deps are installed and that `pnpm` commands work as-is: no junctions, no direct
+`node node_modules/...` calls.
+
+For e2e, `scripts/verify.sh --e2e` calls `scripts/e2e.sh` through bash. On Windows that
+script points `AGENT_BROWSER_BIN` at the agent-browser `.exe` itself, so no manual re-run is
+needed. A failed flow re-run by hand to rule out a flake goes in the summary as the re-run
+result.
+
 Record the start commit: `git rev-parse HEAD` (the diff base for the reviewer).
 Print one line: spec, plan, base, designs, extra requirements (short), then start.
 

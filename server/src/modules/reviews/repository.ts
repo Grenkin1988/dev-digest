@@ -149,6 +149,14 @@ export class ReviewRepository {
     return runRepo.createAgentRun(this.db, values);
   }
 
+  createMultiRun(values: {
+    workspaceId: string;
+    prId: string;
+    agents: { agentId: string; provider: string | null; model: string | null }[];
+  }): Promise<{ multiRunId: string; runIds: string[] }> {
+    return runRepo.createMultiRun(this.db, values);
+  }
+
   completeAgentRun(
     runId: string,
     values: {

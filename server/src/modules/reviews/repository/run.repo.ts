@@ -202,6 +202,43 @@ export async function createAgentRun(
   return row!.id;
 }
 
+/**
+ * Create one multi-agent launch: the `multi_agent_runs` row and one `running` agent
+ * run per agent, with `batch_id = multi_agent_runs.id`, in ONE transaction (all or
+ * nothing). `runIds` follow the order of `agents`.
+ */
+export async function createMultiRun(
+  db: Db,
+  values: {
+    workspaceId: string;
+    prId: string;
+    agents: { agentId: string; provider: string | null; model: string | null }[];
+  },
+): Promise<{ multiRunId: string; runIds: string[] }> {
+  return db.transaction(async (tx) => {
+    const [multi] = await tx
+      .insert(t.multiAgentRuns)
+      .values({ workspaceId: values.workspaceId, prId: values.prId })
+      .returning({ id: t.multiAgentRuns.id });
+    const rows = await tx
+      .insert(t.agentRuns)
+      .values(
+        values.agents.map((a) => ({
+          workspaceId: values.workspaceId,
+          agentId: a.agentId,
+          prId: values.prId,
+          provider: a.provider,
+          model: a.model,
+          batchId: multi!.id,
+          status: 'running',
+          source: 'local' as const,
+        })),
+      )
+      .returning({ id: t.agentRuns.id });
+    return { multiRunId: multi!.id, runIds: rows.map((r) => r.id) };
+  });
+}
+
 export async function completeAgentRun(
   db: Db,
   runId: string,

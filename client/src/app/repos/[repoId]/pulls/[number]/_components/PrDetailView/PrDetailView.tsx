@@ -10,6 +10,7 @@ import { AppShell } from "@/components/app-shell";
 import { RepoNotFound } from "@/components/repo-not-found";
 import { EvalCaseActionProvider } from "@/components/finding-card";
 import { EvalCaseModal } from "@/components/eval-case-modal";
+import RunTraceDrawer from "@/components/run-trace-drawer";
 import { usePullByNumber } from "@/lib/hooks/core";
 import { useInvalidateAfterRun, usePrReviews } from "@/lib/hooks/reviews";
 import { useActiveRepo, useRepoNotFound } from "@/lib/repo-context";
@@ -19,7 +20,6 @@ import { PrDetailHeader } from "../PrDetailHeader";
 import { OverviewTab } from "../OverviewTab";
 import { FindingsTab } from "../FindingsTab";
 import { DiffTab } from "../DiffTab";
-import RunTraceDrawer from "../RunTraceDrawer";
 import { usePrDetailParams } from "./usePrDetailParams";
 import { s } from "./styles";
 
