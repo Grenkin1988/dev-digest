@@ -1,4 +1,4 @@
-/** Constants of the CI export + CI runs module (SPEC-05). */
+/** Constants of the CI export + CI runs module (SPEC-06). */
 
 export const AGENT_DIR = '.devdigest/agents/';
 export const SKILL_DIR = '.devdigest/skills/';

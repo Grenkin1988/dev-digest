@@ -1,7 +1,7 @@
 import type { CiFailOn, Provider, ReviewStrategy, Verdict } from '@devdigest/shared';
 
 /**
- * Module-local ports of the CI module (SPEC-05). `CiStore` is the only data seam
+ * Module-local ports of the CI module (SPEC-06). `CiStore` is the only data seam
  * (intent-named, workspace-scoped, no query builders); `repository.ts` implements it over
  * Drizzle, tests over a Map. `RunnerBundleSource` hides the filesystem.
  */

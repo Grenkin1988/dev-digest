@@ -1,5 +1,5 @@
 # Spec: Export an agent to GitHub Actions and see its CI runs
-Spec ID: SPEC-05
+Spec ID: SPEC-06
 Status: implemented
 Packages: client, server, agent-runner
 Supersedes: —

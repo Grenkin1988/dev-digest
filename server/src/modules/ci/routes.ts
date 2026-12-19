@@ -1,5 +1,5 @@
 /**
- * CI export + CI runs HTTP module (SPEC-05).
+ * CI export + CI runs HTTP module (SPEC-06).
  *
  *   POST /agents/:id/export-ci        → the file set (`action:'files'`) or an install PR (`action:'open_pr'`)
  *   GET  /agents/:id/ci-installations → where the agent is installed

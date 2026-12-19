@@ -74,7 +74,7 @@ async function guarded<T>(call: () => Promise<T>): Promise<T> {
 }
 
 /**
- * CI export + ingest (SPEC-05). Builds the file set an agent ships to a repository, opens
+ * CI export + ingest (SPEC-06). Builds the file set an agent ships to a repository, opens
  * the install PR through the `GitHubClient` port, records the installation, and ingests
  * the `devdigest-result` artifacts of past runs as `agent_runs` rows (`source='ci'`,
  * `pr_id` always null so no PR view ever sees them).

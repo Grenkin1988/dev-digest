@@ -4,7 +4,7 @@ Status: done
 Run: 2026-12-19 `/sdd-run-lite` · fix rounds 1/2 · open: SI2 failed in the step 11 smoke check (follow-up), installations unique-index race, failed-fetch empty state (see the spec's *Implementation*)
 Plan audit: ready for approval · 2026-12-19 · re-plans 0/2 (2 minor plan gaps found: Q31–Q33 added to Risks as resolved, one line-number fix; both fixed by the main session)
 
-Spec: `specs/SPEC-05-ci-export-and-runs.md` (approved)
+Spec: `specs/SPEC-06-ci-export-and-runs.md` (approved)
 Execution mode: multi-agent, chosen by the user in review (to be run with `/sdd-run-lite`)
 
 ## Goal
@@ -35,7 +35,7 @@ The runner adds `verdict`, `agent_id`, `repo` and `head_sha` to its artifact. Th
   1. ncc inlines reviewer-core and shared into a bundle with no imports (`:9`).
   2. `reviewer-core` needs its own `pnpm install` before agent-runner typecheck or build (`:13`).
   3. Narrow `RunCiResult` on `artifact === null` (`:27`).
-- `server/specs/README.md:15`, `client/specs/README.md:15`, `specs/README.md:18`: SPEC-05 pointer rows already exist. No other spec conflicts.
+- `server/specs/README.md:15`, `client/specs/README.md:15`, `specs/README.md:18`: SPEC-06 pointer rows already exist. No other spec conflicts.
 - Design JSX (N12 / N13 / CITab) was used for layout. Where the design's workflow text (`runner.mjs`, `--fail-on`) differs from the spec, AC-12 wins.
 
 ## Review outcomes

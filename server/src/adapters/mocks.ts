@@ -137,7 +137,7 @@ export class MockGitHubClient implements GitHubClient {
   public committed: CommitFilesPayload[] = [];
   public createdComments: CreateReviewCommentInput[] = [];
 
-  /** CI export/ingest scripting (SPEC-05). Every field is plain data a test can set. */
+  /** CI export/ingest scripting (SPEC-06). Every field is plain data a test can set. */
   public defaultBranch = 'main';
   /** Throw this from `getDefaultBranch` (e.g. an error with `status: 404`). */
   public defaultBranchError: Error | null = null;

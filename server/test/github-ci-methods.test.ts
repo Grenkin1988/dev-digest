@@ -4,7 +4,7 @@ import { strToU8, zipSync } from 'fflate';
 import { OctokitGitHubClient } from '../src/adapters/github/octokit.js';
 
 /**
- * SPEC-05 GitHub adapter methods, against real Octokit with a fake `fetch` (no network).
+ * SPEC-06 GitHub adapter methods, against real Octokit with a fake `fetch` (no network).
  * Requests are recorded so a test can assert what was sent, not only what came back.
  */
 const API = 'https://api.github.com';
