@@ -32,6 +32,14 @@ export interface MultiAgentStore {
   getMultiRun(workspaceId: string, id: string): Promise<MultiRunHead | undefined>;
   runsForBatch(workspaceId: string, batchId: string): Promise<BatchRun[]>;
   findingsForRuns(workspaceId: string, runIds: string[]): Promise<RunFinding[]>;
+  /** A PR's newest multi-runs (at most `limit`), each with its number of agent runs. */
+  latestForPr(workspaceId: string, prId: string, limit: number): Promise<MultiRunListRow[]>;
+}
+
+export interface MultiRunListRow {
+  id: string;
+  ranAt: Date;
+  agentCount: number;
 }
 
 /** Everything the multi-agent service needs, injected by the composition root. */

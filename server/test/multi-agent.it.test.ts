@@ -376,6 +376,35 @@ d('SPEC-05 multi-agent review (Testcontainers pg)', () => {
     await app.close();
   });
 
+  it("GET /pulls/:id/multi-agent-runs lists the PR's multi-runs newest first, scoped to the workspace", async () => {
+    const app = await appWith();
+    const pr = await setupPr(pg.handle.db, workspaceId);
+    const a = await newAgent(app, 'Latest A');
+    const b = await newAgent(app, 'Latest B');
+    const first = (await launch(app, pr.id, { agentIds: [a.id, b.id] })).json().multi_agent_run_id;
+    const second = (await launch(app, pr.id, { agentIds: [a.id] })).json().multi_agent_run_id;
+    // A legacy launch on the same PR is not a multi-run and must not appear.
+    await launch(app, pr.id, { agentId: a.id });
+    await waitForPrRuns(pg.handle.db, pr.id, { expected: 4 });
+
+    const res = await app.inject({ method: 'GET', url: `/pulls/${pr.id}/multi-agent-runs` });
+
+    // Expected: the two multi-runs, the later launch first, each with its own agent count.
+    expect(res.statusCode).toBe(200);
+    expect(res.json().map((r: { id: string; agent_count: number }) => [r.id, r.agent_count])).toEqual([
+      [second, 1],
+      [first, 2],
+    ]);
+
+    // Expected: another workspace's PR reads as an empty list, never its multi-runs.
+    const [otherWs] = await pg.handle.db.insert(t.workspaces).values({ name: 'other-latest' }).returning();
+    const foreignPr = await setupPr(pg.handle.db, otherWs!.id);
+    await pg.handle.db.insert(t.multiAgentRuns).values({ workspaceId: otherWs!.id, prId: foreignPr.id });
+    const foreign = await app.inject({ method: 'GET', url: `/pulls/${foreignPr.id}/multi-agent-runs` });
+    expect(foreign.json()).toEqual([]);
+    await app.close();
+  });
+
   it('a run left running by a restart reads as failed after the reaper (AC-27)', async () => {
     const app = await appWith();
     const pr = await setupPr(pg.handle.db, workspaceId);

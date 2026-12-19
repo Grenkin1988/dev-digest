@@ -1,8 +1,11 @@
-import type { AgentEstimate, MultiAgentRun, MultiRunColumn } from '@devdigest/shared';
+import type { AgentEstimate, MultiAgentRun, MultiRunColumn, MultiRunSummary } from '@devdigest/shared';
 import { NotFoundError } from '../../platform/errors.js';
 import type { MultiAgentDeps } from './deps.js';
 import { groupFindings } from './grouping.js';
 import { columnStatus, estimateFromRuns, multiRunTotals, sortColumns, toMultiRunFinding } from './helpers.js';
+
+/** How many of a PR's multi-runs `GET /pulls/:id/multi-agent-runs` lists. */
+export const LATEST_LIMIT = 5;
 
 /**
  * Multi-agent reads (SPEC-05): per-agent estimates and one multi-run with its
@@ -16,6 +19,12 @@ export class MultiAgentService {
   async estimates(workspaceId: string): Promise<AgentEstimate[]> {
     const rows = await this.deps.repo.estimateRuns(workspaceId);
     return rows.map((r) => estimateFromRuns(r.agentId, r.runs, this.deps.runCost));
+  }
+
+  /** A PR's newest multi-runs, newest first; empty for a PR with none (or another workspace's PR). */
+  async latestForPr(workspaceId: string, prId: string): Promise<MultiRunSummary[]> {
+    const rows = await this.deps.repo.latestForPr(workspaceId, prId, LATEST_LIMIT);
+    return rows.map((r) => ({ id: r.id, ran_at: r.ranAt.toISOString(), agent_count: r.agentCount }));
   }
 
   /** 404 for an unknown id or another workspace's multi-run. */

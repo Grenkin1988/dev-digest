@@ -89,6 +89,14 @@ export const MultiAgentRun = z.object({
 });
 export type MultiAgentRun = z.infer<typeof MultiAgentRun>;
 
+/** One entry of GET /pulls/:id/multi-agent-runs (newest first): enough to link to a multi-run. */
+export const MultiRunSummary = z.object({
+  id: z.string(),
+  ran_at: z.string(),
+  agent_count: z.number().int(),
+});
+export type MultiRunSummary = z.infer<typeof MultiRunSummary>;
+
 // ---------------------------------------------------------------------------
 // Per-agent Stats (GET /agents/:id/stats)
 // ---------------------------------------------------------------------------

@@ -5,7 +5,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { multiAgentKeys } from "./keys";
-import type { AgentEstimate, MultiAgentRun } from "@devdigest/shared";
+import type { AgentEstimate, MultiAgentRun, MultiRunSummary } from "@devdigest/shared";
+
+/** A PR's newest multi-runs (at most 5, newest first); [] when it has none. */
+export function useLatestMultiRuns(prId: string | null | undefined) {
+  return useQuery({
+    queryKey: multiAgentKeys.forPr(prId),
+    queryFn: () => api.get<MultiRunSummary[]>(`/pulls/${prId}/multi-agent-runs`),
+    enabled: !!prId,
+  });
+}
 
 /** Average time and cost of each agent's last 5 finished local runs; null = no history. */
 export function useAgentEstimates() {

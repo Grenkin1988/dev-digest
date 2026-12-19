@@ -64,7 +64,15 @@ const store: MultiAgentStore = {
   async findingsForRuns(): Promise<RunFinding[]> {
     return [{ runId: RUN_ID, row: ODD_FINDING }];
   },
+  async latestForPr(ws, prId, limit) {
+    latestCalls.push({ ws, prId, limit });
+    return ws === 'w-test' && prId === PR_ID
+      ? [{ id: MULTI_ID, ranAt: new Date('2026-01-02T03:04:05Z'), agentCount: 3 }]
+      : [];
+  },
 };
+const PR_ID = '44444444-4444-4444-8444-444444444444';
+const latestCalls: { ws: string; prId: string; limit: number }[] = [];
 
 let app: FastifyInstance;
 beforeEach(async () => {
@@ -104,6 +112,27 @@ describe('GET /multi-agent-runs/:id', () => {
 
     // Params are validated at the edge like every other `/:id` route.
     expect(res.statusCode).toBe(422);
+  });
+});
+
+describe('GET /pulls/:id/multi-agent-runs', () => {
+  it("lists the PR's multi-runs as link targets, asking the store for the newest 5", async () => {
+    latestCalls.length = 0;
+    const res = await app.inject({ method: 'GET', url: `/pulls/${PR_ID}/multi-agent-runs` });
+
+    // Expected: 200 with the id, the ISO launch time and the agent count of each multi-run.
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual([{ id: MULTI_ID, ran_at: '2026-01-02T03:04:05.000Z', agent_count: 3 }]);
+    // Expected: scoped to the caller's workspace and capped at 5.
+    expect(latestCalls).toEqual([{ ws: 'w-test', prId: PR_ID, limit: 5 }]);
+  });
+
+  it('answers an empty list for a PR with no multi-run', async () => {
+    const res = await app.inject({ method: 'GET', url: '/pulls/55555555-5555-4555-8555-555555555555/multi-agent-runs' });
+
+    // Expected: 200 and [], so PR Detail simply shows no link.
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual([]);
   });
 });
 

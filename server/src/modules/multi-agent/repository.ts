@@ -1,7 +1,7 @@
-import { and, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, lte, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.js';
 import * as t from '../../db/schema.js';
-import type { BatchRun, MultiAgentStore, MultiRunHead, RunFinding } from './deps.js';
+import type { BatchRun, MultiAgentStore, MultiRunHead, MultiRunListRow, RunFinding } from './deps.js';
 import type { EstimateRun } from './helpers.js';
 import { ESTIMATE_SAMPLE } from './helpers.js';
 
@@ -77,6 +77,24 @@ export class MultiAgentRepository implements MultiAgentStore {
         ),
       );
     return row;
+  }
+
+  async latestForPr(workspaceId: string, prId: string, limit: number): Promise<MultiRunListRow[]> {
+    return this.db
+      .select({
+        id: t.multiAgentRuns.id,
+        ranAt: t.multiAgentRuns.ranAt,
+        agentCount: count(t.agentRuns.id),
+      })
+      .from(t.multiAgentRuns)
+      .leftJoin(
+        t.agentRuns,
+        and(eq(t.agentRuns.batchId, t.multiAgentRuns.id), eq(t.agentRuns.workspaceId, workspaceId)),
+      )
+      .where(and(eq(t.multiAgentRuns.workspaceId, workspaceId), eq(t.multiAgentRuns.prId, prId)))
+      .groupBy(t.multiAgentRuns.id, t.multiAgentRuns.ranAt)
+      .orderBy(desc(t.multiAgentRuns.ranAt), desc(t.multiAgentRuns.id))
+      .limit(limit);
   }
 
   async runsForBatch(workspaceId: string, batchId: string): Promise<BatchRun[]> {

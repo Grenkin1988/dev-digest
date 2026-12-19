@@ -43,6 +43,8 @@ export const multiAgentKeys = {
   /** Prefix of every multi-run (finding actions invalidate it). */
   all: ["multi-run"] as const,
   run: (id: Id) => ["multi-run", id] as const,
+  /** A PR's newest multi-runs (PR Detail's "Latest multi-agent run" link). */
+  forPr: (prId: Id) => ["multi-run", "for-pr", prId] as const,
 };
 
 export const intentKeys = {

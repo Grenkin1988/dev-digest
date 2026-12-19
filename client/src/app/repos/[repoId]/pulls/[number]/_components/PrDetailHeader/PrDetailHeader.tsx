@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Icon, Avatar, Badge, Button, Tabs } from "@devdigest/ui";
 import { AgentPicker } from "../AgentPicker";
+import { LatestMultiRunLink } from "../LatestMultiRunLink";
 import type { PrDetail } from "@/lib/types";
 import { s } from "./styles";
 import { useStickyOffsetVar } from "./useStickyOffsetVar";
@@ -94,6 +95,7 @@ export function PrDetailHeader({
           >
             {tPicker("multiAgentView")}
           </Button>
+          {prId && <LatestMultiRunLink prId={prId} />}
           {prId && (
             <AgentPicker
               prId={prId}

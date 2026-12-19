@@ -170,8 +170,10 @@ export function useRunReview() {
         ...(all ? { all } : {}),
         ...(agentIds ? { agentIds } : {}),
       }),
-    onSuccess: (_d, { prId }) => {
+    onSuccess: (_d, { prId, agentIds }) => {
       qc.invalidateQueries({ queryKey: reviewKeys.forPr(prId) });
+      // A multi-agent launch adds a multi-run: refresh PR Detail's "Latest multi-agent run" link.
+      if (agentIds) qc.invalidateQueries({ queryKey: multiAgentKeys.forPr(prId) });
     },
   });
 }

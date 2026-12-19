@@ -51,7 +51,9 @@
     "noAgents": "No enabled agents.",
     "multiAgentView": "Multi-agent review",
     "toastStarted": "{count, plural, one {# agent started} other {# agents started}}",
-    "toastOpen": "Open multi-agent view"
+    "toastOpen": "Open multi-agent view",
+    "latestRun": "Latest multi-agent run",
+    "latestRunTitle": "Open the latest multi-agent run ({count, plural, one {# agent} other {# agents}})"
   },
   "runStatus": {
     "elapsed": "Running · {count} agent(s)",

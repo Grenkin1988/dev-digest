@@ -47,7 +47,7 @@ export {
   type RunReviewInput,
   type RunEventsOptions,
 } from "./reviews";
-export { useAgentEstimates, useMultiRun } from "./multi-agent";
+export { useAgentEstimates, useLatestMultiRuns, useMultiRun } from "./multi-agent";
 export { useRunTrace } from "./trace";
 export { useRepoIntelStatus, useResyncRepoIntel, type RepoIntelState } from "./repo-intel";
 export {

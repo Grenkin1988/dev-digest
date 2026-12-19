@@ -12,6 +12,9 @@ vi.mock("next/navigation", () => ({
 }));
 // The picker has its own test; here it is only a slot in the header.
 vi.mock("../AgentPicker", () => ({ AgentPicker: () => <div data-testid="agent-picker" /> }));
+vi.mock("../LatestMultiRunLink", () => ({
+  LatestMultiRunLink: ({ prId }: { prId: string }) => <div data-testid="latest-multi-run" data-pr={prId} />,
+}));
 
 import { PrDetailHeader } from "./PrDetailHeader";
 
@@ -61,5 +64,11 @@ describe("PrDetailHeader", () => {
     renderHeader();
     // Expected: the picker is mounted for a loaded PR.
     expect(screen.getByTestId("agent-picker")).toBeInTheDocument();
+  });
+
+  it("mounts the latest multi-agent run link for this PR", () => {
+    renderHeader();
+    // Expected: the link component gets this PR's id (it hides itself when there is no run).
+    expect(screen.getByTestId("latest-multi-run")).toHaveAttribute("data-pr", "pr1");
   });
 });
