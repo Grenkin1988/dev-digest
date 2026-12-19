@@ -8,13 +8,19 @@
 #   scripts/verify.sh server client   # just these packages
 #   scripts/verify.sh --base HEAD~3   # quick mode against another base
 #   scripts/verify.sh --dry-run       # print what would run, run nothing
+#   scripts/verify.sh --bootstrap     # install missing deps of every package (fresh worktree), run nothing
+#
+# Before running, every package a check needs must have its own real node_modules (a fresh
+# git worktree has none; a junction/symlink to another checkout breaks ESLint plugin
+# resolution). Missing deps stop the run with exit 2; --bootstrap installs them from each
+# package's lockfile (pnpm-lock.yaml → pnpm install --frozen-lockfile, else npm ci).
 #
 # Why: agents that run `pnpm test` themselves pull the whole log into their context, and
 # every later turn re-sends it. This script keeps the full logs on disk in .verify/ and
 # prints only pass/fail per check plus the first failing lines. /sdd-run-lite runs it from
 # the main session and hands .verify/summary.md to the reviewer.
 #
-# Exit code: 0 when every check passed, 1 when any failed, 2 on bad usage.
+# Exit code: 0 when every check passed, 1 when any failed, 2 on bad usage or missing deps.
 # Server *.it.test.ts need Docker Postgres; without it those tests fail (said in the summary).
 
 set -uo pipefail
@@ -24,14 +30,15 @@ OUT="$ROOT/.verify"
 # evals: only its `typecheck` runs here (it has no lint/test script; `eval*` call a real model).
 ALL_PKGS=(server client reviewer-core mcp-server e2e evals)
 
-full=0; e2e=0; dry=0; base=""; pkgs=()
+full=0; e2e=0; dry=0; bootstrap=0; base=""; pkgs=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --full) full=1 ;;
+    --bootstrap) bootstrap=1 ;;
     --e2e) e2e=1 ;;
     --dry-run) dry=1 ;;
     --base) base="${2:-}"; shift ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
     -*) echo "verify: unknown option $1" >&2; exit 2 ;;
     *) pkgs+=("$1") ;;
   esac
@@ -39,6 +46,32 @@ while [[ $# -gt 0 ]]; do
 done
 
 cd "$ROOT" || exit 2
+
+# --- dependencies -------------------------------------------------------------------
+# A package's deps are usable only as a real node_modules directory: a fresh worktree has
+# none, and a junction/symlink to another checkout breaks ESLint plugin resolution.
+deps_ok() { [[ -d "$1/node_modules" && ! -L "$1/node_modules" ]]; }
+install_deps() {
+  local p=$1
+  if [[ -L "$p/node_modules" ]]; then
+    # Remove only the link, never the target's files: non-recursive `rm` handles a symlink;
+    # a Windows junction needs cmd's `rmdir` (never `rm -r`, which would empty the target).
+    rm "$p/node_modules" 2>/dev/null || cmd //c "rmdir $(cygpath -w "$ROOT/$p/node_modules")" >/dev/null
+  fi
+  echo "verify: installing deps in $p"
+  if [[ -f "$p/pnpm-lock.yaml" ]]; then
+    (cd "$p" && pnpm install --frozen-lockfile) >"$OUT/$p-install.log" 2>&1
+  else
+    (cd "$p" && npm ci) >"$OUT/$p-install.log" 2>&1
+  fi || { echo "verify: install failed in $p — see .verify/$p-install.log" >&2; return 1; }
+}
+
+if [[ $bootstrap -eq 1 ]]; then
+  mkdir -p "$OUT"; rc=0
+  for p in "${ALL_PKGS[@]}"; do deps_ok "$p" || install_deps "$p" || rc=1; done
+  [[ $rc -eq 0 ]] && echo "verify: every package has its deps installed"
+  exit $rc
+fi
 
 # --- which packages -----------------------------------------------------------------
 run_claude_tests=0
@@ -61,6 +94,19 @@ fi
 for p in "${pkgs[@]}"; do
   [[ -f "$p/package.json" ]] || { echo "verify: unknown package '$p'" >&2; exit 2; }
 done
+
+# Packages whose deps the checks need: each checked package, reviewer-core for server (the
+# server compiles reviewer-core source through a path alias), and the whole stack for e2e.
+need=("${pkgs[@]}")
+[[ " ${pkgs[*]} " == *" server "* ]] && need+=(reviewer-core)
+[[ $e2e -eq 1 ]] && need+=(server client reviewer-core e2e)
+missing=()
+for p in $(printf '%s\n' "${need[@]}" | awk '!seen[$0]++'); do deps_ok "$p" || missing+=("$p"); done
+if [[ ${#missing[@]} -gt 0 ]]; then
+  echo "verify: no real node_modules in: ${missing[*]} (fresh worktree, or a link to another checkout)." >&2
+  echo "verify: run scripts/verify.sh --bootstrap first, then re-run this command." >&2
+  [[ $dry -eq 1 ]] || exit 2
+fi
 
 has_script() { node -e "process.exit(require('./$1/package.json').scripts?.['$2'] ? 0 : 1)"; }
 
@@ -110,6 +156,10 @@ for c in "${checks[@]}"; do
   fi
   if [[ $pkg == .claude ]]; then
     node --test $(find .claude -name '*.test.mjs' -not -path '*/node_modules/*' | sort) >"$log" 2>&1
+  elif [[ $pkg == e2e && $script == e2e:hermetic ]]; then
+    # Call the script through bash, not `pnpm run`: on Windows pnpm hands the script path to
+    # cmd.exe, which fails with "'..' is not recognized".
+    bash scripts/e2e.sh >"$log" 2>&1
   else
     (cd "$pkg" && pnpm run --silent "$script") >"$log" 2>&1
   fi
