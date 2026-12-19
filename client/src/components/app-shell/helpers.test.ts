@@ -37,9 +37,14 @@ describe("Multi-Agent Review nav item (SPEC-05)", () => {
 });
 
 describe("CI Runs nav item (AC-27)", () => {
-  it("is active on /ci-runs and sits in SKILLS LAB", () => {
+  it("is active on /ci-runs and is the last item of GLOBAL", () => {
+    // Expected: the /ci-runs URL highlights the CI Runs item.
     expect(activeKeyFor("/ci-runs")).toBe("ci-runs");
+    // Expected: per the design, CI Runs closes the GLOBAL section and is not in SKILLS LAB.
+    const global = NAV.find((g) => g.section === "GLOBAL");
+    const last = global?.items[global.items.length - 1];
+    expect(last).toMatchObject({ key: "ci-runs", href: "/ci-runs" });
     const lab = NAV.find((g) => g.section === "SKILLS LAB");
-    expect(lab?.items.some((i) => i.href === "/ci-runs" && i.key === "ci-runs")).toBe(true);
+    expect(lab?.items.some((i) => i.key === "ci-runs")).toBe(false);
   });
 });

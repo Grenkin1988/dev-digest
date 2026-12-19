@@ -380,7 +380,7 @@ Every AC below is `met` per the per-lane reviews.
 | AC-23 | `server/src/modules/ci/helpers.ts:146` (`prId:null`), `server/src/db/schema/runs.ts`. Test: `server/test/ci-store.it.test.ts:135` |
 | AC-24 | `server/src/modules/ci/repository.ts:120` (`listCiRuns`), `service.ts:271` (`toRun`); `client/src/components/ci-runs-table/CiRunsTable.tsx:22-83`, `ci-runs-table/helpers.ts` (`isGithubUrl`, `formatDuration`). Tests: `server/test/ci-store.it.test.ts:107,119`, `server/test/ci-service.test.ts:414,439`, `CiRunsTable.test.tsx`, `ci-runs-table/helpers.test.ts` |
 | AC-25, AC-26 | `CiRunsView.tsx:63-64` (empty state), `:41-48` (refreshing). Tests: `CiRunsView.test.tsx:72,79` |
-| AC-27 | `client/src/vendor/ui/nav.ts:36`. Test: `client/src/components/app-shell/helpers.test.ts:26-31` |
+| AC-27 | `client/src/vendor/ui/nav.ts:44` (last item of GLOBAL, per the CI Runs design). Test: `client/src/components/app-shell/helpers.test.ts:39-49` |
 | AC-28 | `agent-runner/src/artifact.ts:50-53` (`buildResultArtifact`), `agent-runner/src/context.ts:44,92` (`headSha`), `agent-runner/src/run.ts:38-42,155-158` (`VERDICT_BY_EVENT`, `runCi`). Tests: `agent-runner/src/artifact.test.ts:27,43,60`, `agent-runner/src/run.test.ts:365,395` |
 
 Known open items:
