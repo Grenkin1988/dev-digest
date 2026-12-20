@@ -62,6 +62,10 @@ import { EvalRepository } from '../modules/eval/repository.js';
 import { EvalService } from '../modules/eval/service.js';
 import { type DepGraph, DepCruiseGraph } from '../adapters/depgraph/index.js';
 import { type Tokenizer, TiktokenTokenizer } from '../adapters/tokenizer/index.js';
+import { CiRepository } from '../modules/ci/repository.js';
+import { CiService } from '../modules/ci/service.js';
+import type { RunnerBundleSource } from '../modules/ci/ports.js';
+import { FsRunnerBundle } from '../adapters/ci-runner/fs-bundle.js';
 
 /** Pino-compatible logger the Container hands to services (`info` is optional for test doubles). */
 export interface ContainerLogger extends PullsLogger {
@@ -105,6 +109,10 @@ export interface ContainerOverrides {
   evalService?: EvalService;
   /** Multi-agent reads — route tests inject one built over in-memory deps (no DB). */
   multiAgentService?: MultiAgentService;
+  /** CI export + runs service — route tests inject one built over an in-memory store (no DB). */
+  ciService?: CiService;
+  /** The built CI runner bundle source — tests inject an in-memory double (no filesystem). */
+  runnerBundle?: RunnerBundleSource;
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
@@ -152,6 +160,7 @@ export class Container {
   private _briefService?: BriefService;
   private _evalRepo?: EvalRepository;
   private _evalService?: EvalService;
+  private _ciService?: CiService;
   private _projectContextService?: ProjectContextService;
   private _reviewService?: ReviewService;
   private _pullsService?: PullsService;
@@ -246,6 +255,20 @@ export class Container {
         warn: (obj, msg) => this.log.warn(obj, msg),
       },
       defaultStrategy: REVIEW_STRATEGY,
+    }));
+  }
+
+  get ciService(): CiService {
+    if (this.overrides.ciService) return this.overrides.ciService;
+    return (this._ciService ??= new CiService({
+      store: new CiRepository(this.db),
+      agents: {
+        getById: (ws, id) => this.agentsRepo.getById(ws, id),
+        enabledLinkedSkills: (agentId) => this.agentsRepo.enabledLinkedSkills(agentId),
+      },
+      github: () => this.github(),
+      runnerBundle: this.overrides.runnerBundle ?? new FsRunnerBundle(this.config.runnerBundlePath),
+      now: () => new Date(),
     }));
   }
 

@@ -1,4 +1,14 @@
-import { pgTable, uuid, text, integer, jsonb, timestamp, doublePrecision } from 'drizzle-orm/pg-core';
+import {
+  pgTable,
+  uuid,
+  text,
+  integer,
+  bigint,
+  jsonb,
+  timestamp,
+  doublePrecision,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 import { workspaces } from './core';
 import { agents } from './agents';
 import { pullRequests } from './pulls';
@@ -32,7 +42,14 @@ export const agentRuns = pgTable('agent_runs', {
   score: integer('score'),
   /** Findings that tripped the agent's gate (severity ≥ ciFailOn). */
   blockers: integer('blockers'),
-});
+  // ---- CI ingest (source='ci'); all null for studio runs. CI rows keep pr_id null.
+  repo: text('repo'),
+  prNumber: integer('pr_number'),
+  /** GitHub Actions run id (fits a JS number); unique so an ingest is idempotent. */
+  githubRunId: bigint('github_run_id', { mode: 'number' }),
+  runUrl: text('run_url'),
+  verdict: text('verdict', { enum: ['approve', 'comment', 'request_changes'] }),
+}, (t) => [uniqueIndex('agent_runs_github_run_id_uq').on(t.githubRunId)]);
 
 /** Whole trace of one run as a SINGLE jsonb document. */
 export const runTraces = pgTable('run_traces', {

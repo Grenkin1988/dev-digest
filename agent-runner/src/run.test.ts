@@ -361,4 +361,49 @@ describe('runCi (T8 agent-runner orchestrator)', () => {
 
     expect(result.posted!.payload).toEqual(directPayload);
   });
+
+  it('AC-28: the gate-tripped run writes verdict request_changes, repo, head_sha and agent_id', async () => {
+    writeFileSync(
+      path.join(dir, 'event.json'),
+      JSON.stringify({
+        pull_request: {
+          number: 42,
+          title: 'Add feature X',
+          body: 'body',
+          head: { sha: 'deadbeef1234', repo: { fork: false } },
+        },
+      }),
+    );
+    writeFileSync(
+      path.join(dir, 'agents', 'security-reviewer.yaml'),
+      `${VALID_MANIFEST_YAML}agent_id: "agent-xyz"\n`,
+    );
+    // The model self-reports 'approve'; the deterministic gate must win.
+    const stub = makeStubLlm(GROUNDED_PLUS_HALLUCINATED_REVIEW);
+    const result = await runCi(baseDeps({ llm: stub.llm, fetchDiff: async () => FIXTURE_DIFF_RAW }));
+
+    expect(result.error).toBeUndefined();
+    const onDisk = JSON.parse(readFileSync(resultPath, 'utf8')) as CiResultArtifact;
+    // Verdict comes from the computed event, not the model's 'approve'.
+    expect(onDisk.verdict).toBe('request_changes');
+    expect(onDisk.repo).toBe('acme/widgets');
+    expect(onDisk.head_sha).toBe('deadbeef1234');
+    expect(onDisk.agent_id).toBe('agent-xyz');
+    // Existing fields unchanged.
+    expect(onDisk.pr_number).toBe(42);
+    expect(onDisk.agent).toBe('Security Reviewer');
+  });
+
+  it('AC-28: a clean zero-finding run writes verdict approve', async () => {
+    const stub = makeStubLlm(ALL_HALLUCINATED_REVIEW); // model says request_changes; grounding drops it
+    await runCi(baseDeps({ llm: stub.llm, fetchDiff: async () => FIXTURE_DIFF_RAW }));
+
+    const onDisk = JSON.parse(readFileSync(resultPath, 'utf8')) as CiResultArtifact;
+    // Deterministic event is APPROVE regardless of the model's self-report.
+    expect(onDisk.verdict).toBe('approve');
+    expect(onDisk.repo).toBe('acme/widgets');
+    // No head sha / agent_id in this fixture: keys absent.
+    expect(Object.keys(onDisk)).not.toContain('head_sha');
+    expect(Object.keys(onDisk)).not.toContain('agent_id');
+  });
 });

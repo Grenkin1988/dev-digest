@@ -133,6 +133,15 @@ pnpm dev                 # API on :3001
 cd ../client && pnpm install && pnpm dev               # web on :3000
 ```
 
+To export an agent to GitHub Actions (agent editor → CI tab → Add to CI), build the
+CI runner bundle once; the server reads `agent-runner/dist/index.js` at export time and
+the bundle is not committed:
+
+```sh
+cd reviewer-core && pnpm install                       # one-time: agent-runner inlines it
+cd ../agent-runner && pnpm install && pnpm build       # → agent-runner/dist/index.js
+```
+
 ## Useful scripts
 
 `server/`: `dev` · `build` · `db:migrate` · `db:seed` · `db:generate` · `test` · `typecheck`

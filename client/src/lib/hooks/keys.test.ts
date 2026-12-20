@@ -1,7 +1,7 @@
 /* The key VALUES are a contract between screens (one screen reads a key,
    another invalidates it). Pin them so a refactor cannot silently split a cache. */
 import { describe, it, expect } from "vitest";
-import { agentKeys, blastKeys, conventionKeys, evalKeys, intentKeys, projectContextKeys, pullKeys, repoKeys, reviewKeys, settingsKeys, skillKeys, smartDiffKeys } from "./keys";
+import { agentKeys, ciKeys, blastKeys, conventionKeys, evalKeys, intentKeys, projectContextKeys, pullKeys, repoKeys, reviewKeys, settingsKeys, skillKeys, smartDiffKeys } from "./keys";
 
 describe("project context keys", () => {
   it("keep the values the picker, tabs and page share", () => {
@@ -75,5 +75,19 @@ describe("query keys", () => {
   it("prefix keys are prefixes of their per-item keys (so invalidation reaches them)", () => {
     expect(pullKeys.list("r1").slice(0, pullKeys.lists.length)).toEqual([...pullKeys.lists]);
     expect(agentKeys.providerModels("openai").slice(0, 1)).toEqual([...agentKeys.providerModelsAll]);
+  });
+});
+
+describe("ci keys", () => {
+  it("keep the values the CI runs page, the agent CI tab and the install mutation share", () => {
+    expect(ciKeys.runsAll).toEqual(["ci", "runs"]);
+    expect(ciKeys.runs()).toEqual(["ci", "runs", "all"]);
+    expect(ciKeys.runs("a1")).toEqual(["ci", "runs", "a1"]);
+    expect(ciKeys.installations("a1")).toEqual(["ci", "installations", "a1"]);
+  });
+
+  it("the runs prefix reaches both the all-agents and the per-agent list (so a refresh updates both)", () => {
+    expect(ciKeys.runs("a1").slice(0, ciKeys.runsAll.length)).toEqual([...ciKeys.runsAll]);
+    expect(ciKeys.runs().slice(0, ciKeys.runsAll.length)).toEqual([...ciKeys.runsAll]);
   });
 });

@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import type { LLMProvider, GitHubReviewPayload, CiResultArtifact } from '@devdigest/shared';
+import type { LLMProvider, GitHubReviewPayload, CiResultArtifact, Verdict } from '@devdigest/shared';
 import { reviewPullRequest, toReviewPayload, gateTriggered, countBlockers } from '@devdigest/reviewer-core';
 import { loadManifest } from './manifest.js';
 import { loadSkillBodies } from './skills.js';
@@ -33,6 +33,13 @@ import { RunnerError } from './errors.js';
  */
 
 export type PostAs = 'github_review' | 'pr_comment' | 'none';
+
+/** Maps the deterministic GitHub review event to the artifact verdict (AC-28). */
+const VERDICT_BY_EVENT: Record<GitHubReviewPayload['event'], Verdict> = {
+  APPROVE: 'approve',
+  COMMENT: 'comment',
+  REQUEST_CHANGES: 'request_changes',
+};
 
 export interface RunCiDeps {
   /** Directory containing `agents/` and `skills/` (checked-in `.devdigest/`). */
@@ -145,6 +152,10 @@ export async function runCi(deps: RunCiDeps): Promise<RunCiResult> {
       durationMs,
       agent: manifest.name,
       prNumber: ctx.prNumber,
+      verdict: VERDICT_BY_EVENT[payload.event],
+      ...(manifest.agent_id !== undefined ? { agentId: manifest.agent_id } : {}),
+      repo: `${ctx.owner}/${ctx.repo}`,
+      ...(ctx.headSha !== null ? { headSha: ctx.headSha } : {}),
     });
     writeFile(deps.resultPath, `${JSON.stringify(artifact, null, 2)}\n`);
 
