@@ -126,33 +126,50 @@ export class ReviewRunExecutor {
       { kind: 'tool' },
     );
 
-    for (const { agent, runId } of jobs) {
-      const agentStart = Date.now();
+    // All agents start together once the shared pre-work is done, with no concurrency
+    // cap. runJob never rejects, and allSettled keeps one agent's failure from
+    // stopping the others.
+    await Promise.allSettled(
+      jobs.map((job) => this.runJob(workspaceId, pull, repo, diff, job, runLog, intent, logger)),
+    );
+  }
+
+  /** One agent's pass: log the start, run it, log the outcome. Failures are only logged. */
+  private async runJob(
+    workspaceId: string,
+    pull: PullRow,
+    repo: RepoRow,
+    diff: UnifiedDiff,
+    { agent, runId }: { agent: AgentRow; runId: string },
+    runLog: RunLogger,
+    intent: ReviewIntentResolution | undefined,
+    logger?: Logger,
+  ): Promise<void> {
+    const agentStart = Date.now();
+    logger?.info(
+      { runId, agent: agent.name, provider: agent.provider, model: agent.model, prId: pull.id },
+      `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
+    );
+    try {
+      const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent);
       logger?.info(
-        { runId, agent: agent.name, provider: agent.provider, model: agent.model, prId: pull.id },
-        `review: agent "${agent.name}" started (${agent.provider}/${agent.model})`,
+        {
+          runId,
+          agent: agent.name,
+          findings: outcome.findings.length,
+          grounding: outcome.grounding,
+          durationMs: Date.now() - agentStart,
+        },
+        `review: agent "${agent.name}" done — ${outcome.findings.length} finding(s)`,
       );
-      try {
-        const outcome = await this.runOneAgent(workspaceId, pull, repo, diff, agent, runId, runLog, intent);
-        logger?.info(
-          {
-            runId,
-            agent: agent.name,
-            findings: outcome.findings.length,
-            grounding: outcome.grounding,
-            durationMs: Date.now() - agentStart,
-          },
-          `review: agent "${agent.name}" done — ${outcome.findings.length} finding(s)`,
-        );
-      } catch (err) {
-        // runOneAgent already persisted the failure/cancel (status + error +
-        // trace) and completed the bus; here we only log at the run level.
-        const cancelled = err instanceof RunCancelledError;
-        logger?.[cancelled ? 'info' : 'error'](
-          { runId, agent: agent.name, err: (err as Error).message, durationMs: Date.now() - agentStart },
-          `review: agent "${agent.name}" ${cancelled ? 'cancelled' : 'failed'}`,
-        );
-      }
+    } catch (err) {
+      // runOneAgent already persisted the failure/cancel (status + error +
+      // trace) and completed the bus; here we only log at the run level.
+      const cancelled = err instanceof RunCancelledError;
+      logger?.[cancelled ? 'info' : 'error'](
+        { runId, agent: agent.name, err: (err as Error).message, durationMs: Date.now() - agentStart },
+        `review: agent "${agent.name}" ${cancelled ? 'cancelled' : 'failed'}`,
+      );
     }
   }
 

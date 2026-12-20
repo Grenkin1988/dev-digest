@@ -50,6 +50,17 @@ command -v docker >/dev/null || { echo "docker not found"; exit 1; }
 command -v pnpm   >/dev/null || { echo "pnpm not found (npm i -g pnpm)"; exit 1; }
 command -v agent-browser >/dev/null || \
   warn "agent-browser not found — install once: npm i -g agent-browser && agent-browser install"
+# On Windows (Git Bash) the runner's Node child_process cannot spawn the npm shim
+# `agent-browser` (spawn ENOENT, every flow fails). Point it at the package's native .exe
+# unless the caller already chose a binary.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    if [ -z "${AGENT_BROWSER_BIN:-}" ]; then
+      ab_exe="$(npm root -g 2>/dev/null)/agent-browser/bin/agent-browser-win32-x64.exe"
+      if [ -f "$ab_exe" ]; then export AGENT_BROWSER_BIN="$ab_exe"
+      else warn "agent-browser .exe not found at $ab_exe — set AGENT_BROWSER_BIN"; fi
+    fi ;;
+esac
 
 # --- teardown trap (installed before we start anything) ----------------------
 SERVER_PID=""
@@ -115,6 +126,8 @@ install_if_needed client
 # reviewer-core's RAW source is imported by the API at runtime (tsconfig alias);
 # without its deps the API crashes at boot with ERR_MODULE_NOT_FOUND. It uses npm.
 [ -d reviewer-core/node_modules ] || { log "installing deps in reviewer-core"; (cd reviewer-core && npm ci); }
+# The flow runner itself (`npm test` → tsx run.ts) needs e2e's own deps; it uses npm.
+[ -d e2e/node_modules ] || { log "installing deps in e2e"; (cd e2e && npm ci); }
 
 # --- migrate + seed the ISOLATED db ------------------------------------------
 # Hard guard: never let migrate/seed run against anything but the isolated port.

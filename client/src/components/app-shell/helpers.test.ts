@@ -22,3 +22,16 @@ describe("Eval Dashboard nav item (AC-42)", () => {
     expect(lab?.items.some((i) => i.href === "/eval" && i.key === "eval")).toBe(true);
   });
 });
+
+describe("Multi-Agent Review nav item (SPEC-05)", () => {
+  it("is active on the configure and results URLs and links to the repo-scoped page from GLOBAL", () => {
+    // Expected: both the Configure run and a results URL highlight the item, not Pull Requests.
+    expect(activeKeyFor("/repos/r1/multi-agent")).toBe("multi-agent");
+    expect(activeKeyFor("/repos/r1/multi-agent?run=mr1&view=tabs")).toBe("multi-agent");
+    // Expected: the item sits in GLOBAL, keyed like activeKeyFor, with a :repoId-templated href.
+    const global = NAV.find((g) => g.section === "GLOBAL");
+    const item = global?.items.find((i) => i.key === "multi-agent");
+    expect(item?.label).toBe("Multi-Agent Review");
+    expect(item?.href).toBe("/repos/:repoId/multi-agent");
+  });
+});

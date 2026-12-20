@@ -26,6 +26,7 @@ flowchart TD
   ROOT["/"] -->|"useRepos → GET /repos"| PULLS["/repos/:repoId/pulls<br/>PR list"]
   ONB["/onboarding<br/>add repo"] -->|"POST /repos"| API[("Fastify API")]
   PULLS --> PR["/pulls/:number<br/>review detail<br/>(overview · diff · findings)"]
+  PR -->|"Multi-agent review (?pr=number)<br/>picker toast (?run=id)"| MULTI["/repos/:repoId/multi-agent<br/>configure run · results<br/>(?pr · ?run · ?view=columns|tabs)"]
 
   AGENTS["/agents"] --> AGENT["/agents/:id<br/>editor (config · skills)"]
   SKILLS["/skills"] --> SKILL["/skills/:id · /skills/new<br/>editor (config · preview · stats · versions)"]
@@ -33,6 +34,7 @@ flowchart TD
 
   PULLS -->|"GET /repos/:id/pulls · /repos/:id/index-state"| API
   PR -->|"GET /pulls/:id · /reviews · /pulls/:id/comments<br/>POST /pulls/:id/review · /findings/:id/(accept|dismiss)"| API
+  MULTI -->|"GET /agents/estimates · /multi-agent-runs/:id · /runs/:id/events<br/>POST /pulls/:id/review {agentIds}"| API
   AGENTS -->|"/agents · /agents/:id · /agents/:id/skills"| API
   SKILLS -->|"/skills · /skills/:id · /skills/import/preview"| API
   SETTINGS -->|"/settings · /providers"| API

@@ -49,11 +49,13 @@ import { RepoRepository } from '../modules/repos/repository.js';
 import { RepoService } from '../modules/repos/service.js';
 import { AgentsService } from '../modules/agents/service.js';
 import { ReviewService } from '../modules/reviews/service.js';
+import { MultiAgentRepository } from '../modules/multi-agent/repository.js';
+import { MultiAgentService } from '../modules/multi-agent/service.js';
 import { PullsRepository } from '../modules/pulls/repository.js';
 import { PullsService, type PullsLogger } from '../modules/pulls/service.js';
 import { SettingsRepository } from '../modules/settings/repository.js';
 import { SettingsService } from '../modules/settings/service.js';
-import type { CostEstimator } from '../modules/reviews/cost.js';
+import { runCost, type CostEstimator } from '../modules/reviews/cost.js';
 import { parseUnifiedDiff } from '../adapters/git/diff-parser.js';
 import { REVIEW_STRATEGY } from '../modules/reviews/constants.js';
 import { EvalRepository } from '../modules/eval/repository.js';
@@ -101,6 +103,8 @@ export interface ContainerOverrides {
   briefService?: BriefService;
   /** Eval pipeline service — route tests inject one built over an in-memory store (no DB). */
   evalService?: EvalService;
+  /** Multi-agent reads — route tests inject one built over in-memory deps (no DB). */
+  multiAgentService?: MultiAgentService;
   /** repo-intel T3 adapters — only the indexer pipeline reads these. */
   depgraph?: DepGraph;
   tokenizer?: Tokenizer;
@@ -144,6 +148,7 @@ export class Container {
   private _intentService?: IntentService;
   private _smartDiffService?: SmartDiffService;
   private _blastService?: BlastService;
+  private _multiAgentService?: MultiAgentService;
   private _briefService?: BriefService;
   private _evalRepo?: EvalRepository;
   private _evalService?: EvalService;
@@ -297,6 +302,14 @@ export class Container {
     return (this._smartDiffService ??= new SmartDiffService({
       pullFiles: async (ws, id) => (await this.pullsService.detail(ws, id)).files,
       reviewsForPull: (ws, id) => this.reviewService.reviewsForPull(ws, id),
+    }));
+  }
+
+  get multiAgentService(): MultiAgentService {
+    if (this.overrides.multiAgentService) return this.overrides.multiAgentService;
+    return (this._multiAgentService ??= new MultiAgentService({
+      repo: new MultiAgentRepository(this.db),
+      runCost: (run) => runCost(run, this.estimateCost),
     }));
   }
 

@@ -374,6 +374,8 @@ export type ProjectContextSave = z.infer<typeof ProjectContextSave>;
 export const RunRequest = z.object({
   agentId: z.string().optional(),
   all: z.boolean().optional(),
+  /** Multi-agent launch: one run per distinct agent id (mutually exclusive with agentId/all). */
+  agentIds: z.array(z.string().min(1)).min(1).optional(),
 });
 export type RunRequest = z.infer<typeof RunRequest>;
 

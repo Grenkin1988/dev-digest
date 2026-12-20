@@ -25,6 +25,8 @@ export interface RunTraceDrawerProps {
   findings?: FindingRecord[];
   /** When true, the drawer defaults to the live log and streams SSE. */
   running?: boolean;
+  /** Raise a toast for SSE error events (default true; the Multi-Agent page shows failures in columns). */
+  toastErrors?: boolean;
   onClose: () => void;
 }
 
@@ -39,11 +41,12 @@ export default function RunTraceDrawer({
   prNumber,
   findings = [],
   running = false,
+  toastErrors = true,
   onClose,
 }: RunTraceDrawerProps) {
   const t = useTranslations("runs");
   const [tab, setTab] = React.useState<string>(running ? "log" : "trace");
-  const { events, running: liveRunning } = useRunEvents(running ? [runId] : []);
+  const { events, running: liveRunning } = useRunEvents(running ? [runId] : [], { toastErrors });
   // Load the persisted trace once we're not (or no longer) running.
   const stillRunning = running && liveRunning;
   const { data: trace, isLoading } = useRunTrace(runId, !stillRunning);

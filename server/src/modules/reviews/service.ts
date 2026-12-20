@@ -4,7 +4,7 @@ import type { FindingActionKind, RunEventKind, RunTrace } from '@devdigest/share
 import { AppError, NotFoundError } from '../../platform/errors.js';
 import type { AgentRow } from '../../db/rows.js';
 import type { ReviewRepository } from './repository.js';
-import { type ReviewDto, type ReviewDtoFinding } from './helpers.js';
+import { parseRunTargets, type ReviewDto, type ReviewDtoFinding } from './helpers.js';
 import { ReviewRunExecutor, type Logger } from './run-executor.js';
 import { actOnFinding as actOnFindingImpl } from './findings.js';
 import { reviewToDto } from './helpers.js';
@@ -60,6 +60,36 @@ export class ReviewService {
     throw new AppError('invalid_run_request', 'Provide agentId or all:true', 400);
   }
 
+  /**
+   * Entry point of `POST /pulls/:id/review`. Validates the loose body, resolves the
+   * agents and launches. Only `agentIds` creates a multi-run; `agentId` and `all`
+   * keep their own random batch id.
+   */
+  async startReview(
+    workspaceId: string,
+    prId: string,
+    body: { agentId?: string | undefined; all?: boolean | undefined; agentIds?: unknown },
+    logger?: Logger,
+  ): Promise<{
+    runs: { run_id: string; agent_id: string; agent_name: string }[];
+    reviews: ReviewDto[];
+    multi_agent_run_id?: string;
+  }> {
+    const parsed = parseRunTargets(body);
+    if (parsed.kind === 'invalid') throw new AppError('invalid_run_request', parsed.reason, 400);
+    if (parsed.kind === 'multi') {
+      const found = await this.agents.listByIds(workspaceId, parsed.agentIds);
+      if (found.length !== parsed.agentIds.length) throw new NotFoundError('Agent not found');
+      const byId = new Map(found.map((a) => [a.id, a]));
+      const targets = parsed.agentIds.map((id) => byId.get(id)!);
+      return this.runReview(workspaceId, prId, targets, logger, { multi: true });
+    }
+    const targets = await this.resolveTargets(workspaceId, {
+      ...(parsed.kind === 'single' ? { agentId: parsed.agentId } : { all: true }),
+    });
+    return this.runReview(workspaceId, prId, targets, logger);
+  }
+
   /** Delete a whole review run (one agent's pass) + its findings (cascade). */
   async deleteReview(workspaceId: string, reviewId: string): Promise<boolean> {
     return this.repo.deleteReview(workspaceId, reviewId);
@@ -109,7 +139,12 @@ export class ReviewService {
     prId: string,
     targets: AgentRow[],
     logger?: Logger,
-  ): Promise<{ runs: { run_id: string; agent_id: string; agent_name: string }[]; reviews: ReviewDto[] }> {
+    opts: { multi?: boolean } = {},
+  ): Promise<{
+    runs: { run_id: string; agent_id: string; agent_name: string }[];
+    reviews: ReviewDto[];
+    multi_agent_run_id?: string;
+  }> {
     const pull = await this.repo.getPull(workspaceId, prId);
     if (!pull) throw new NotFoundError('Pull request not found');
     const repo = await this.repo.getRepo(pull.repoId);
@@ -120,20 +155,36 @@ export class ReviewService {
     // stream. The actual (slow) review runs in the background below.
     const runs: { run_id: string; agent_id: string; agent_name: string }[] = [];
     const jobs: { agent: AgentRow; runId: string }[] = [];
-    // One id per request = one review round (the PR list/overview show the
-    // latest round's summed cost).
-    const batchId = randomUUID();
-    for (const agent of targets) {
-      const runId = await this.repo.createAgentRun({
+    let multiAgentRunId: string | undefined;
+    if (opts.multi) {
+      // One transaction: the multi_agent_runs row + every agent run (batch_id = its id).
+      const created = await this.repo.createMultiRun({
         workspaceId,
-        agentId: agent.id,
         prId,
-        provider: agent.provider,
-        model: agent.model,
-        batchId,
+        agents: targets.map((a) => ({ agentId: a.id, provider: a.provider, model: a.model })),
       });
-      runs.push({ run_id: runId, agent_id: agent.id, agent_name: agent.name });
-      jobs.push({ agent, runId });
+      multiAgentRunId = created.multiRunId;
+      targets.forEach((agent, i) => {
+        const runId = created.runIds[i]!;
+        runs.push({ run_id: runId, agent_id: agent.id, agent_name: agent.name });
+        jobs.push({ agent, runId });
+      });
+    } else {
+      // One id per request = one review round (the PR list/overview show the
+      // latest round's summed cost).
+      const batchId = randomUUID();
+      for (const agent of targets) {
+        const runId = await this.repo.createAgentRun({
+          workspaceId,
+          agentId: agent.id,
+          prId,
+          provider: agent.provider,
+          model: agent.model,
+          batchId,
+        });
+        runs.push({ run_id: runId, agent_id: agent.id, agent_name: agent.name });
+        jobs.push({ agent, runId });
+      }
     }
 
     // Fire-and-forget: the HTTP response returns now with the runIds; reviews
@@ -142,7 +193,7 @@ export class ReviewService {
       logger?.error({ prId, err: (err as Error).message }, 'review: background execution crashed');
     });
 
-    return { runs, reviews: [] };
+    return { runs, reviews: [], ...(multiAgentRunId ? { multi_agent_run_id: multiAgentRunId } : {}) };
   }
 
   private publish(runId: string, kind: RunEventKind, msg: string, data?: unknown) {
